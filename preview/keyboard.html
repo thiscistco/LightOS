@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LightOS Keyboard Preview</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: #0c0c0e;
+      color: #f5f5f3;
+      font-family: Roboto, system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      gap: 18px;
+    }
+    .phone {
+      width: 380px;
+      background: #000;
+      border: 1px solid #2c2c30;
+      border-radius: 26px;
+      overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.85);
+    }
+    .editor {
+      min-height: 140px;
+      padding: 16px;
+      font-size: 16px;
+      line-height: 1.5;
+      color: #f5f5f3;
+      background: #050505;
+      border-bottom: 1px solid #1b1b1e;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .cursor { display: inline-block; width: 1.5px; height: 18px; background: #f5f5f3; vertical-align: middle; animation: blink 1s infinite; }
+    @keyframes blink { 0%,49%{opacity:1} 50%,100%{opacity:0} }
+
+    /* Wispr-style Voice Dictation bar above number row */
+    .kb-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px;
+      background: #000;
+      border-bottom: 1px solid #161618;
+      gap: 8px;
+    }
+    .voice-pill {
+      flex: 1;
+      height: 30px;
+      border-radius: 999px;
+      background: #0e0e10;
+      border: 1px solid #26262a;
+      color: #d4d4d2;
+      font-family: monospace;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .voice-pill.active {
+      background: #f5f5f3;
+      color: #000;
+      border-color: #f5f5f3;
+    }
+    .top-icon-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #0c0c0e;
+      border: 1px solid #242428;
+      color: #9a9a98;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .top-icon-btn:hover { color: #f5f5f3; border-color: #555; }
+
+    /* Keyboard rows (Unexpected Keyboard style corner swipe hints) */
+    .kb {
+      background: #000;
+      padding: 6px 4px 12px 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .kb-row {
+      display: flex;
+      gap: 3px;
+      height: 48px;
+    }
+    .key {
+      flex: 1;
+      background: #0a0a0c;
+      border: 1px solid #232327;
+      border-radius: 5px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #f5f5f3;
+      font-size: 17px;
+      cursor: pointer;
+      touch-action: none;
+    }
+    .key:active, .key.pressed { background: #1c1c20; border-color: #666; }
+    .key.special { background: #070708; color: #9a9a98; font-size: 12px; font-family: monospace; }
+    .key.shift-on { border-color: #f5f5f3; color: #f5f5f3; }
+    .key.space { flex: 4.2; font-size: 11px; color: #7a7a7e; font-family: monospace; }
+    .key.wide { flex: 1.45; }
+
+    .corner {
+      position: absolute;
+      font-size: 8.5px;
+      color: #6a6a6e;
+      font-family: monospace;
+      pointer-events: none;
+    }
+    .c-tl { top: 2px; left: 3px; }
+    .c-tr { top: 2px; right: 3px; }
+    .c-bl { bottom: 2px; left: 3px; }
+    .c-br { bottom: 2px; right: 3px; }
+
+    .hint {
+      max-width: 380px;
+      font-size: 12px;
+      line-height: 1.55;
+      color: #8a8a8e;
+      text-align: center;
+    }
+    .hint strong { color: #f5f5f3; }
+  </style>
+</head>
+<body>
+  <div class="phone">
+    <div class="editor" id="editor"><span id="text"></span><span class="cursor"></span></div>
+
+    <div class="kb-topbar">
+      <button class="voice-pill" id="voiceBtn">● DICTATE (WISPR)</button>
+      <button class="top-icon-btn" id="switchKbBtn" title="Ganti Keyboard">⌨</button>
+    </div>
+
+    <div class="kb" id="kb"></div>
+  </div>
+
+  <p class="hint">
+    <strong>Coba langsung:</strong><br/>
+    • <strong>Klik</strong> tombol untuk huruf utama.<br/>
+    • <strong>Geser/swipe ke pojok</strong> (mis. <code>q</code> ke atas-kanan = <code>~</code>, <code>b</code> ke atas-kanan = <code>?</code>, <code>1</code> ke bawah-kanan = <code>!</code>).<br/>
+    • <strong>Tahan <code>⌫</code></strong> untuk hapus cepat, <strong>klik 2× spasi</strong> untuk <code>. </code>.<br/>
+    • <strong>Klik bar <code>DICTATE</code></strong> di atas baris angka untuk simulasi <em>speech-to-text</em>.
+  </p>
+
+  <script>
+    const textEl = document.getElementById('text');
+    const kb = document.getElementById('kb');
+    const voiceBtn = document.getElementById('voiceBtn');
+    let value = '';
+    let shift = false;
+    let lastSpace = 0;
+    let delTimer = null;
+
+    const layout = [
+      [
+        { m: '1', br: '!' }, { m: '2', br: '@' }, { m: '3', br: '#' }, { m: '4', br: '$' }, { m: '5', br: '%' },
+        { m: '6', br: '^' }, { m: '7', br: '&' }, { m: '8', br: '*' }, { m: '9', br: '(' }, { m: '0', br: ')' }
+      ],
+      [
+        { m: 'q', tr: '~' }, { m: 'w', tl: '`' }, { m: 'e', tr: 'é' }, { m: 'r' }, { m: 't' },
+        { m: 'y' }, { m: 'u' }, { m: 'i' }, { m: 'o' }, { m: 'p' }
+      ],
+      [
+        { m: 'a', bl: '€' }, { m: 's', br: '§' }, { m: 'd', br: '°' }, { m: 'f' }, { m: 'g', tr: '-' },
+        { m: 'h', tr: '=' }, { m: 'j', bl: '{', br: '}' }, { m: 'k', bl: '[', br: ']' }, { m: 'l', tr: '|', br: '\\' }
+      ],
+      [
+        { m: '⇧', cls: 'special wide' },
+        { m: 'z', br: 'undo' }, { m: 'x' }, { m: 'c', bl: '.', tr: '<' }, { m: 'v', bl: ',', tr: '>' },
+        { m: 'b', tr: '?', bl: '/' }, { m: 'n', tr: ':', bl: ';' }, { m: 'm', tr: '"', bl: "'" },
+        { m: '⌫', cls: 'special wide' }
+      ],
+      [
+        { m: '←', cls: 'special' }, { m: '→', cls: 'special' },
+        { m: ' ', label: 'spasi', cls: 'space' },
+        { m: '.', cls: 'special' }, { m: '↵', cls: 'special wide' }
+      ]
+    ];
+
+    function renderText() { textEl.textContent = value; }
+
+    function insertText(t) {
+      value += t;
+      renderText();
+    }
+
+    function renderKb() {
+      kb.innerHTML = '';
+      layout.forEach(row => {
+        const rowEl = document.createElement('div');
+        rowEl.className = 'kb-row';
+        row.forEach(k => {
+          const btn = document.createElement('div');
+          btn.className = 'key ' + (k.cls || '') + (k.m === '⇧' && shift ? ' shift-on' : '');
+          const mainLabel = k.label ? k.label : (shift && k.m.length === 1 ? k.m.toUpperCase() : k.m);
+          btn.innerHTML = `<span>${mainLabel}</span>` +
+            (k.tl ? `<span class="corner c-tl">${k.tl}</span>` : '') +
+            (k.tr ? `<span class="corner c-tr">${k.tr}</span>` : '') +
+            (k.bl ? `<span class="corner c-bl">${k.bl}</span>` : '') +
+            (k.br && k.br !== 'undo' ? `<span class="corner c-br">${k.br}</span>` : '');
+
+          let sx = 0, sy = 0;
+          btn.addEventListener('pointerdown', (e) => {
+            sx = e.clientX; sy = e.clientY;
+            btn.classList.add('pressed');
+            if (k.m === '⌫') {
+              value = value.slice(0, -1); renderText();
+              delTimer = setInterval(() => { value = value.slice(0, -1); renderText(); }, 65);
+            }
+          });
+          btn.addEventListener('pointerup', (e) => {
+            btn.classList.remove('pressed');
+            clearInterval(delTimer);
+            if (k.m === '⌫') return;
+            const dx = e.clientX - sx;
+            const dy = e.clientY - sy;
+            if (Math.hypot(dx, dy) > 14) {
+              if (dx < 0 && dy < 0 && k.tl) { insertText(k.tl); return; }
+              if (dx > 0 && dy < 0 && k.tr) { insertText(k.tr); return; }
+              if (dx < 0 && dy > 0 && k.bl) { insertText(k.bl); return; }
+              if (dx > 0 && dy > 0 && k.br && k.br !== 'undo') { insertText(k.br); return; }
+            }
+            if (k.m === '⇧') { shift = !shift; renderKb(); }
+            else if (k.m === '↵') insertText('\n');
+            else if (k.m === ' ') {
+              const now = Date.now();
+              if (now - lastSpace < 300 && value.endsWith(' ')) {
+                value = value.slice(0, -1) + '. '; renderText();
+              } else {
+                insertText(' ');
+              }
+              lastSpace = now;
+            } else if (k.m === '←' || k.m === '→') {
+              // demo cursor hint
+            } else {
+              insertText(shift ? k.m.toUpperCase() : k.m);
+              if (shift) { shift = false; renderKb(); }
+            }
+          });
+          btn.addEventListener('pointerleave', () => { btn.classList.remove('pressed'); clearInterval(delTimer); });
+          rowEl.appendChild(btn);
+        });
+        kb.appendChild(rowEl);
+      });
+    }
+
+    const samples = [
+      'Tolong catat meeting tim besok jam 14:00. ',
+      'Halo, saya sedang perjalanan ke kantor. ',
+      'Beli kopi hitam dan charger USB-C. '
+    ];
+    let sIdx = 0;
+    voiceBtn.onclick = () => {
+      voiceBtn.classList.add('active');
+      voiceBtn.textContent = '● MENDENGARKAN...';
+      setTimeout(() => {
+        voiceBtn.classList.remove('active');
+        voiceBtn.textContent = '● DICTATE (WISPR)';
+        insertText(samples[sIdx++ % samples.length]);
+      }, 900);
+    };
+
+    document.getElementById('switchKbBtn').onclick = () => {
+      alert('Di Android, tombol ini membuka pemilih keyboard (Gboard / LightOS Keyboard).');
+    };
+
+    renderKb();
+  </script>
+</body>
+</html>
