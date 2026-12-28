@@ -1,0 +1,1328 @@
+package id.lightos.launcher
+
+import android.content.Context
+import android.content.Intent
+import android.hardware.camera2.CameraManager
+import android.media.AudioManager
+import android.os.BatteryManager
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.*
+import kotlin.math.abs
+
+private object LpColors {
+    val Black = Color(0xFF000000)
+    val Surface = Color(0xFF0A0A0A)
+    val SurfaceAlt = Color(0xFF121214)
+    val Border = Color(0xFF222226)
+    val White = Color(0xFFF5F5F3)
+    val Gray = Color(0xFF9A9A98)
+    val Dim = Color(0xFF4F4F4D)
+    val GrillDot = Color(0xFF2A2A2C)
+    val TrackBg = Color(0xFF141416)
+}
+
+enum class KnobMode { NAV, VOLUME, BRIGHTNESS }
+enum class RingerState(val label: String) { AKTIF("AKTIF"), GETAR("GETAR"), HENING("HENING") }
+
+data class AppEntry(
+    val name: String,
+    val packageName: String = "",
+    val note: String = "",
+    val type: String = "app" // app | distract | tool-notes | tool-calc | tool-timer | settings
+)
+
+data class FolderEntry(
+    val id: String,
+    val name: String,
+    val hasNotif: Boolean = false,
+    val apps: List<AppEntry>
+)
+
+data class ChatMsg(val isUser: Boolean, val text: String)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            LightOSApp()
+        }
+    }
+}
+
+@Composable
+fun LightOSApp() {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+
+    // Clock, date, battery, day progress
+    var now by remember { mutableStateOf(Calendar.getInstance()) }
+    var batteryPct by remember { mutableIntStateOf(readBatteryPct(context)) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = Calendar.getInstance()
+            batteryPct = readBatteryPct(context)
+            delay(15_000L)
+        }
+    }
+
+    val clockText = remember(now) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(now.time) }
+    val dateText = remember(now) {
+        SimpleDateFormat("EEE, d MMM", Locale("id", "ID")).format(now.time)
+    }
+    val dayProgress = remember(now) {
+        ((now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)) / 1440f).coerceIn(0f, 1f)
+    }
+
+    // Installed apps
+    val installedApps = remember { loadInstalledApps(context) }
+
+    // Curated folders (mirrors DESIGN_SPEC.md)
+    val folders = remember(installedApps) {
+        listOf(
+            FolderEntry(
+                id = "komunikasi",
+                name = "Komunikasi",
+                hasNotif = true,
+                apps = listOf(
+                    AppEntry("Telepon", note = "Dialer"),
+                    AppEntry("Pesan SMS", note = "Pesan"),
+                    AppEntry("WhatsApp", packageName = "com.whatsapp", note = "Jeda", type = "distract"),
+                    AppEntry("Kontak", note = "Daftar")
+                )
+            ),
+            FolderEntry(
+                id = "alat",
+                name = "Alat",
+                apps = listOf(
+                    AppEntry("Catatan", note = "Bawaan", type = "tool-notes"),
+                    AppEntry("Kalkulator", note = "Bawaan", type = "tool-calc"),
+                    AppEntry("Timer", note = "Bawaan", type = "tool-timer"),
+                    AppEntry("Kamera", note = "Sistem")
+                )
+            ),
+            FolderEntry(
+                id = "media",
+                name = "Media",
+                apps = listOf(
+                    AppEntry("Musik", note = "Lokal"),
+                    AppEntry("Instagram", packageName = "com.instagram.android", note = "Jeda", type = "distract"),
+                    AppEntry("YouTube", packageName = "com.google.android.youtube", note = "Jeda", type = "distract")
+                )
+            ),
+            FolderEntry(
+                id = "lainnya",
+                name = "Lainnya",
+                apps = listOf(
+                    AppEntry("Peta", note = "Navigasi"),
+                    AppEntry("Kalender", note = "Jadwal"),
+                    AppEntry("Pengaturan", note = "LightOS", type = "settings")
+                )
+            )
+        )
+    }
+
+    // UI State
+    var view by remember { mutableStateOf("home") } // home | folder | all | pause | notes | calc | timer | settings | settings-sub
+    var currentFolder by remember { mutableStateOf<FolderEntry?>(null) }
+    var settingsGroup by remember { mutableStateOf("display") }
+    var selectedIndex by remember { mutableIntStateOf(0) }
+    var searchQuery by remember { mutableStateOf("") }
+
+    var nightMode by remember { mutableStateOf(false) }
+    var grillHeight by remember { mutableStateOf(155.dp) }
+    var knobOnLeft by remember { mutableStateOf(true) }
+    var showBars by remember { mutableStateOf(true) }
+    var torchOn by remember { mutableStateOf(false) }
+
+    // Knob & vertical HUD
+    var knobMode by remember { mutableStateOf(KnobMode.NAV) }
+    var knobOffset by remember { mutableFloatStateOf(0f) }
+    var volumePct by remember { mutableIntStateOf(60) }
+    var ringerState by remember { mutableStateOf(RingerState.AKTIF) }
+    var brightnessPct by remember { mutableIntStateOf(90) }
+    var autoBrightness by remember { mutableStateOf(false) }
+    var hudVisible by remember { mutableStateOf(false) }
+    var hudLabel by remember { mutableStateOf("") }
+    var hudPercent by remember { mutableFloatStateOf(0.6f) }
+    var hudStyle by remember { mutableStateOf("") } // "" | "vibrate" | "muted"
+    var hudTrigger by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(hudTrigger) {
+        if (hudTrigger > 0) {
+            hudVisible = true
+            delay(1200L)
+            hudVisible = false
+        }
+    }
+
+    // Tools state
+    var noteText by remember { mutableStateOf("Belanja besok:\n- Kopi hitam\n- Buku catatan kecil") }
+    var calcVal by remember { mutableStateOf("0") }
+    var timerSeconds by remember { mutableIntStateOf(300) }
+    var timerRunning by remember { mutableStateOf(false) }
+    LaunchedEffect(timerRunning) {
+        while (timerRunning && timerSeconds > 0) {
+            delay(1000L)
+            timerSeconds--
+        }
+        if (timerSeconds == 0) timerRunning = false
+    }
+
+    // Mindful pause state
+    var pauseApp by remember { mutableStateOf<AppEntry?>(null) }
+    var pauseRemaining by remember { mutableIntStateOf(5) }
+    LaunchedEffect(view, pauseApp) {
+        if (view == "pause") {
+            pauseRemaining = if (nightMode) 10 else 5
+            while (pauseRemaining > 0) {
+                delay(1000L)
+                pauseRemaining--
+            }
+        }
+    }
+
+    // AI Voice & compact chat log
+    val chatMessages = remember { mutableStateListOf<ChatMsg>() }
+    var listening by remember { mutableStateOf(false) }
+    var showTextInput by remember { mutableStateOf(false) }
+    var aiInput by remember { mutableStateOf("") }
+    var voiceSampleIdx by remember { mutableIntStateOf(0) }
+
+    fun goHome() {
+        view = "home"
+        currentFolder = null
+        selectedIndex = 0
+    }
+
+    fun openEntry(entry: AppEntry) {
+        when (entry.type) {
+            "tool-notes" -> view = "notes"
+            "tool-calc" -> view = "calc"
+            "tool-timer" -> view = "timer"
+            "settings" -> view = "settings"
+            "distract" -> {
+                pauseApp = entry
+                view = "pause"
+            }
+            else -> {
+                if (entry.packageName.isNotEmpty()) {
+                    launchApp(context, entry.packageName)
+                }
+            }
+        }
+    }
+
+    fun runAiCommand(raw: String) {
+        val cmd = raw.trim()
+        if (cmd.isEmpty()) return
+        val lower = cmd.lowercase(Locale("id", "ID"))
+        chatMessages.add(ChatMsg(true, cmd))
+        when {
+            lower.startsWith("catat ") -> {
+                val note = cmd.drop(6).trim()
+                noteText = "$noteText\n- $note"
+                view = "notes"
+                chatMessages.add(ChatMsg(false, "Dicatat: \"$note\""))
+            }
+            lower.contains("timer") -> {
+                val mins = Regex("(\\d+)").find(lower)?.value?.toIntOrNull() ?: 5
+                timerSeconds = mins * 60
+                timerRunning = false
+                view = "timer"
+                chatMessages.add(ChatMsg(false, "Timer diset ke $mins menit."))
+            }
+            lower.contains("catatan") -> {
+                view = "notes"
+                chatMessages.add(ChatMsg(false, "Membuka Catatan."))
+            }
+            lower.contains("kalkulator") -> {
+                view = "calc"
+                chatMessages.add(ChatMsg(false, "Membuka Kalkulator."))
+            }
+            lower.contains("beranda") || lower.contains("home") -> {
+                goHome()
+                chatMessages.add(ChatMsg(false, "Kembali ke Beranda."))
+            }
+            else -> {
+                chatMessages.add(ChatMsg(false, "Siap terhubung ke model AI (Fase 2)."))
+            }
+        }
+    }
+
+    fun activeItemCount(): Int = when (view) {
+        "home" -> folders.size
+        "folder" -> currentFolder?.apps?.size ?: 0
+        "all" -> installedApps.count { it.name.contains(searchQuery, ignoreCase = true) }
+        else -> 0
+    }
+
+    fun handleKnobDelta(deltaY: Float) {
+        knobOffset += deltaY
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        when (knobMode) {
+            KnobMode.NAV -> {
+                val count = activeItemCount()
+                if (count > 0) {
+                    val step = if (deltaY > 0) 1 else -1
+                    selectedIndex = (selectedIndex + step + count) % count
+                }
+            }
+            KnobMode.VOLUME -> {
+                ringerState = RingerState.AKTIF
+                volumePct = (volumePct - if (deltaY > 0) 5 else -5).coerceIn(0, 100)
+                setDeviceVolume(context, volumePct)
+                hudLabel = "$volumePct%"
+                hudPercent = volumePct / 100f
+                hudStyle = ""
+                hudTrigger++
+            }
+            KnobMode.BRIGHTNESS -> {
+                autoBrightness = false
+                brightnessPct = (brightnessPct - if (deltaY > 0) 5 else -5).coerceIn(10, 100)
+                setDeviceBrightness(context, brightnessPct, false)
+                hudLabel = "$brightnessPct%"
+                hudPercent = brightnessPct / 100f
+                hudStyle = ""
+                hudTrigger++
+            }
+        }
+    }
+
+    fun handleKnobTap() {
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        when (knobMode) {
+            KnobMode.VOLUME -> {
+                val next = RingerState.entries[(ringerState.ordinal + 1) % RingerState.entries.size]
+                ringerState = next
+                setDeviceRinger(context, next)
+                hudLabel = next.label
+                hudPercent = if (next == RingerState.HENING) 1f else volumePct / 100f
+                hudStyle = when (next) {
+                    RingerState.AKTIF -> ""
+                    RingerState.GETAR -> "vibrate"
+                    RingerState.HENING -> "muted"
+                }
+                hudTrigger++
+            }
+            KnobMode.BRIGHTNESS -> {
+                autoBrightness = !autoBrightness
+                setDeviceBrightness(context, brightnessPct, autoBrightness)
+                hudLabel = if (autoBrightness) "AUTO" else "MANUAL"
+                hudPercent = brightnessPct / 100f
+                hudStyle = if (autoBrightness) "vibrate" else ""
+                hudTrigger++
+            }
+            KnobMode.NAV -> Unit
+        }
+    }
+
+    val contentAlpha = if (nightMode) 0.72f else 1f
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(LpColors.Black)
+    ) {
+        // 1. TOP SPEAKER GRILL (no text labels; double-tap = Home, long-press = Torch)
+        TopSpeakerGrill(
+            height = grillHeight,
+            showBars = showBars,
+            batteryPct = batteryPct,
+            dayProgress = dayProgress,
+            onDoubleTap = { goHome() },
+            onLongPress = {
+                torchOn = !torchOn
+                toggleTorch(context, torchOn)
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            }
+        )
+
+        // 2. MIDDLE ACTIVE ZONE + LEFT/RIGHT KNOB STRIP
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .background(LpColors.Black)
+        ) {
+            if (knobOnLeft) {
+                KnobStrip(
+                    knobMode = knobMode,
+                    knobOffset = knobOffset,
+                    nightMode = nightMode,
+                    onToggleNight = { nightMode = !nightMode },
+                    onSelectMode = { knobMode = it },
+                    onOpenSettings = { view = if (view == "settings") "home" else "settings" },
+                    onScrollDelta = ::handleKnobDelta,
+                    onTap = ::handleKnobTap
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .alpha(contentAlpha)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp, vertical = 14.dp)
+                ) {
+                    // Status row: Clock vertically centered against Date + Battery/Screen Time
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = clockText,
+                            color = LpColors.White,
+                            fontSize = 36.sp,
+                            fontWeight = FontWeight.Light,
+                            letterSpacing = (-1.4).sp
+                        )
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = dateText,
+                                color = LpColors.Gray,
+                                fontSize = 11.sp
+                            )
+                            Text(
+                                text = "$batteryPct% · 1j 20m",
+                                color = LpColors.Dim,
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+                    }
+
+                    // 1-line Fokus Hari Ini
+                    Text(
+                        text = "14:00 · Meeting tim",
+                        color = LpColors.Dim,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(bottom = 10.dp)
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(Color(0xFF181818))
+                    )
+                    Spacer(Modifier.height(10.dp))
+
+                    // Main view area
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        when (view) {
+                            "home" -> {
+                                LazyColumn(state = rememberLazyListState()) {
+                                    itemsIndexed(folders) { idx, folder ->
+                                        ListRow(
+                                            label = folder.name,
+                                            sub = "${folder.apps.size}",
+                                            hasDot = folder.hasNotif,
+                                            selected = idx == selectedIndex,
+                                            onClick = {
+                                                currentFolder = folder
+                                                view = "folder"
+                                                selectedIndex = 0
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            "folder" -> {
+                                val apps = currentFolder?.apps ?: emptyList()
+                                LazyColumn {
+                                    itemsIndexed(apps) { idx, app ->
+                                        ListRow(
+                                            label = app.name,
+                                            sub = app.note,
+                                            selected = idx == selectedIndex,
+                                            onClick = { openEntry(app) }
+                                        )
+                                    }
+                                }
+                            }
+                            "all" -> {
+                                val filtered = installedApps.filter {
+                                    it.name.contains(searchQuery, ignoreCase = true)
+                                }
+                                Column {
+                                    BasicTextField(
+                                        value = searchQuery,
+                                        onValueChange = {
+                                            searchQuery = it
+                                            selectedIndex = 0
+                                        },
+                                        textStyle = TextStyle(color = LpColors.White, fontSize = 14.sp),
+                                        cursorBrush = SolidColor(LpColors.White),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(Color(0xFF0D0D0D), RoundedCornerShape(6.dp))
+                                            .border(1.dp, LpColors.Border, RoundedCornerShape(6.dp))
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        decorationBox = { inner ->
+                                            if (searchQuery.isEmpty()) {
+                                                Text("Cari aplikasi...", color = LpColors.Dim, fontSize = 14.sp)
+                                            }
+                                            inner()
+                                        }
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    LazyColumn {
+                                        itemsIndexed(filtered) { idx, app ->
+                                            ListRow(
+                                                label = app.name,
+                                                sub = "",
+                                                selected = idx == selectedIndex,
+                                                fontSize = 17,
+                                                onClick = { openEntry(app) }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            "pause" -> {
+                                Column(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        "JEDA SADAR",
+                                        color = LpColors.Dim,
+                                        fontSize = 10.sp,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    Text(
+                                        if (pauseRemaining > 0) "$pauseRemaining" else "•",
+                                        color = LpColors.White,
+                                        fontSize = 48.sp,
+                                        fontWeight = FontWeight.Light,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    Text(
+                                        "Tarik napas sejenak. Ingin membuka ${pauseApp?.name ?: ""}?",
+                                        color = LpColors.Gray,
+                                        fontSize = 13.sp,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(Modifier.height(14.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        MonoButton("Kembali", filled = true) { goHome() }
+                                        MonoButton("Lanjut", filled = false, enabled = pauseRemaining == 0) {
+                                            pauseApp?.packageName?.let {
+                                                if (it.isNotEmpty()) launchApp(context, it)
+                                            }
+                                            goHome()
+                                        }
+                                    }
+                                }
+                            }
+                            "notes" -> {
+                                BasicTextField(
+                                    value = noteText,
+                                    onValueChange = { noteText = it },
+                                    textStyle = TextStyle(color = LpColors.White, fontSize = 14.sp, lineHeight = 20.sp),
+                                    cursorBrush = SolidColor(LpColors.White),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color(0xFF080808), RoundedCornerShape(6.dp))
+                                        .border(1.dp, LpColors.Border, RoundedCornerShape(6.dp))
+                                        .padding(10.dp)
+                                )
+                            }
+                            "calc" -> {
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    Text(
+                                        calcVal,
+                                        color = LpColors.White,
+                                        fontSize = 30.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        textAlign = TextAlign.End,
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                                    )
+                                    val rows = listOf(
+                                        listOf("7", "8", "9", "÷"),
+                                        listOf("4", "5", "6", "×"),
+                                        listOf("1", "2", "3", "−"),
+                                        listOf("0", ".", "=", "+")
+                                    )
+                                    rows.forEach { row ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            row.forEach { key ->
+                                                Box(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .padding(vertical = 3.dp)
+                                                        .background(Color(0xFF101010), RoundedCornerShape(6.dp))
+                                                        .border(1.dp, LpColors.Border, RoundedCornerShape(6.dp))
+                                                        .clickable {
+                                                            calcVal = if (key == "=") evalSimple(calcVal)
+                                                            else if (calcVal == "0" || calcVal == "Error") key
+                                                            else calcVal + key
+                                                        }
+                                                        .padding(vertical = 12.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(key, color = LpColors.White, fontFamily = FontFamily.Monospace)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            "timer" -> {
+                                val mm = (timerSeconds / 60).toString().padStart(2, '0')
+                                val ss = (timerSeconds % 60).toString().padStart(2, '0')
+                                Column(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        "$mm:$ss",
+                                        color = LpColors.White,
+                                        fontSize = 46.sp,
+                                        fontWeight = FontWeight.Light,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                    Spacer(Modifier.height(14.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        MonoButton(if (timerRunning) "Jeda" else "Mulai", filled = true) {
+                                            timerRunning = !timerRunning
+                                        }
+                                        MonoButton("+1 mnt", filled = false) { timerSeconds += 60 }
+                                    }
+                                }
+                            }
+                            "settings" -> {
+                                val groups = listOf(
+                                    Triple("display", "Tampilan & Ergonomi", "Grill, knob"),
+                                    Triple("folders", "Folder & Aplikasi", "Urutan, sembunyikan"),
+                                    Triple("focus", "Fokus & Jeda Sadar", if (nightMode) "10d" else "5d"),
+                                    Triple("ai", "AI, Suara & Bahasa", "ID · Lokal"),
+                                    Triple("defaults", "Keyboard & Bawaan", "IME, Telepon"),
+                                    Triple("perms", "Perizinan Sistem", "Izin & XOS")
+                                )
+                                LazyColumn {
+                                    itemsIndexed(groups) { _, g ->
+                                        ListRow(
+                                            label = g.second,
+                                            sub = g.third,
+                                            fontSize = 15,
+                                            onClick = {
+                                                settingsGroup = g.first
+                                                view = "settings-sub"
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            "settings-sub" -> {
+                                val rows = when (settingsGroup) {
+                                    "display" -> listOf(
+                                        "Tinggi Grill Atas" to "${grillHeight.value.toInt()}dp",
+                                        "Posisi Knob" to if (knobOnLeft) "Kiri" else "Kanan",
+                                        "Bar Baterai & Hari" to if (showBars) "Aktif" else "Mati",
+                                        "Jam Bangun–Tidur" to "06:00–22:00",
+                                        "Mode Tidur / Malam" to if (nightMode) "Aktif" else "Mati"
+                                    )
+                                    "folders" -> listOf(
+                                        "Jumlah Folder" to "${folders.size}",
+                                        "Urutan Daftar" to "Abjad A–Z",
+                                        "Dot Notifikasi" to "Halus (putih)"
+                                    )
+                                    "focus" -> listOf(
+                                        "Jeda Normal" to "5 detik",
+                                        "Jeda Mode Malam" to "10 detik",
+                                        "App Terjeda" to "WA, IG, YT"
+                                    )
+                                    "ai" -> listOf(
+                                        "Bahasa Antarmuka" to "Indonesia",
+                                        "Model AI Offline" to "Unduh (Fase 2)",
+                                        "Penyedia Cloud" to "Opsional"
+                                    )
+                                    "defaults" -> listOf(
+                                        "LightOS Keyboard" to "Fase 2",
+                                        "Dialer & SMS" to "Fase 3",
+                                        "Launcher Default" to "Aktif"
+                                    )
+                                    else -> listOf(
+                                        "Ubah Cahaya" to "WRITE_SETTINGS",
+                                        "Volume / DND" to "AudioManager",
+                                        "Akses Notifikasi" to "Listener",
+                                        "Usage Access" to "Screen Time",
+                                        "Mikrofon (AI)" to "RECORD_AUDIO",
+                                        "Baterai XOS" to "Pengecualian",
+                                        "Cadangkan (JSON)" to "Ekspor/Impor"
+                                    )
+                                }
+                                LazyColumn {
+                                    itemsIndexed(rows) { _, r ->
+                                        ListRow(label = r.first, sub = r.second, fontSize = 14, onClick = {
+                                            if (r.first == "Posisi Knob") knobOnLeft = !knobOnLeft
+                                            if (r.first == "Bar Baterai & Hari") showBars = !showBars
+                                            if (r.first == "Mode Tidur / Malam") nightMode = !nightMode
+                                        })
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Bottom thumb navigation bar inside active zone
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(Color(0xFF181818))
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = when (view) {
+                                "home" -> "CATATAN"
+                                "settings-sub" -> "← PENGATURAN"
+                                else -> "← BERANDA"
+                            },
+                            color = LpColors.Gray,
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.clickable {
+                                when (view) {
+                                    "home" -> view = "notes"
+                                    "settings-sub" -> view = "settings"
+                                    else -> goHome()
+                                }
+                            }
+                        )
+                        Text(
+                            text = when (view) {
+                                "home", "folder" -> "SEMUA"
+                                "calc" -> "HAPUS"
+                                "timer" -> "RESET"
+                                else -> ""
+                            },
+                            color = LpColors.Gray,
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.clickable {
+                                when (view) {
+                                    "home", "folder" -> {
+                                        view = "all"
+                                        selectedIndex = 0
+                                    }
+                                    "calc" -> calcVal = "0"
+                                    "timer" -> {
+                                        timerRunning = false
+                                        timerSeconds = 300
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+
+                // Vertical HUD Bar right beside the knob (exact 170dp wheel height)
+                if (hudVisible) {
+                    VerticalKnobHud(
+                        label = hudLabel,
+                        percent = hudPercent,
+                        style = hudStyle,
+                        alignStart = knobOnLeft,
+                        modifier = Modifier
+                            .align(if (knobOnLeft) Alignment.BottomStart else Alignment.BottomEnd)
+                            .padding(bottom = 100.dp, start = 6.dp, end = 6.dp)
+                    )
+                }
+            }
+
+            if (!knobOnLeft) {
+                KnobStrip(
+                    knobMode = knobMode,
+                    knobOffset = knobOffset,
+                    nightMode = nightMode,
+                    onToggleNight = { nightMode = !nightMode },
+                    onSelectMode = { knobMode = it },
+                    onOpenSettings = { view = if (view == "settings") "home" else "settings" },
+                    onScrollDelta = ::handleKnobDelta,
+                    onTap = ::handleKnobTap
+                )
+            }
+        }
+
+        // 3. BOTTOM AI VOICE & COMPACT CONVERSATION LOG (no "Light AI:" label, no chips)
+        AiVoiceDock(
+            messages = chatMessages,
+            listening = listening,
+            showTextInput = showTextInput,
+            input = aiInput,
+            onInputChange = { aiInput = it },
+            onToggleInput = { showTextInput = !showTextInput },
+            onSend = {
+                runAiCommand(aiInput)
+                aiInput = ""
+            },
+            onStartListen = { listening = true },
+            onStopListen = {
+                if (listening) {
+                    listening = false
+                    val samples = listOf("Catat beli kopi hitam", "Pasang timer 10 menit", "Buka catatan", "Beranda")
+                    runAiCommand(samples[voiceSampleIdx % samples.size])
+                    voiceSampleIdx++
+                }
+            },
+            modifier = Modifier.alpha(contentAlpha)
+        )
+    }
+}
+
+@Composable
+private fun TopSpeakerGrill(
+    height: Dp,
+    showBars: Boolean,
+    batteryPct: Int,
+    dayProgress: Float,
+    onDoubleTap: () -> Unit,
+    onLongPress: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(height)
+            .background(LpColors.Black)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onDoubleTap = { onDoubleTap() },
+                    onLongPress = { onLongPress() }
+                )
+            }
+            .padding(top = 18.dp, bottom = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .width(56.dp)
+                .height(3.dp)
+                .background(Color(0xFF222224), RoundedCornerShape(99.dp))
+        )
+        if (showBars) {
+            Spacer(Modifier.height(10.dp))
+            Column(
+                modifier = Modifier.fillMaxWidth(0.82f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Box(
+                    Modifier.fillMaxWidth().height(2.dp).background(LpColors.TrackBg, RoundedCornerShape(99.dp))
+                ) {
+                    Box(
+                        Modifier.fillMaxWidth((batteryPct / 100f).coerceIn(0f, 1f)).fillMaxHeight()
+                            .background(Color(0xFF6C6C70))
+                    )
+                }
+                Box(
+                    Modifier.fillMaxWidth().height(2.dp).background(LpColors.TrackBg, RoundedCornerShape(99.dp))
+                ) {
+                    Box(
+                        Modifier.fillMaxWidth(dayProgress).fillMaxHeight()
+                            .background(Color(0xFF48484C))
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Canvas(modifier = Modifier.fillMaxWidth(0.82f).weight(1f)) {
+            val step = 9.dp.toPx()
+            val radius = 1.25.dp.toPx()
+            var y = step / 2
+            while (y < size.height) {
+                var x = step / 2
+                while (x < size.width) {
+                    drawCircle(LpColors.GrillDot, radius, Offset(x, y))
+                    x += step
+                }
+                y += step
+            }
+        }
+    }
+}
+
+@Composable
+private fun KnobStrip(
+    knobMode: KnobMode,
+    knobOffset: Float,
+    nightMode: Boolean,
+    onToggleNight: () -> Unit,
+    onSelectMode: (KnobMode) -> Unit,
+    onOpenSettings: () -> Unit,
+    onScrollDelta: (Float) -> Unit,
+    onTap: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .width(30.dp)
+            .fillMaxHeight()
+            .background(Color(0xFF050505))
+            .padding(vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Bottom
+    ) {
+        // Moon icon (Mode Tidur / Malam)
+        KnobIconButton(active = nightMode, onClick = onToggleNight) {
+            Icon(Icons.Rounded.DarkMode, contentDescription = "Mode Tidur", modifier = Modifier.size(12.dp))
+        }
+        // Thin vertical scroll track
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .width(1.dp)
+                .padding(vertical = 10.dp)
+                .background(Color(0xFF222226))
+        )
+        // Knurled wheel (drag = scroll, tap = action)
+        var totalDrag by remember { mutableFloatStateOf(0f) }
+        var accum by remember { mutableFloatStateOf(0f) }
+        Box(
+            modifier = Modifier
+                .width(18.dp)
+                .height(170.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .border(1.dp, Color(0xFF2C2C2E), RoundedCornerShape(6.dp))
+                .pointerInput(knobMode) {
+                    detectVerticalDragGestures(
+                        onDragStart = {
+                            totalDrag = 0f
+                            accum = 0f
+                        },
+                        onVerticalDrag = { _, dragAmount ->
+                            totalDrag += abs(dragAmount)
+                            accum += dragAmount
+                            if (abs(accum) >= 22f) {
+                                onScrollDelta(accum)
+                                accum = 0f
+                            }
+                        }
+                    )
+                }
+                .pointerInput(knobMode) {
+                    detectTapGestures(onTap = { onTap() })
+                }
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val pitch = 6.dp.toPx()
+                val shift = ((knobOffset % pitch) + pitch) % pitch
+                var y = shift
+                while (y < size.height) {
+                    drawLine(
+                        color = Color(0xFF3A3A3C),
+                        start = Offset(0f, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = 2.dp.toPx()
+                    )
+                    y += pitch
+                }
+                drawLine(
+                    color = LpColors.White.copy(alpha = 0.75f),
+                    start = Offset(0f, size.height / 2),
+                    end = Offset(size.width, size.height / 2),
+                    strokeWidth = 2.dp.toPx()
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        // 3 Mode Icons: Nav · Vol · Cahaya
+        KnobIconButton(active = knobMode == KnobMode.NAV, onClick = { onSelectMode(KnobMode.NAV) }) {
+            Icon(Icons.Rounded.Menu, contentDescription = "Navigasi", modifier = Modifier.size(12.dp))
+        }
+        Spacer(Modifier.height(4.dp))
+        KnobIconButton(active = knobMode == KnobMode.VOLUME, onClick = { onSelectMode(KnobMode.VOLUME) }) {
+            Icon(Icons.Rounded.VolumeUp, contentDescription = "Volume", modifier = Modifier.size(12.dp))
+        }
+        Spacer(Modifier.height(4.dp))
+        KnobIconButton(active = knobMode == KnobMode.BRIGHTNESS, onClick = { onSelectMode(KnobMode.BRIGHTNESS) }) {
+            Icon(Icons.Rounded.LightMode, contentDescription = "Cahaya", modifier = Modifier.size(12.dp))
+        }
+        Spacer(Modifier.height(6.dp))
+        Box(Modifier.width(16.dp).height(1.dp).background(Color(0xFF1E1E20)))
+        Spacer(Modifier.height(4.dp))
+        // Settings Icon below mode icons
+        KnobIconButton(active = false, onClick = onOpenSettings) {
+            Icon(Icons.Rounded.Settings, contentDescription = "Pengaturan", modifier = Modifier.size(12.dp))
+        }
+    }
+}
+
+@Composable
+private fun KnobIconButton(active: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(22.dp)
+            .clip(CircleShape)
+            .background(if (active) LpColors.SurfaceAlt else Color.Transparent)
+            .border(1.dp, if (active) Color(0xFF3A3A3D) else Color.Transparent, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides (if (active) LpColors.White else LpColors.Dim)
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun VerticalKnobHud(
+    label: String,
+    percent: Float,
+    style: String,
+    alignStart: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.height(170.dp).width(26.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Bottom
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .width(3.dp)
+                .clip(RoundedCornerShape(99.dp))
+                .background(Color(0xFF1D1D20))
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .fillMaxHeight(percent.coerceIn(0f, 1f))
+                    .alpha(if (style == "muted") 0.25f else 1f)
+                    .background(LpColors.White)
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = label,
+            color = LpColors.Gray,
+            fontSize = 8.sp,
+            fontFamily = FontFamily.Monospace,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun AiVoiceDock(
+    messages: List<ChatMsg>,
+    listening: Boolean,
+    showTextInput: Boolean,
+    input: String,
+    onInputChange: (String) -> Unit,
+    onToggleInput: () -> Unit,
+    onSend: () -> Unit,
+    onStartListen: () -> Unit,
+    onStopListen: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val transition = rememberInfiniteTransition(label = "wave")
+    val wave by transition.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(450), RepeatMode.Reverse),
+        label = "waveHeight"
+    )
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Color(0xFF050505))
+            .border(1.dp, Color(0xFF161618))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(min = 38.dp, max = 56.dp)) {
+            itemsIndexed(messages.takeLast(4)) { _, msg ->
+                Text(
+                    text = msg.text,
+                    color = if (msg.isUser) LpColors.Dim else LpColors.Gray,
+                    fontSize = 11.sp,
+                    textAlign = if (msg.isUser) TextAlign.End else TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().height(12.dp).alpha(if (listening) 1f else 0.2f),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            repeat(7) { idx ->
+                val factor = if (listening) ((wave + idx * 0.13f) % 1f).coerceIn(0.25f, 1f) else 0.3f
+                Box(
+                    Modifier.width(2.dp).height((12f * factor).dp).background(LpColors.White, RoundedCornerShape(99.dp))
+                )
+            }
+        }
+        if (showTextInput) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                BasicTextField(
+                    value = input,
+                    onValueChange = onInputChange,
+                    textStyle = TextStyle(color = LpColors.White, fontSize = 13.sp),
+                    cursorBrush = SolidColor(LpColors.White),
+                    modifier = Modifier
+                        .weight(1f)
+                        .background(Color(0xFF0D0D0F), RoundedCornerShape(8.dp))
+                        .border(1.dp, LpColors.Border, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    decorationBox = { inner ->
+                        if (input.isEmpty()) Text("Tulis perintah...", color = LpColors.Dim, fontSize = 13.sp)
+                        inner()
+                    }
+                )
+                MonoButton("Kirim", filled = true) { onSend() }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .clip(CircleShape)
+                    .background(if (listening) LpColors.White else LpColors.SurfaceAlt)
+                    .border(1.dp, if (listening) LpColors.White else LpColors.Border, CircleShape)
+                    .pointerInput(Unit) {
+                        detectTapGestures(onPress = {
+                            onStartListen()
+                            tryAwaitRelease()
+                            onStopListen()
+                        })
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    if (listening) "MENDENGARKAN..." else "● TAHAN UNTUK BICARA",
+                    color = if (listening) LpColors.Black else LpColors.White,
+                    fontSize = 10.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 1.sp
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF0D0D0F))
+                    .border(1.dp, if (showTextInput) LpColors.Gray else LpColors.Border, CircleShape)
+                    .clickable { onToggleInput() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.Keyboard, contentDescription = "Ketik", tint = LpColors.Gray, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ListRow(
+    label: String,
+    sub: String,
+    hasDot: Boolean = false,
+    selected: Boolean = false,
+    fontSize: Int = 20,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (selected) Color(0xFF171717) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = LpColors.White, fontSize = fontSize.sp, letterSpacing = (-0.3).sp)
+            if (hasDot) {
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.size(5.dp).background(LpColors.White.copy(alpha = 0.85f), CircleShape))
+            }
+        }
+        if (sub.isNotEmpty()) {
+            Text(sub, color = LpColors.Dim, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+        }
+    }
+}
+
+@Composable
+private fun MonoButton(label: String, filled: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .alpha(if (enabled) 1f else 0.35f)
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (filled) LpColors.White else Color.Transparent)
+            .border(1.dp, if (filled) LpColors.White else Color(0xFF3A3A3C), RoundedCornerShape(6.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+    ) {
+        Text(
+            label,
+            color = if (filled) LpColors.Black else LpColors.White,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium
+        )
+    }
+}
+
+// System helpers
+private fun readBatteryPct(context: Context): Int {
+    val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+    return bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)
+}
+
+private fun loadInstalledApps(context: Context): List<AppEntry> {
+    val pm = context.packageManager
+    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    return pm.queryIntentActivities(intent, 0)
+        .filter { it.activityInfo.packageName != context.packageName }
+        .map { AppEntry(it.loadLabel(pm).toString(), it.activityInfo.packageName) }
+        .sortedBy { it.name.lowercase(Locale("id", "ID")) }
+}
+
+private fun launchApp(context: Context, packageName: String) {
+    val intent = context.packageManager.getLaunchIntentForPackage(packageName)
+    if (intent != null) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+    }
+}
+
+private fun toggleTorch(context: Context, on: Boolean) {
+    runCatching {
+        val cm = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val id = cm.cameraIdList.firstOrNull() ?: return
+        cm.setTorchMode(id, on)
+    }
+}
+
+private fun setDeviceVolume(context: Context, pct: Int) {
+    runCatching {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_RING)
+        am.setStreamVolume(AudioManager.STREAM_RING, (max * pct / 100).coerceIn(0, max), 0)
+    }
+}
+
+private fun setDeviceRinger(context: Context, state: RingerState) {
+    runCatching {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        am.ringerMode = when (state) {
+            RingerState.AKTIF -> AudioManager.RINGER_MODE_NORMAL
+            RingerState.GETAR -> AudioManager.RINGER_MODE_VIBRATE
+            RingerState.HENING -> AudioManager.RINGER_MODE_SILENT
+        }
+    }
+}
+
+private fun setDeviceBrightness(context: Context, pct: Int, auto: Boolean) {
+    if (!Settings.System.canWrite(context)) return
+    runCatching {
+        Settings.System.putInt(
+            context.contentResolver,
+            Settings.System.SCREEN_BRIGHTNESS_MODE,
+            if (auto) Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+            else Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+        )
+        if (!auto) {
+            Settings.System.putInt(
+                context.contentResolver,
+                Settings.System.SCREEN_BRIGHTNESS,
+                (pct * 255 / 100).coerceIn(10, 255)
+            )
+        }
+    }
+}
+
+private fun evalSimple(raw: String): String = runCatching {
+    val clean = raw.replace("÷", "/").replace("×", "*").replace("−", "-")
+    val tokens = Regex("[0-9.]+|[+\\-*/]").findAll(clean).map { it.value }.toList()
+    if (tokens.isEmpty()) return "0"
+    var acc = tokens[0].toDouble()
+    var i = 1
+    while (i + 1 < tokens.size) {
+        val op = tokens[i]
+        val v = tokens[i + 1].toDouble()
+        acc = when (op) {
+            "+" -> acc + v
+            "-" -> acc - v
+            "*" -> acc * v
+            "/" -> acc / v
+            else -> acc
+        }
+        i += 2
+    }
+    if (acc % 1.0 == 0.0) acc.toLong().toString() else String.format(Locale.US, "%.4f", acc).trimEnd('0').trimEnd('.')
+}.getOrDefault("Error")
