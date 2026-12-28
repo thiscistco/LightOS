@@ -8,6 +8,9 @@ on:
       - ".github/workflows/build-apk.yml"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -27,12 +30,29 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Build Debug APK
+      - name: Build Debug & Release APKs
         working-directory: android
-        run: gradle assembleDebug --stacktrace
+        run: gradle assembleDebug assembleRelease --stacktrace
 
-      - name: Upload APK artifact
+      - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: LightOS-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload Release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LightOS-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v0.1.0-${{ github.run_number }}"
+          cp android/app/build/outputs/apk/release/app-release.apk LightOS-v0.1.0-release.apk
+          gh release create "$TAG" LightOS-v0.1.0-release.apk \
+            --target "${{ github.sha }}" \
+            --title "LightOS $TAG" \
+            --notes "Build otomatis LightOS Fase 1 (Infinix GT 30 Pro)."
