@@ -95,15 +95,15 @@ class LightOsKeyboardService : InputMethodService() {
         val root = rootLayout ?: return
         root.removeAllViews()
 
-        // Top bar: Wispr-style Voice Dictation + Quick Keyboard Switcher
+        // Top bar: Wispr-style Voice Dictation + Quick Keyboard Switcher (compact)
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(34)
+                dp(28)
             ).apply {
-                bottomMargin = dp(5)
+                bottomMargin = dp(4)
                 leftMargin = dp(2)
                 rightMargin = dp(2)
             }
@@ -113,14 +113,14 @@ class LightOsKeyboardService : InputMethodService() {
             text = if (isListening) "● MENDENGARKAN..." else "● DICTATE (ID)"
             gravity = Gravity.CENTER
             setTextColor(if (isListening) bgBlack else textWhite)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
             typeface = android.graphics.Typeface.MONOSPACE
             background = GradientDrawable().apply {
                 setColor(if (isListening) textWhite else Color.parseColor("#0E0E10"))
                 setStroke(dp(1), if (isListening) textWhite else Color.parseColor("#26262A"))
                 cornerRadius = dp(99).toFloat()
             }
-            layoutParams = LinearLayout.LayoutParams(0, dp(30), 1f).apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(26), 1f).apply {
                 rightMargin = dp(6)
             }
             setOnClickListener {
@@ -135,13 +135,13 @@ class LightOsKeyboardService : InputMethodService() {
             text = "⌨"
             gravity = Gravity.CENTER
             setTextColor(textGray)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#0C0C0E"))
                 setStroke(dp(1), Color.parseColor("#242428"))
                 cornerRadius = dp(99).toFloat()
             }
-            layoutParams = LinearLayout.LayoutParams(dp(30), dp(30))
+            layoutParams = LinearLayout.LayoutParams(dp(26), dp(26))
             setOnClickListener {
                 tick()
                 val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager
@@ -194,9 +194,9 @@ class LightOsKeyboardService : InputMethodService() {
                 orientation = LinearLayout.HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(48)
+                    dp(38)
                 ).apply {
-                    bottomMargin = dp(4)
+                    bottomMargin = dp(3)
                 }
             }
             keys.forEach { spec ->
