@@ -9,7 +9,9 @@ import android.os.BatteryManager
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -299,6 +301,20 @@ fun LightOSApp() {
         view = "home"
         currentFolder = null
         selectedIndex = 0
+    }
+
+    fun navigateBack() {
+        when (view) {
+            "settings-sub" -> view = "settings"
+            "hidden-pin", "hidden-apps" -> view = "settings-sub"
+            "app-menu" -> view = "all"
+            "home" -> Unit
+            else -> goHome()
+        }
+    }
+
+    BackHandler(enabled = view != "home") {
+        navigateBack()
     }
 
     fun openEntry(entry: AppEntry) {
@@ -1033,6 +1049,24 @@ fun LightOSApp() {
                                                 pinError = ""
                                                 view = "hidden-pin"
                                             }
+                                            if (r.first == "Launcher Default") {
+                                                openSystemSettings(context, Settings.ACTION_HOME_SETTINGS)
+                                            }
+                                            if (r.first == "Ubah Cahaya") {
+                                                openSystemSettings(context, Settings.ACTION_MANAGE_WRITE_SETTINGS, packageUri = true)
+                                            }
+                                            if (r.first == "Volume / DND") {
+                                                openSystemSettings(context, Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+                                            }
+                                            if (r.first == "Akses Notifikasi") {
+                                                openSystemSettings(context, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                                            }
+                                            if (r.first == "Usage Access") {
+                                                openSystemSettings(context, Settings.ACTION_USAGE_ACCESS_SETTINGS)
+                                            }
+                                            if (r.first == "Baterai XOS") {
+                                                openSystemSettings(context, Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                            }
                                         })
                                     }
                                 }
@@ -1094,6 +1128,28 @@ fun LightOSApp() {
                         )
                     }
                 }
+
+                // Edge swipe-back zone on the opposite side of the knob (no conflict with knob scroll)
+                Box(
+                    modifier = Modifier
+                        .align(if (knobOnLeft) Alignment.CenterEnd else Alignment.CenterStart)
+                        .width(22.dp)
+                        .fillMaxHeight()
+                        .pointerInput(knobOnLeft, view) {
+                            var dragSum = 0f
+                            detectHorizontalDragGestures(
+                                onDragStart = { dragSum = 0f },
+                                onHorizontalDrag = { _, dragAmount ->
+                                    dragSum += dragAmount
+                                    val triggered = if (knobOnLeft) dragSum < -55f else dragSum > 55f
+                                    if (triggered && view != "home") {
+                                        dragSum = 0f
+                                        navigateBack()
+                                    }
+                                }
+                            )
+                        }
+                )
 
                 // Vertical HUD Bar right beside the knob (exact 170dp wheel height)
                 if (hudVisible) {
@@ -1587,6 +1643,20 @@ private fun openAppInfo(context: Context, packageName: String) {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)
+    }
+}
+
+private fun openSystemSettings(context: Context, action: String, packageUri: Boolean = false) {
+    runCatching {
+        val intent = Intent(action).apply {
+            if (packageUri) data = Uri.parse("package:${context.packageName}")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    }.onFailure {
+        runCatching {
+            context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
     }
 }
 
