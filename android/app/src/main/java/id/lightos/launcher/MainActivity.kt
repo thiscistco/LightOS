@@ -132,6 +132,13 @@ fun LightOSApp() {
     // Installed apps
     val installedApps = remember { loadInstalledApps(context) }
 
+    // Hidden apps, PIN, custom labels, folder assignments, distract list
+    var hiddenPackages by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var hiddenPin by remember { mutableStateOf("0000") }
+    var distractPackages by remember { mutableStateOf(setOf("com.whatsapp", "com.instagram.android", "com.google.android.youtube")) }
+    var customLabels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var folderMap by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+
     // Helper to apply custom label & distract flag
     fun decorateApp(entry: AppEntry): AppEntry {
         val label = if (entry.packageName.isNotEmpty()) customLabels[entry.packageName] ?: entry.name else entry.name
@@ -233,13 +240,6 @@ fun LightOSApp() {
 
     // Tools state
     var noteText by remember { mutableStateOf("Belanja besok:\n- Kopi hitam\n- Buku catatan kecil") }
-
-    // Hidden apps, PIN, custom labels, folder assignments, distract list
-    var hiddenPackages by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var hiddenPin by remember { mutableStateOf("0000") }
-    var distractPackages by remember { mutableStateOf(setOf("com.whatsapp", "com.instagram.android", "com.google.android.youtube")) }
-    var customLabels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var folderMap by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
     var selectedAppForMenu by remember { mutableStateOf<AppEntry?>(null) }
     var renameDraft by remember { mutableStateOf("") }
