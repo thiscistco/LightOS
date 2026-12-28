@@ -428,7 +428,7 @@ fun LightOSApp() {
                             color = LpColors.White,
                             fontSize = 36.sp,
                             fontWeight = FontWeight.Light,
-                            letterSpacing = (-1.4).sp
+                            letterSpacing = (-1.44).sp
                         )
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
@@ -1200,12 +1200,12 @@ private fun ListRow(
             .clip(RoundedCornerShape(6.dp))
             .background(if (selected) Color(0xFF171717) else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = LpColors.White, fontSize = fontSize.sp, letterSpacing = (-0.3).sp)
+            Text(label, color = LpColors.White, fontSize = fontSize.sp, letterSpacing = (-0.4).sp)
             if (hasDot) {
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.size(5.dp).background(LpColors.White.copy(alpha = 0.85f), CircleShape))
