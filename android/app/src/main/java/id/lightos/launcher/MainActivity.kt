@@ -938,8 +938,8 @@ private fun KnobStrip(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .width(1.dp)
                 .padding(vertical = 10.dp)
+                .width(1.dp)
                 .background(Color(0xFF222226))
         )
         // Knurled wheel (drag = scroll, tap = action)
