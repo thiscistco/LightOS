@@ -176,7 +176,7 @@ fun LightOSApp() {
     var searchQuery by remember { mutableStateOf("") }
 
     var nightMode by remember { mutableStateOf(false) }
-    var grillHeight by remember { mutableStateOf(155.dp) }
+    var grillHeight by remember { mutableStateOf(165.dp) }
     var knobOnLeft by remember { mutableStateOf(true) }
     var showBars by remember { mutableStateOf(true) }
     var torchOn by remember { mutableStateOf(false) }
@@ -872,11 +872,11 @@ private fun TopSpeakerGrill(
         if (showBars) {
             Spacer(Modifier.height(10.dp))
             Column(
-                modifier = Modifier.fillMaxWidth(0.82f),
+                modifier = Modifier.fillMaxWidth(0.94f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Box(
-                    Modifier.fillMaxWidth().height(2.dp).background(LpColors.TrackBg, RoundedCornerShape(99.dp))
+                    Modifier.fillMaxWidth().height(2.5.dp).background(LpColors.TrackBg, RoundedCornerShape(99.dp))
                 ) {
                     Box(
                         Modifier.fillMaxWidth((batteryPct / 100f).coerceIn(0f, 1f)).fillMaxHeight()
@@ -884,7 +884,7 @@ private fun TopSpeakerGrill(
                     )
                 }
                 Box(
-                    Modifier.fillMaxWidth().height(2.dp).background(LpColors.TrackBg, RoundedCornerShape(99.dp))
+                    Modifier.fillMaxWidth().height(2.5.dp).background(LpColors.TrackBg, RoundedCornerShape(99.dp))
                 ) {
                     Box(
                         Modifier.fillMaxWidth(dayProgress).fillMaxHeight()
@@ -894,7 +894,7 @@ private fun TopSpeakerGrill(
             }
         }
         Spacer(Modifier.height(10.dp))
-        Canvas(modifier = Modifier.fillMaxWidth(0.82f).weight(1f)) {
+        Canvas(modifier = Modifier.fillMaxWidth(0.94f).weight(1f)) {
             val step = 9.dp.toPx()
             val radius = 1.25.dp.toPx()
             var y = step / 2
