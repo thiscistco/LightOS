@@ -32,7 +32,13 @@ jobs:
 
       - name: Build Release APK
         working-directory: android
-        run: gradle assembleRelease --stacktrace
+        run: |
+          set -o pipefail
+          if ! gradle assembleRelease --stacktrace 2>&1 | tee /tmp/build.log; then
+            ERR=$(grep -E "e: file:|FAILURE:|What went wrong:|ERROR:|Execution failed" -A 2 /tmp/build.log | head -n 25 | tr '\n' ' ')
+            echo "::error::$ERR"
+            exit 1
+          fi
 
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
