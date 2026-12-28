@@ -1008,9 +1008,9 @@ fun LightOSApp() {
                                         "Penyedia Cloud" to "Opsional"
                                     )
                                     "defaults" -> listOf(
-                                        "LightOS Keyboard" to "Fase 2",
+                                        "LightOS Keyboard" to "Aktifkan IME",
                                         "Dialer & SMS" to "Fase 3",
-                                        "Launcher Default" to "Aktif"
+                                        "Launcher Default" to "Pilih default"
                                     )
                                     else -> listOf(
                                         "Ubah Cahaya" to "WRITE_SETTINGS",
@@ -1048,6 +1048,9 @@ fun LightOSApp() {
                                                 pinInput = ""
                                                 pinError = ""
                                                 view = "hidden-pin"
+                                            }
+                                            if (r.first == "LightOS Keyboard") {
+                                                openSystemSettings(context, Settings.ACTION_INPUT_METHOD_SETTINGS)
                                             }
                                             if (r.first == "Launcher Default") {
                                                 openSystemSettings(context, Settings.ACTION_HOME_SETTINGS)
