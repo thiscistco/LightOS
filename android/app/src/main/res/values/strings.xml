@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">LightOS</string>
+    <string name="ime_subtype_id">Bahasa Indonesia</string>
 </resources>

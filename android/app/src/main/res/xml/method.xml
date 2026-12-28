@@ -2,7 +2,7 @@
 <input-method xmlns:android="http://schemas.android.com/apk/res/android"
     android:settingsActivity="id.lightos.launcher.MainActivity">
     <subtype
-        android:label="Bahasa Indonesia"
+        android:label="@string/ime_subtype_id"
         android:imeSubtypeLocale="id_ID"
         android:imeSubtypeMode="keyboard" />
 </input-method>
