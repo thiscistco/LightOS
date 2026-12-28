@@ -44,7 +44,17 @@ class LightOsKeyboardService : InputMethodService() {
     private var lastSpaceMs = 0L
     private var rootLayout: LinearLayout? = null
     private var voicePill: TextView? = null
+    private var suggestionRow: LinearLayout? = null
     private var speechRecognizer: SpeechRecognizer? = null
+
+    private val idWords = listOf(
+        "saya", "kamu", "yang", "dan", "tidak", "bisa", "untuk", "dengan", "akan", "sudah",
+        "belum", "juga", "dari", "dalam", "ada", "atau", "kalau", "karena", "jadi", "harus",
+        "mau", "tahu", "bagaimana", "tolong", "terima", "kasih", "selamat", "pagi", "siang",
+        "malam", "sore", "besok", "hari", "sekarang", "nanti", "lagi", "sampai", "ketemu",
+        "meeting", "kerja", "kantor", "rumah", "makan", "minum", "kopi", "waktu", "cepat",
+        "pelan", "baik", "bagus", "oke", "siap", "mohon", "maaf", "tunggu", "sebentar", "catat"
+    )
 
     private val handler = Handler(Looper.getMainLooper())
     private val repeatDeleteRunnable = object : Runnable {
@@ -130,6 +140,17 @@ class LightOsKeyboardService : InputMethodService() {
         }
         voicePill = pill
         topBar.addView(pill)
+
+        val sugRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(0, dp(26), 1f).apply {
+                rightMargin = dp(6)
+            }
+        }
+        suggestionRow = sugRow
+        topBar.addView(sugRow)
 
         val switchBtn = TextView(this).apply {
             text = "⌨"
@@ -350,6 +371,52 @@ class LightOsKeyboardService : InputMethodService() {
                     renderKeys()
                 }
             }
+        }
+        updateSuggestions()
+    }
+
+    private fun updateSuggestions() {
+        val ic = currentInputConnection ?: return
+        val row = suggestionRow ?: return
+        val pill = voicePill ?: return
+        if (isListening) {
+            row.visibility = View.GONE
+            pill.visibility = View.VISIBLE
+            return
+        }
+        val before = ic.getTextBeforeCursor(24, 0)?.toString().orEmpty()
+        val token = before.takeLastWhile { it.isLetter() }
+        if (token.isEmpty()) {
+            row.visibility = View.GONE
+            pill.visibility = View.VISIBLE
+            return
+        }
+        val matches = idWords
+            .filter { it.startsWith(token.lowercase()) && it != token.lowercase() }
+            .take(3)
+        if (matches.isEmpty()) {
+            row.visibility = View.GONE
+            pill.visibility = View.VISIBLE
+            return
+        }
+        pill.visibility = View.GONE
+        row.visibility = View.VISIBLE
+        row.removeAllViews()
+        matches.forEach { word ->
+            val tv = TextView(this).apply {
+                text = word
+                gravity = Gravity.CENTER
+                setTextColor(textGray)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                setOnClickListener {
+                    tick()
+                    ic.deleteSurroundingText(token.length, 0)
+                    ic.commitText("$word ", 1)
+                    updateSuggestions()
+                }
+            }
+            row.addView(tv)
         }
     }
 
