@@ -197,7 +197,8 @@ fun LightOSApp() {
     }
 
     // UI State
-    var view by remember { mutableStateOf("home") } // home | folder | all | pause | notes | calc | timer | settings | settings-sub
+    var view by remember { mutableStateOf("home") } // home | folder | folder-add | all | pause | notes | calc | timer | settings | settings-sub | app-menu | hidden-pin | hidden-apps
+    var previousView by remember { mutableStateOf("home") }
     var currentFolder by remember { mutableStateOf<FolderEntry?>(null) }
     var settingsGroup by remember { mutableStateOf("display") }
     var selectedIndex by remember { mutableIntStateOf(0) }
@@ -307,7 +308,8 @@ fun LightOSApp() {
         when (view) {
             "settings-sub" -> view = "settings"
             "hidden-pin", "hidden-apps" -> view = "settings-sub"
-            "app-menu" -> view = "all"
+            "folder-add" -> view = "folder"
+            "app-menu" -> view = previousView
             "home" -> Unit
             else -> goHome()
         }
@@ -574,6 +576,7 @@ fun LightOSApp() {
                                             onClick = { openEntry(app) },
                                             onLongClick = if (app.packageName.isNotEmpty()) {
                                                 {
+                                                    previousView = "folder"
                                                     selectedAppForMenu = app
                                                     renameDraft = app.name
                                                     showRenameInput = false
@@ -582,6 +585,31 @@ fun LightOSApp() {
                                                 }
                                             } else null
                                         )
+                                    }
+                                }
+                            }
+                            "folder-add" -> {
+                                val targetFolder = currentFolder
+                                if (targetFolder != null) {
+                                    val available = installedApps
+                                        .filter { !hiddenPackages.contains(it.packageName) }
+                                        .map { decorateApp(it) }
+                                    LazyColumn {
+                                        itemsIndexed(available) { _, app ->
+                                            val inFolder = folderMap[app.packageName] == targetFolder.id
+                                            ListRow(
+                                                label = app.name,
+                                                sub = if (inFolder) "✓" else "+",
+                                                fontSize = 17,
+                                                onClick = {
+                                                    val next = folderMap.toMutableMap()
+                                                    if (inFolder) next.remove(app.packageName)
+                                                    else next[app.packageName] = targetFolder.id
+                                                    folderMap = next
+                                                    scope.launch { store.saveFolderMap(next) }
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1092,6 +1120,7 @@ fun LightOSApp() {
                             text = when (view) {
                                 "home" -> "CATATAN"
                                 "settings-sub" -> "← PENGATURAN"
+                                "folder-add", "app-menu" -> "← KEMBALI"
                                 else -> "← BERANDA"
                             },
                             color = LpColors.Gray,
@@ -1100,14 +1129,16 @@ fun LightOSApp() {
                             modifier = Modifier.clickable {
                                 when (view) {
                                     "home" -> view = "notes"
-                                    "settings-sub" -> view = "settings"
+                                    "settings-sub", "folder-add", "app-menu" -> navigateBack()
                                     else -> goHome()
                                 }
                             }
                         )
                         Text(
                             text = when (view) {
-                                "home", "folder" -> "SEMUA"
+                                "home" -> "SEMUA"
+                                "folder" -> "+ TAMBAH"
+                                "folder-add" -> "SELESAI"
                                 "calc" -> "HAPUS"
                                 "timer" -> "RESET"
                                 else -> ""
@@ -1117,10 +1148,12 @@ fun LightOSApp() {
                             fontFamily = FontFamily.Monospace,
                             modifier = Modifier.clickable {
                                 when (view) {
-                                    "home", "folder" -> {
+                                    "home" -> {
                                         view = "all"
                                         selectedIndex = 0
                                     }
+                                    "folder" -> view = "folder-add"
+                                    "folder-add" -> view = "folder"
                                     "calc" -> calcVal = "0"
                                     "timer" -> {
                                         timerRunning = false
