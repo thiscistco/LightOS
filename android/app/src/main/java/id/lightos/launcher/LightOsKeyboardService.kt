@@ -48,13 +48,32 @@ class LightOsKeyboardService : InputMethodService() {
     private var speechRecognizer: SpeechRecognizer? = null
 
     private val idWords = listOf(
-        "saya", "kamu", "yang", "dan", "tidak", "bisa", "untuk", "dengan", "akan", "sudah",
-        "belum", "juga", "dari", "dalam", "ada", "atau", "kalau", "karena", "jadi", "harus",
-        "mau", "tahu", "bagaimana", "tolong", "terima", "kasih", "selamat", "pagi", "siang",
-        "malam", "sore", "besok", "hari", "sekarang", "nanti", "lagi", "sampai", "ketemu",
-        "meeting", "kerja", "kantor", "rumah", "makan", "minum", "kopi", "waktu", "cepat",
-        "pelan", "baik", "bagus", "oke", "siap", "mohon", "maaf", "tunggu", "sebentar", "catat"
-    )
+        "saya", "kamu", "aku", "kita", "kami", "mereka", "yang", "dan", "tidak", "bukan",
+        "bisa", "untuk", "dengan", "akan", "sudah", "belum", "juga", "dari", "dalam", "ada",
+        "atau", "kalau", "karena", "jadi", "harus", "mau", "tahu", "bagaimana", "tolong", "terima",
+        "kasih", "selamat", "pagi", "siang", "sore", "malam", "besok", "hari", "sekarang", "nanti",
+        "lagi", "sampai", "ketemu", "meeting", "kerja", "kantor", "rumah", "makan", "minum", "kopi",
+        "waktu", "cepat", "pelan", "baik", "bagus", "oke", "siap", "mohon", "maaf", "tunggu",
+        "sebentar", "catat", "catatan", "pesan", "telepon", "kirim", "buka", "tutup", "cari", "simpan",
+        "hapus", "ubah", "baru", "lama", "besar", "kecil", "banyak", "sedikit", "semua", "saja",
+        "masih", "sangat", "banget", "sekali", "dulu", "tadi", "kemarin", "minggu", "bulan", "tahun",
+        "depan", "jalan", "berangkat", "pulang", "sampai", "dimana", "kapan", "siapa", "apa", "kenapa",
+        "berapa", "bantu", "coba", "langsung", "benar", "salah", "penting", "jangan", "perlu", "boleh",
+        "bisa", "lihat", "dengar", "baca", "tulis", "kirim", "terlalu", "sudah", "sedang", "mulai",
+        "selesai", "lanjut", "berhenti", "istirahat", "tidur", "bangun", "beli", "bayar", "uang", "harga",
+        "toko", "pasar", "nomor", "alamat", "jadwal", "alarm", "timer", "pengingat", "agenda", "tugas"
+    ).distinct()
+
+    private val userFreq by lazy {
+        getSharedPreferences("lightos_kb_freq", MODE_PRIVATE)
+    }
+
+    private fun learnWord(word: String) {
+        val w = word.lowercase().trim()
+        if (w.length < 3 || !w.all { it.isLetter() }) return
+        val next = userFreq.getInt(w, 0) + 1
+        userFreq.edit().putInt(w, next).apply()
+    }
 
     private val handler = Handler(Looper.getMainLooper())
     private val repeatDeleteRunnable = object : Runnable {
@@ -342,6 +361,8 @@ class LightOsKeyboardService : InputMethodService() {
                 renderKeys()
             }
             "↵" -> {
+                val word = ic.getTextBeforeCursor(24, 0)?.toString().orEmpty().takeLastWhile { it.isLetter() }
+                if (word.isNotEmpty()) learnWord(word)
                 ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
                 ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
             }
@@ -354,6 +375,8 @@ class LightOsKeyboardService : InputMethodService() {
                 ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_RIGHT))
             }
             " " -> {
+                val word = ic.getTextBeforeCursor(24, 0)?.toString().orEmpty().takeLastWhile { it.isLetter() }
+                if (word.isNotEmpty()) learnWord(word)
                 val now = System.currentTimeMillis()
                 if (now - lastSpaceMs < 300L) {
                     ic.deleteSurroundingText(1, 0)
@@ -391,8 +414,12 @@ class LightOsKeyboardService : InputMethodService() {
             pill.visibility = View.VISIBLE
             return
         }
-        val matches = idWords
-            .filter { it.startsWith(token.lowercase()) && it != token.lowercase() }
+        val lowerToken = token.lowercase()
+        val learnedMatches = userFreq.all.keys
+            .filter { it.startsWith(lowerToken) && it != lowerToken }
+        val matches = (learnedMatches + idWords.filter { it.startsWith(lowerToken) && it != lowerToken })
+            .distinct()
+            .sortedByDescending { userFreq.getInt(it, 0) }
             .take(3)
         if (matches.isEmpty()) {
             row.visibility = View.GONE
@@ -411,6 +438,7 @@ class LightOsKeyboardService : InputMethodService() {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
                 setOnClickListener {
                     tick()
+                    learnWord(word)
                     ic.deleteSurroundingText(token.length, 0)
                     ic.commitText("$word ", 1)
                     updateSuggestions()
