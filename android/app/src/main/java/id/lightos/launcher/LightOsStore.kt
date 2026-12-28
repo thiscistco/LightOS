@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -20,7 +21,16 @@ data class LightOsPrefs(
     val grillHeightDp: Float = 165f,
     val brightnessPct: Int = 90,
     val autoBrightness: Boolean = false,
-    val volumePct: Int = 60
+    val volumePct: Int = 60,
+    val hiddenPackages: Set<String> = emptySet(),
+    val hiddenPin: String = "0000",
+    val distractPackages: Set<String> = setOf(
+        "com.whatsapp",
+        "com.instagram.android",
+        "com.google.android.youtube"
+    ),
+    val customLabelsRaw: String = "",
+    val folderMapRaw: String = ""
 )
 
 class LightOsStore(private val context: Context) {
@@ -33,6 +43,11 @@ class LightOsStore(private val context: Context) {
         val BRIGHTNESS_PCT = intPreferencesKey("brightness_pct")
         val AUTO_BRIGHTNESS = booleanPreferencesKey("auto_brightness")
         val VOLUME_PCT = intPreferencesKey("volume_pct")
+        val HIDDEN_PACKAGES = stringSetPreferencesKey("hidden_packages")
+        val HIDDEN_PIN = stringPreferencesKey("hidden_pin")
+        val DISTRACT_PACKAGES = stringSetPreferencesKey("distract_packages")
+        val CUSTOM_LABELS = stringPreferencesKey("custom_labels")
+        val FOLDER_MAP = stringPreferencesKey("folder_map")
     }
 
     val prefsFlow: Flow<LightOsPrefs> = context.lightOsDataStore.data.map { p ->
@@ -44,7 +59,16 @@ class LightOsStore(private val context: Context) {
             grillHeightDp = p[Keys.GRILL_HEIGHT_DP] ?: 165f,
             brightnessPct = p[Keys.BRIGHTNESS_PCT] ?: 90,
             autoBrightness = p[Keys.AUTO_BRIGHTNESS] ?: false,
-            volumePct = p[Keys.VOLUME_PCT] ?: 60
+            volumePct = p[Keys.VOLUME_PCT] ?: 60,
+            hiddenPackages = p[Keys.HIDDEN_PACKAGES] ?: emptySet(),
+            hiddenPin = p[Keys.HIDDEN_PIN] ?: "0000",
+            distractPackages = p[Keys.DISTRACT_PACKAGES] ?: setOf(
+                "com.whatsapp",
+                "com.instagram.android",
+                "com.google.android.youtube"
+            ),
+            customLabelsRaw = p[Keys.CUSTOM_LABELS] ?: "",
+            folderMapRaw = p[Keys.FOLDER_MAP] ?: ""
         )
     }
 
@@ -77,5 +101,38 @@ class LightOsStore(private val context: Context) {
 
     suspend fun saveVolume(pct: Int) {
         context.lightOsDataStore.edit { it[Keys.VOLUME_PCT] = pct }
+    }
+
+    suspend fun saveHiddenPackages(pkgs: Set<String>) {
+        context.lightOsDataStore.edit { it[Keys.HIDDEN_PACKAGES] = pkgs }
+    }
+
+    suspend fun saveHiddenPin(pin: String) {
+        context.lightOsDataStore.edit { it[Keys.HIDDEN_PIN] = pin }
+    }
+
+    suspend fun saveDistractPackages(pkgs: Set<String>) {
+        context.lightOsDataStore.edit { it[Keys.DISTRACT_PACKAGES] = pkgs }
+    }
+
+    suspend fun saveCustomLabels(map: Map<String, String>) {
+        context.lightOsDataStore.edit { it[Keys.CUSTOM_LABELS] = encodeMap(map) }
+    }
+
+    suspend fun saveFolderMap(map: Map<String, String>) {
+        context.lightOsDataStore.edit { it[Keys.FOLDER_MAP] = encodeMap(map) }
+    }
+
+    companion object {
+        fun encodeMap(map: Map<String, String>): String =
+            map.entries.joinToString("\n") { "${it.key}=${it.value.replace("\n", " ")}" }
+
+        fun decodeMap(raw: String): Map<String, String> =
+            raw.lineSequence()
+                .mapNotNull { line ->
+                    val idx = line.indexOf('=')
+                    if (idx > 0) line.substring(0, idx) to line.substring(idx + 1) else null
+                }
+                .toMap()
     }
 }

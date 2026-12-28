@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Bundle
 import android.provider.Settings
@@ -15,9 +16,11 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
@@ -127,47 +130,66 @@ fun LightOSApp() {
     // Installed apps
     val installedApps = remember { loadInstalledApps(context) }
 
-    // Curated folders (mirrors DESIGN_SPEC.md)
-    val folders = remember(installedApps) {
+    // Helper to apply custom label & distract flag
+    fun decorateApp(entry: AppEntry): AppEntry {
+        val label = if (entry.packageName.isNotEmpty()) customLabels[entry.packageName] ?: entry.name else entry.name
+        val isDistract = entry.packageName.isNotEmpty() && distractPackages.contains(entry.packageName)
+        val type = when {
+            entry.type.startsWith("tool-") || entry.type == "settings" -> entry.type
+            isDistract -> "distract"
+            else -> entry.type
+        }
+        return entry.copy(name = label, type = type, note = if (isDistract && entry.note.isEmpty()) "Jeda" else entry.note)
+    }
+
+    // Curated folders + user-assigned apps from DataStore
+    val folders = remember(installedApps, folderMap, customLabels, hiddenPackages, distractPackages) {
+        fun extraApps(folderId: String): List<AppEntry> =
+            installedApps
+                .filter { folderMap[it.packageName] == folderId && !hiddenPackages.contains(it.packageName) }
+                .map { decorateApp(it) }
+
         listOf(
             FolderEntry(
                 id = "komunikasi",
                 name = "Komunikasi",
                 hasNotif = true,
-                apps = listOf(
+                apps = (listOf(
                     AppEntry("Telepon", note = "Dialer"),
                     AppEntry("Pesan SMS", note = "Pesan"),
                     AppEntry("WhatsApp", packageName = "com.whatsapp", note = "Jeda", type = "distract"),
                     AppEntry("Kontak", note = "Daftar")
-                )
+                ).filter { it.packageName.isEmpty() || !hiddenPackages.contains(it.packageName) }
+                    .map { decorateApp(it) } + extraApps("komunikasi")).distinctBy { it.packageName.ifEmpty { it.name } }
             ),
             FolderEntry(
                 id = "alat",
                 name = "Alat",
-                apps = listOf(
+                apps = (listOf(
                     AppEntry("Catatan", note = "Bawaan", type = "tool-notes"),
                     AppEntry("Kalkulator", note = "Bawaan", type = "tool-calc"),
                     AppEntry("Timer", note = "Bawaan", type = "tool-timer"),
                     AppEntry("Kamera", note = "Sistem")
-                )
+                ) + extraApps("alat")).distinctBy { it.packageName.ifEmpty { it.name } }
             ),
             FolderEntry(
                 id = "media",
                 name = "Media",
-                apps = listOf(
+                apps = (listOf(
                     AppEntry("Musik", note = "Lokal"),
                     AppEntry("Instagram", packageName = "com.instagram.android", note = "Jeda", type = "distract"),
                     AppEntry("YouTube", packageName = "com.google.android.youtube", note = "Jeda", type = "distract")
-                )
+                ).filter { it.packageName.isEmpty() || !hiddenPackages.contains(it.packageName) }
+                    .map { decorateApp(it) } + extraApps("media")).distinctBy { it.packageName.ifEmpty { it.name } }
             ),
             FolderEntry(
                 id = "lainnya",
                 name = "Lainnya",
-                apps = listOf(
+                apps = (listOf(
                     AppEntry("Peta", note = "Navigasi"),
                     AppEntry("Kalender", note = "Jadwal"),
                     AppEntry("Pengaturan", note = "LightOS", type = "settings")
-                )
+                ) + extraApps("lainnya")).distinctBy { it.packageName.ifEmpty { it.name } }
             )
         )
     }
@@ -209,6 +231,22 @@ fun LightOSApp() {
     // Tools state
     var noteText by remember { mutableStateOf("Belanja besok:\n- Kopi hitam\n- Buku catatan kecil") }
 
+    // Hidden apps, PIN, custom labels, folder assignments, distract list
+    var hiddenPackages by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var hiddenPin by remember { mutableStateOf("0000") }
+    var distractPackages by remember { mutableStateOf(setOf("com.whatsapp", "com.instagram.android", "com.google.android.youtube")) }
+    var customLabels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var folderMap by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+
+    var selectedAppForMenu by remember { mutableStateOf<AppEntry?>(null) }
+    var renameDraft by remember { mutableStateOf("") }
+    var showRenameInput by remember { mutableStateOf(false) }
+    var showFolderPicker by remember { mutableStateOf(false) }
+
+    var pinInput by remember { mutableStateOf("") }
+    var pinPurpose by remember { mutableStateOf("unlock") } // "unlock" | "change"
+    var pinError by remember { mutableStateOf("") }
+
     // Restore persisted settings & note on launch
     LaunchedEffect(Unit) {
         val saved = store.prefsFlow.first()
@@ -220,6 +258,11 @@ fun LightOSApp() {
         brightnessPct = saved.brightnessPct
         autoBrightness = saved.autoBrightness
         volumePct = saved.volumePct
+        hiddenPackages = saved.hiddenPackages
+        hiddenPin = saved.hiddenPin
+        distractPackages = saved.distractPackages
+        customLabels = LightOsStore.decodeMap(saved.customLabelsRaw)
+        folderMap = LightOsStore.decodeMap(saved.folderMapRaw)
     }
     var calcVal by remember { mutableStateOf("0") }
     var timerSeconds by remember { mutableIntStateOf(300) }
@@ -512,15 +555,25 @@ fun LightOSApp() {
                                             label = app.name,
                                             sub = app.note,
                                             selected = idx == selectedIndex,
-                                            onClick = { openEntry(app) }
+                                            onClick = { openEntry(app) },
+                                            onLongClick = if (app.packageName.isNotEmpty()) {
+                                                {
+                                                    selectedAppForMenu = app
+                                                    renameDraft = app.name
+                                                    showRenameInput = false
+                                                    showFolderPicker = false
+                                                    view = "app-menu"
+                                                }
+                                            } else null
                                         )
                                     }
                                 }
                             }
                             "all" -> {
-                                val filtered = installedApps.filter {
-                                    it.name.contains(searchQuery, ignoreCase = true)
-                                }
+                                val filtered = installedApps
+                                    .filter { !hiddenPackages.contains(it.packageName) }
+                                    .map { decorateApp(it) }
+                                    .filter { it.name.contains(searchQuery, ignoreCase = true) }
                                 Column {
                                     BasicTextField(
                                         value = searchQuery,
@@ -547,10 +600,221 @@ fun LightOSApp() {
                                         itemsIndexed(filtered) { idx, app ->
                                             ListRow(
                                                 label = app.name,
-                                                sub = "",
+                                                sub = app.note,
                                                 selected = idx == selectedIndex,
                                                 fontSize = 17,
-                                                onClick = { openEntry(app) }
+                                                onClick = { openEntry(app) },
+                                                onLongClick = {
+                                                    selectedAppForMenu = app
+                                                    renameDraft = app.name
+                                                    showRenameInput = false
+                                                    showFolderPicker = false
+                                                    view = "app-menu"
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            "app-menu" -> {
+                                val app = selectedAppForMenu
+                                if (app != null) {
+                                    val isHidden = hiddenPackages.contains(app.packageName)
+                                    val isDistract = distractPackages.contains(app.packageName)
+                                    Column(modifier = Modifier.fillMaxSize()) {
+                                        Text(
+                                            app.name.uppercase(Locale("id", "ID")),
+                                            color = LpColors.Dim,
+                                            fontSize = 10.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            modifier = Modifier.padding(bottom = 8.dp)
+                                        )
+                                        if (showFolderPicker) {
+                                            listOf(
+                                                "komunikasi" to "Komunikasi",
+                                                "alat" to "Alat",
+                                                "media" to "Media",
+                                                "lainnya" to "Lainnya",
+                                                "" to "Hapus dari Folder"
+                                            ).forEach { (fid, fname) ->
+                                                ListRow(label = fname, sub = "", fontSize = 16, onClick = {
+                                                    val next = folderMap.toMutableMap()
+                                                    if (fid.isEmpty()) next.remove(app.packageName)
+                                                    else next[app.packageName] = fid
+                                                    folderMap = next
+                                                    scope.launch { store.saveFolderMap(next) }
+                                                    showFolderPicker = false
+                                                    view = "home"
+                                                })
+                                            }
+                                        } else if (showRenameInput) {
+                                            BasicTextField(
+                                                value = renameDraft,
+                                                onValueChange = { renameDraft = it },
+                                                textStyle = TextStyle(color = LpColors.White, fontSize = 15.sp),
+                                                cursorBrush = SolidColor(LpColors.White),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .background(Color(0xFF0D0D0D), RoundedCornerShape(6.dp))
+                                                    .border(1.dp, LpColors.Border, RoundedCornerShape(6.dp))
+                                                    .padding(10.dp)
+                                            )
+                                            Spacer(Modifier.height(10.dp))
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                MonoButton("Simpan", filled = true) {
+                                                    val next = customLabels.toMutableMap()
+                                                    if (renameDraft.isBlank()) next.remove(app.packageName)
+                                                    else next[app.packageName] = renameDraft.trim()
+                                                    customLabels = next
+                                                    scope.launch { store.saveCustomLabels(next) }
+                                                    showRenameInput = false
+                                                    view = "all"
+                                                }
+                                                MonoButton("Batal", filled = false) { showRenameInput = false }
+                                            }
+                                        } else {
+                                            LazyColumn {
+                                                item {
+                                                    ListRow(label = "Tambah / Pindah ke Folder", sub = "", fontSize = 16) {
+                                                        showFolderPicker = true
+                                                    }
+                                                    ListRow(label = "Ubah Nama", sub = "", fontSize = 16) {
+                                                        showRenameInput = true
+                                                    }
+                                                    ListRow(
+                                                        label = if (isHidden) "Tampilkan Kembali" else "Sembunyikan (PIN)",
+                                                        sub = "",
+                                                        fontSize = 16
+                                                    ) {
+                                                        val next = hiddenPackages.toMutableSet()
+                                                        if (isHidden) next.remove(app.packageName) else next.add(app.packageName)
+                                                        hiddenPackages = next
+                                                        scope.launch { store.saveHiddenPackages(next) }
+                                                        view = "all"
+                                                    }
+                                                    ListRow(
+                                                        label = if (isDistract) "Matikan Jeda Sadar" else "Aktifkan Jeda Sadar",
+                                                        sub = "",
+                                                        fontSize = 16
+                                                    ) {
+                                                        val next = distractPackages.toMutableSet()
+                                                        if (isDistract) next.remove(app.packageName) else next.add(app.packageName)
+                                                        distractPackages = next
+                                                        scope.launch { store.saveDistractPackages(next) }
+                                                        view = "all"
+                                                    }
+                                                    ListRow(label = "Info Aplikasi", sub = "", fontSize = 16) {
+                                                        openAppInfo(context, app.packageName)
+                                                    }
+                                                    ListRow(label = "Hapus Aplikasi", sub = "Uninstall", fontSize = 16) {
+                                                        uninstallApp(context, app.packageName)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            "hidden-pin" -> {
+                                Column(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        if (pinPurpose == "change") "PIN BARU (4 ANGKA)" else "MASUKKAN PIN",
+                                        color = LpColors.Dim,
+                                        fontSize = 10.sp,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    Text(
+                                        "●".repeat(pinInput.length) + "○".repeat((4 - pinInput.length).coerceAtLeast(0)),
+                                        color = LpColors.White,
+                                        fontSize = 24.sp,
+                                        letterSpacing = 8.sp
+                                    )
+                                    if (pinError.isNotEmpty()) {
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(pinError, color = LpColors.Gray, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                                    }
+                                    Spacer(Modifier.height(14.dp))
+                                    val pad = listOf(
+                                        listOf("1", "2", "3"),
+                                        listOf("4", "5", "6"),
+                                        listOf("7", "8", "9"),
+                                        listOf("⌫", "0", "OK")
+                                    )
+                                    pad.forEach { row ->
+                                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            row.forEach { key ->
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(48.dp)
+                                                        .padding(vertical = 2.dp)
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .background(Color(0xFF101010))
+                                                        .border(1.dp, LpColors.Border, RoundedCornerShape(8.dp))
+                                                        .clickable {
+                                                            pinError = ""
+                                                            when (key) {
+                                                                "⌫" -> if (pinInput.isNotEmpty()) pinInput = pinInput.dropLast(1)
+                                                                "OK" -> {
+                                                                    if (pinInput.length == 4) {
+                                                                        if (pinPurpose == "change") {
+                                                                            hiddenPin = pinInput
+                                                                            scope.launch { store.saveHiddenPin(pinInput) }
+                                                                            pinInput = ""
+                                                                            view = "settings-sub"
+                                                                        } else if (pinInput == hiddenPin) {
+                                                                            pinInput = ""
+                                                                            view = "hidden-apps"
+                                                                        } else {
+                                                                            pinError = "PIN salah"
+                                                                            pinInput = ""
+                                                                        }
+                                                                    }
+                                                                }
+                                                                else -> if (pinInput.length < 4) pinInput += key
+                                                            }
+                                                        },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(key, color = LpColors.White, fontFamily = FontFamily.Monospace, fontSize = 14.sp)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            "hidden-apps" -> {
+                                val hiddenList = installedApps
+                                    .filter { hiddenPackages.contains(it.packageName) }
+                                    .map { decorateApp(it) }
+                                if (hiddenList.isEmpty()) {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Text(
+                                            "Belum ada aplikasi tersembunyi.\nTahan aplikasi di Semua untuk menyembunyikan.",
+                                            color = LpColors.Dim,
+                                            fontSize = 12.sp,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                } else {
+                                    LazyColumn {
+                                        itemsIndexed(hiddenList) { _, app ->
+                                            ListRow(
+                                                label = app.name,
+                                                sub = "Tahan: opsi",
+                                                fontSize = 17,
+                                                onClick = { launchApp(context, app.packageName) },
+                                                onLongClick = {
+                                                    selectedAppForMenu = app
+                                                    renameDraft = app.name
+                                                    showRenameInput = false
+                                                    showFolderPicker = false
+                                                    view = "app-menu"
+                                                }
                                             )
                                         }
                                     }
@@ -712,6 +976,8 @@ fun LightOSApp() {
                                     )
                                     "folders" -> listOf(
                                         "Jumlah Folder" to "${folders.size}",
+                                        "Aplikasi Tersembunyi" to "${hiddenPackages.size} app",
+                                        "Ubah PIN (4 angka)" to "****",
                                         "Urutan Daftar" to "Abjad A–Z",
                                         "Dot Notifikasi" to "Halus (putih)"
                                     )
@@ -754,6 +1020,18 @@ fun LightOSApp() {
                                             if (r.first == "Mode Tidur / Malam") {
                                                 nightMode = !nightMode
                                                 scope.launch { store.saveNightMode(nightMode) }
+                                            }
+                                            if (r.first == "Aplikasi Tersembunyi") {
+                                                pinPurpose = "unlock"
+                                                pinInput = ""
+                                                pinError = ""
+                                                view = "hidden-pin"
+                                            }
+                                            if (r.first == "Ubah PIN (4 angka)") {
+                                                pinPurpose = "change"
+                                                pinInput = ""
+                                                pinError = ""
+                                                view = "hidden-pin"
                                             }
                                         })
                                     }
@@ -1217,6 +1495,7 @@ private fun AiVoiceDock(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ListRow(
     label: String,
@@ -1224,6 +1503,7 @@ private fun ListRow(
     hasDot: Boolean = false,
     selected: Boolean = false,
     fontSize: Int = 20,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     Row(
@@ -1231,7 +1511,7 @@ private fun ListRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(6.dp))
             .background(if (selected) Color(0xFF171717) else Color.Transparent)
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 10.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -1288,6 +1568,24 @@ private fun launchApp(context: Context, packageName: String) {
     val intent = context.packageManager.getLaunchIntentForPackage(packageName)
     if (intent != null) {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+    }
+}
+
+private fun uninstallApp(context: Context, packageName: String) {
+    runCatching {
+        val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName")).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    }
+}
+
+private fun openAppInfo(context: Context, packageName: String) {
+    runCatching {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
         context.startActivity(intent)
     }
 }
