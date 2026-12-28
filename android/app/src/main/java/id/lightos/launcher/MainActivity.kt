@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.abs
@@ -100,6 +102,8 @@ class MainActivity : ComponentActivity() {
 fun LightOSApp() {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val store = remember { LightOsStore(context) }
+    val scope = rememberCoroutineScope()
 
     // Clock, date, battery, day progress
     var now by remember { mutableStateOf(Calendar.getInstance()) }
@@ -204,6 +208,19 @@ fun LightOSApp() {
 
     // Tools state
     var noteText by remember { mutableStateOf("Belanja besok:\n- Kopi hitam\n- Buku catatan kecil") }
+
+    // Restore persisted settings & note on launch
+    LaunchedEffect(Unit) {
+        val saved = store.prefsFlow.first()
+        noteText = saved.noteText
+        nightMode = saved.nightMode
+        knobOnLeft = saved.knobOnLeft
+        showBars = saved.showBars
+        grillHeight = saved.grillHeightDp.dp
+        brightnessPct = saved.brightnessPct
+        autoBrightness = saved.autoBrightness
+        volumePct = saved.volumePct
+    }
     var calcVal by remember { mutableStateOf("0") }
     var timerSeconds by remember { mutableIntStateOf(300) }
     var timerRunning by remember { mutableStateOf(false) }
@@ -268,6 +285,7 @@ fun LightOSApp() {
             lower.startsWith("catat ") -> {
                 val note = cmd.drop(6).trim()
                 noteText = "$noteText\n- $note"
+                scope.launch { store.saveNote(noteText) }
                 view = "notes"
                 chatMessages.add(ChatMsg(false, "Dicatat: \"$note\""))
             }
@@ -318,6 +336,7 @@ fun LightOSApp() {
                 ringerState = RingerState.AKTIF
                 volumePct = (volumePct - if (deltaY > 0) 5 else -5).coerceIn(0, 100)
                 setDeviceVolume(context, volumePct)
+                scope.launch { store.saveVolume(volumePct) }
                 hudLabel = "$volumePct%"
                 hudPercent = volumePct / 100f
                 hudStyle = ""
@@ -327,6 +346,7 @@ fun LightOSApp() {
                 autoBrightness = false
                 brightnessPct = (brightnessPct - if (deltaY > 0) 5 else -5).coerceIn(10, 100)
                 setDeviceBrightness(context, brightnessPct, false)
+                scope.launch { store.saveBrightness(brightnessPct, false) }
                 hudLabel = "$brightnessPct%"
                 hudPercent = brightnessPct / 100f
                 hudStyle = ""
@@ -578,7 +598,10 @@ fun LightOSApp() {
                             "notes" -> {
                                 BasicTextField(
                                     value = noteText,
-                                    onValueChange = { noteText = it },
+                                    onValueChange = {
+                                        noteText = it
+                                        scope.launch { store.saveNote(it) }
+                                    },
                                     textStyle = TextStyle(color = LpColors.White, fontSize = 14.sp, lineHeight = 20.sp),
                                     cursorBrush = SolidColor(LpColors.White),
                                     modifier = Modifier
@@ -720,9 +743,18 @@ fun LightOSApp() {
                                 LazyColumn {
                                     itemsIndexed(rows) { _, r ->
                                         ListRow(label = r.first, sub = r.second, fontSize = 14, onClick = {
-                                            if (r.first == "Posisi Knob") knobOnLeft = !knobOnLeft
-                                            if (r.first == "Bar Baterai & Hari") showBars = !showBars
-                                            if (r.first == "Mode Tidur / Malam") nightMode = !nightMode
+                                            if (r.first == "Posisi Knob") {
+                                                knobOnLeft = !knobOnLeft
+                                                scope.launch { store.saveKnobOnLeft(knobOnLeft) }
+                                            }
+                                            if (r.first == "Bar Baterai & Hari") {
+                                                showBars = !showBars
+                                                scope.launch { store.saveShowBars(showBars) }
+                                            }
+                                            if (r.first == "Mode Tidur / Malam") {
+                                                nightMode = !nightMode
+                                                scope.launch { store.saveNightMode(nightMode) }
+                                            }
                                         })
                                     }
                                 }
