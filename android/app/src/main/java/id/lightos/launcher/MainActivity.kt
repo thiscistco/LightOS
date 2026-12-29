@@ -273,6 +273,8 @@ fun LightOSApp() {
     var aiImportNote by remember { mutableStateOf("") }
     var localAi by remember { mutableStateOf<LocalAi?>(null) }
     var aiThinking by remember { mutableStateOf(false) }
+    // Tiga giliran terakhir dikirim ulang sebagai konteks supaya model tidak lupa
+    val aiHistory = remember { mutableStateListOf<Pair<String, String>>() }
     var settingsTab by remember { mutableStateOf("all") } // all | display | function
     var shortcutSlot by remember { mutableIntStateOf(0) }
     var undoFolder by remember { mutableStateOf<FolderDef?>(null) }
@@ -1396,17 +1398,29 @@ fun LightOSApp() {
                     val placeholder = chatMessages.lastIndex
                     aiThinking = true
                     scope.launch {
+                        val prompt = LocalPrompt.chat(cmd, history = aiHistory.toList())
+                        val builder = StringBuilder()
                         val answer = withContext(Dispatchers.IO) {
                             val engine = localAi ?: LocalAi.open(modelFile.absolutePath, 4)?.also { localAi = it }
-                            engine?.ask(LocalPrompt.chat(cmd), 96)?.trim().orEmpty()
+                            engine?.askStream(prompt, 96) { piece ->
+                                builder.append(piece)
+                                val shown = builder.toString().trim()
+                                // tulis ke state Compose dari thread utama
+                                scope.launch { chatMessages[placeholder] = ChatMsg(false, shown.ifBlank { "…" }) }
+                            }?.trim().orEmpty()
                         }
                         aiThinking = false
+                        val finalText = answer.ifBlank { builder.toString().trim() }
                         chatMessages[placeholder] = ChatMsg(
                             false,
-                            answer.ifBlank {
+                            finalText.ifBlank {
                                 "Model tidak menjawab. Coba lagi, atau ucapkan \"bantuan\" untuk perintah luring."
                             }
                         )
+                        if (finalText.isNotBlank()) {
+                            aiHistory.add(cmd to finalText)
+                            while (aiHistory.size > 3) aiHistory.removeAt(0)
+                        }
                     }
                 } else {
                     chatMessages.add(
@@ -3170,13 +3184,18 @@ fun LightOSApp() {
                                             val downloaded = AiModels.isDownloaded(context, option)
                                             val downloading = aiDownloadId > 0L && aiDownloadName == option.fileName
                                             val isActive = activeName == option.fileName
+                                            val badge = when {
+                                                option.smartest -> " · PALING PINTAR"
+                                                option.recommended -> " · DISARANKAN"
+                                                else -> ""
+                                            }
                                             ListRow(
                                                 label = option.label,
                                                 sub = when {
                                                     downloading -> "Mengunduh $aiProgress% · ${option.sizeLabel}"
                                                     isActive -> "Aktif · ${AiModels.sizeOnDiskText(context, option.fileName)}"
-                                                    downloaded -> "Terpasang · ketuk untuk memakai"
-                                                    else -> "${option.sizeLabel} · ${option.note}"
+                                                    downloaded -> "Terpasang$badge · ketuk untuk memakai"
+                                                    else -> "${option.sizeLabel} · ${option.note}$badge" + if (option.ramHint.isBlank()) "" else " · ${option.ramHint}"
                                                 },
                                                 selected = isActive,
                                                 fontSize = 15,
@@ -3188,10 +3207,16 @@ fun LightOSApp() {
                                                         scope.launch { store.saveAiModel(option.fileName) }
                                                         aiImportNote = "${option.label} dipakai."
                                                     } else {
-                                                        val id = runCatching {
-                                                            AiModels.startDownload(context, option)
-                                                        }.getOrNull()
-                                                        if (id != null && id > 0L) {
+                                                        val neededMb = (option.approxBytes / (1024L * 1024L)) + 64L
+                                                        val notEnough = freeMb in 1 until neededMb
+                                                        val id = if (notEnough) {
+                                                            null
+                                                        } else {
+                                                            runCatching { AiModels.startDownload(context, option) }.getOrNull()
+                                                        }
+                                                        if (notEnough) {
+                                                            aiImportNote = "Ruang tidak cukup: butuh ±${option.sizeLabel}."
+                                                        } else if (id != null && id > 0L) {
                                                             aiDownloadId = id
                                                             aiDownloadName = option.fileName
                                                             aiProgress = 0
@@ -4657,6 +4682,8 @@ fun LightOSApp() {
         // 3. BOTTOM AI VOICE & COMPACT CONVERSATION LOG (no "Light AI:" label, no chips)
         AiVoiceDock(
             messages = chatMessages,
+            busy = aiThinking,
+            onStop = { localAi?.stop() },
             compact = compactDock,
             listening = listening,
             showTextInput = showTextInput,
@@ -5061,6 +5088,8 @@ private fun VerticalKnobHud(
 @Composable
 private fun AiVoiceDock(
     messages: List<ChatMsg>,
+    busy: Boolean = false,
+    onStop: () -> Unit = {},
     compact: Boolean = false,
     listening: Boolean,
     showTextInput: Boolean,
@@ -5127,7 +5156,11 @@ private fun AiVoiceDock(
                         inner()
                     }
                 )
-                MonoButton("Kirim", filled = true) { onSend() }
+                if (busy) {
+                    MonoButton("Stop", filled = true) { onStop() }
+                } else {
+                    MonoButton("Kirim", filled = true) { onSend() }
+                }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

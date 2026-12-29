@@ -1496,11 +1496,16 @@
       aiModel: '',
       aiDownload: null,   // { name, percent }
       aiModels: [
-        { id: 'smol135', label: 'SmolLM2 135M', note: 'Paling ringan, jawaban pendek', size: '±100 MB', name: 'SmolLM2-135M-Instruct-Q4_K_M.gguf' },
-        { id: 'smol360', label: 'SmolLM2 360M', note: 'Seimbang, disarankan', size: '±260 MB', name: 'SmolLM2-360M-Instruct-Q4_K_M.gguf' },
-        { id: 'qwen05', label: 'Qwen2.5 0.5B', note: 'Paling pintar, sedikit lebih berat', size: '±380 MB', name: 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf' }
+        { id: 'smol135', label: 'SmolLM2 135M', note: 'Paling ringan, jawaban pendek', size: '±100 MB', ram: '±0,2 GB RAM', name: 'SmolLM2-135M-Instruct-Q4_K_M.gguf' },
+        { id: 'smol360', label: 'SmolLM2 360M', note: 'Cepat, bahasa Indonesia terbatas', size: '±260 MB', ram: '±0,5 GB RAM', name: 'SmolLM2-360M-Instruct-Q4_K_M.gguf' },
+        { id: 'qwen05', label: 'Qwen2.5 0.5B', note: 'Ringan, multibahasa', size: '±400 MB', ram: '±0,7 GB RAM', name: 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf' },
+        { id: 'llama1b', label: 'Llama 3.2 1B', note: 'Seimbang, cepat', size: '±810 MB', ram: '±1,3 GB RAM', name: 'Llama-3.2-1B-Instruct-Q4_K_M.gguf' },
+        { id: 'qwen15', label: 'Qwen2.5 1.5B', note: 'Pilihan terbaik untuk GT 30 Pro', size: '±990 MB', ram: '±1,9 GB RAM', name: 'Qwen2.5-1.5B-Instruct-Q4_K_M.gguf', recommended: true },
+        { id: 'qwen3b', label: 'Qwen2.5 3B', note: 'Paling pintar, butuh RAM lega', size: '±1,9 GB', ram: '±3,5 GB RAM', name: 'Qwen2.5-3B-Instruct-Q4_K_M.gguf', smartest: true }
       ],
       aiDownloaded: [],
+      aiStreaming: false,
+      aiHistory: [],
       quietEditing: null,
       blockedReason: '',
       week: [['SEN 23', 96], ['SEL 24', 74], ['RAB 25', 132], ['KAM 26', 88], ['JUM 27', 61], ['SAB 28', 45], ['MIN 29', 112]],
@@ -3004,7 +3009,8 @@
           const downloaded = state.aiDownloaded.includes(m.name);
           const active = state.aiModel === m.name;
           const dl = state.aiDownload && state.aiDownload.name === m.name;
-          const meta = dl ? `Mengunduh ${state.aiDownload.percent}%` : active ? 'Aktif' : downloaded ? 'Terpasang · ketuk untuk memakai' : `${m.size} · ${m.note}`;
+          const badge = m.smartest ? ' · PALING PINTAR' : m.recommended ? ' · DISARANKAN' : '';
+          const meta = dl ? `Mengunduh ${state.aiDownload.percent}%` : active ? 'Aktif' : downloaded ? `Terpasang${badge} · ketuk untuk memakai` : `${m.size} · ${m.note}${badge} · ${m.ram}`;
           row.innerHTML = `<span>${m.label}</span><span class="sub">${meta}</span>`;
           row.onclick = () => {
             if (dl) return;
@@ -3680,6 +3686,41 @@
         appendChat(cmd, `Kembali ke <strong>Beranda</strong>.`);
         return;
       }
+      if (state.aiModel) {
+        // tiruan jawaban model: kata muncul satu per satu, bisa dihentikan
+        const u = document.createElement('div');
+        u.className = 'ai-msg-user';
+        u.textContent = cmd;
+        aiChat.appendChild(u);
+        const a = document.createElement('div');
+        a.className = 'ai-msg-ai';
+        aiChat.appendChild(a);
+        aiChat.scrollTop = aiChat.scrollHeight;
+
+        const label = (state.aiModels.find(m => m.name === state.aiModel) || {}).label || 'model';
+        const words = (`(${label} · luring) Ini jawaban tiruan untuk pratinjau: "${cmd}". ` +
+          'Di HP, jawaban asli dihasilkan model yang terpasang tanpa internet.').split(' ');
+        let idx = 0;
+        state.aiStreaming = true;
+        aiSendBtn.textContent = 'Stop';
+        const timer = setInterval(() => {
+          if (!state.aiStreaming) {
+            clearInterval(timer);
+            a.textContent = a.textContent.replace(/…$/, '');
+            return;
+          }
+          a.textContent = words.slice(0, ++idx).join(' ') + (idx < words.length ? '…' : '');
+          aiChat.scrollTop = aiChat.scrollHeight;
+          if (idx >= words.length) {
+            clearInterval(timer);
+            state.aiStreaming = false;
+            aiSendBtn.textContent = 'Kirim';
+            state.aiHistory.push([cmd, a.textContent]);
+            while (state.aiHistory.length > 3) state.aiHistory.shift();
+          }
+        }, 130);
+        return;
+      }
       appendChat(cmd, `Belum paham "${cmd}". Coba: bantuan · timer 5 menit · buka kamera · catat … · volume 40 · senter · kunci · alarm 6 pagi.`);
     }
 
@@ -3710,6 +3751,11 @@
     });
 
     aiSendBtn.addEventListener('click', () => {
+      if (state.aiStreaming) {
+        state.aiStreaming = false;
+        aiSendBtn.textContent = 'Kirim';
+        return;
+      }
       runAiCommand(aiInput.value);
       aiInput.value = '';
     });

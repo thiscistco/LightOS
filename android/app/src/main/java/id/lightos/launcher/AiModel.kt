@@ -17,16 +17,23 @@ data class AiModelOption(
     val note: String,
     val sizeLabel: String,
     val approxBytes: Long,
-    val url: String
+    val url: String,
+    val ramHint: String = "",
+    val recommended: Boolean = false,
+    val smartest: Boolean = false
 ) {
     val fileName: String get() = url.substringAfterLast('/')
 }
 
 object AiModels {
 
-    const val DEFAULT_ID = "smol360"
+    const val DEFAULT_ID = "qwen15"
 
-    // Ukuran persis mengikuti file di Hugging Face (byte) untuk verifikasi setelah unduh.
+    /*
+     * Katalog sengaja dibuat bertingkat: dari yang paling ringan (coba cepat) sampai yang
+     * paling pintar yang masih nyaman di HP kelas Infinix GT 30 Pro (Dimensity 8350, RAM 12 GB).
+     * Ukuran mengikuti berkas di Hugging Face; ambang verifikasi 85% dari perkiraan.
+     */
     val options = listOf(
         AiModelOption(
             id = "smol135",
@@ -34,23 +41,55 @@ object AiModels {
             note = "Paling ringan, jawaban pendek",
             sizeLabel = "±100 MB",
             approxBytes = 100_000_000L,
-            url = "https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/main/SmolLM2-135M-Instruct-Q4_K_M.gguf"
+            url = "https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/main/SmolLM2-135M-Instruct-Q4_K_M.gguf",
+            ramHint = "±0,2 GB RAM"
         ),
         AiModelOption(
             id = "smol360",
             label = "SmolLM2 360M",
-            note = "Seimbang, disarankan",
+            note = "Cepat, bahasa Indonesia terbatas",
             sizeLabel = "±260 MB",
             approxBytes = 270_590_880L,
-            url = "https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q4_K_M.gguf"
+            url = "https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q4_K_M.gguf",
+            ramHint = "±0,5 GB RAM"
         ),
         AiModelOption(
             id = "qwen05",
             label = "Qwen2.5 0.5B",
-            note = "Paling pintar, sedikit lebih berat",
-            sizeLabel = "±380 MB",
+            note = "Ringan, multibahasa",
+            sizeLabel = "±400 MB",
             approxBytes = 397_000_000L,
-            url = "https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf"
+            url = "https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf",
+            ramHint = "±0,7 GB RAM"
+        ),
+        AiModelOption(
+            id = "llama1b",
+            label = "Llama 3.2 1B",
+            note = "Seimbang, cepat",
+            sizeLabel = "±810 MB",
+            approxBytes = 808_000_000L,
+            url = "https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+            ramHint = "±1,3 GB RAM"
+        ),
+        AiModelOption(
+            id = "qwen15",
+            label = "Qwen2.5 1.5B",
+            note = "Pilihan terbaik untuk GT 30 Pro",
+            sizeLabel = "±990 MB",
+            approxBytes = 1_033_000_000L,
+            url = "https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf",
+            ramHint = "±1,9 GB RAM",
+            recommended = true
+        ),
+        AiModelOption(
+            id = "qwen3b",
+            label = "Qwen2.5 3B",
+            note = "Paling pintar, butuh RAM lega",
+            sizeLabel = "±1,9 GB",
+            approxBytes = 2_072_000_000L,
+            url = "https://huggingface.co/bartowski/Qwen2.5-3B-Instruct-GGUF/resolve/main/Qwen2.5-3B-Instruct-Q4_K_M.gguf",
+            ramHint = "±3,5 GB RAM",
+            smartest = true
         )
     )
 

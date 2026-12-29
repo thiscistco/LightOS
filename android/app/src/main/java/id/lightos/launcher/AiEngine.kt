@@ -25,7 +25,19 @@ object AiEngine {
 
     external fun nativeLoad(path: String, threads: Int): Long
     external fun nativeGenerate(handle: Long, prompt: String, maxTokens: Int, temperature: Float): String
+    external fun nativeGenerateStream(handle: Long, prompt: String, maxTokens: Int, callback: TokenSink): String
+    external fun nativeStop(handle: Long)
     external fun nativeFree(handle: Long)
+}
+
+/**
+ * Penerima potongan jawaban dari mesin native. Nama kelas dan metode `onToken` harus tetap
+ * (di-keep oleh aturan R8) karena dipanggil lewat JNI.
+ */
+class TokenSink(private val emit: (String) -> Unit) {
+    fun onToken(token: String) {
+        runCatching { emit(token) }
+    }
 }
 
 /** Satu model yang sedang dimuat di memori. */
@@ -45,6 +57,18 @@ class LocalAi private constructor(private var handle: Long) {
         return runCatching { AiEngine.nativeGenerate(handle, prompt, maxTokens, 0.7f) }.getOrDefault("")
     }
 
+    /** Jawaban bertahap: tiap potongan teks dikirim ke [onToken] begitu dihasilkan. */
+    fun askStream(prompt: String, maxTokens: Int = 96, onToken: (String) -> Unit): String {
+        if (handle == 0L) return ""
+        return runCatching {
+            AiEngine.nativeGenerateStream(handle, prompt, maxTokens, TokenSink(onToken))
+        }.getOrDefault("")
+    }
+
+    fun stop() {
+        if (handle != 0L) runCatching { AiEngine.nativeStop(handle) }
+    }
+
     fun close() {
         val h = handle
         handle = 0L
@@ -58,10 +82,17 @@ object LocalPrompt {
         "Kamu LightOS, asisten launcher Android berbahasa Indonesia. " +
             "Jawab singkat, paling banyak tiga kalimat, tanpa markdown."
 
-    fun chat(user: String, extraContext: String = ""): String {
+    fun chat(user: String, extraContext: String = "", history: List<Pair<String, String>> = emptyList()): String {
         val system = if (extraContext.isBlank()) SYSTEM else "$SYSTEM $extraContext"
-        return "<|im_start|>system\n$system<|im_end|>\n" +
-            "<|im_start|>user\n$user<|im_end|>\n" +
-            "<|im_start|>assistant\n"
+        val builder = StringBuilder()
+        builder.append("<|im_start|>system\n").append(system).append("<|im_end|>\n")
+        history.takeLast(3).forEach { (question, answer) ->
+            if (question.isBlank() || answer.isBlank()) return@forEach
+            builder.append("<|im_start|>user\n").append(question.take(400)).append("<|im_end|>\n")
+            builder.append("<|im_start|>assistant\n").append(answer.take(400)).append("<|im_end|>\n")
+        }
+        builder.append("<|im_start|>user\n").append(user).append("<|im_end|>\n")
+        builder.append("<|im_start|>assistant\n")
+        return builder.toString()
     }
 }

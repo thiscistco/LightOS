@@ -3,6 +3,7 @@
 
 #include <jni.h>
 #include <android/log.h>
+#include <atomic>
 #include <cstdint>
 #include <mutex>
 #include <string>
@@ -21,6 +22,7 @@ struct Engine {
     llama_context * ctx = nullptr;
     llama_sampler * smpl = nullptr;
     std::mutex lock;
+    std::atomic<bool> stop_requested{false};
 };
 
 std::string fromJava(JNIEnv * env, jstring value) {
@@ -116,6 +118,61 @@ Java_id_lightos_launcher_AiEngine_nativeGenerate(
         char piece[512];
         int32_t len = llama_token_to_piece(engine->model, id, piece, (int32_t) sizeof(piece), 0, true);
         if (len > 0) out.append(piece, (size_t) len);
+        if (out.size() > 4000) break;
+        if (llama_decode(engine->ctx, llama_batch_get_one(&id, 1)) != 0) break;
+    }
+    return env->NewStringUTF(out.c_str());
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_id_lightos_launcher_AiEngine_nativeStop(JNIEnv *, jclass, jlong handle) {
+    auto * engine = (Engine *) (uintptr_t) handle;
+    if (engine == nullptr) return;
+    engine->stop_requested.store(true);
+}
+
+// Generasi bertahap: setiap potongan teks dikirim langsung ke callback Kotlin
+// (AiEngine.TokenSink.onToken) supaya jawaban muncul kata demi kata.
+extern "C" JNIEXPORT jstring JNICALL
+Java_id_lightos_launcher_AiEngine_nativeGenerateStream(
+        JNIEnv * env, jclass, jlong handle, jstring prompt, jint max_tokens, jobject callback) {
+    auto * engine = (Engine *) (uintptr_t) handle;
+    if (engine == nullptr || engine->ctx == nullptr || callback == nullptr) {
+        return env->NewStringUTF("");
+    }
+
+    jclass sink_class = env->GetObjectClass(callback);
+    jmethodID on_token = env->GetMethodID(sink_class, "onToken", "(Ljava/lang/String;)V");
+    if (on_token == nullptr) return env->NewStringUTF("");
+
+    const std::string text = fromJava(env, prompt);
+    if (text.empty()) return env->NewStringUTF("");
+
+    std::lock_guard<std::mutex> guard(engine->lock);
+    engine->stop_requested.store(false);
+    llama_kv_cache_clear(engine->ctx);
+    llama_sampler_reset(engine->smpl);
+
+    std::vector<llama_token> tokens;
+    if (tokenizeAll(engine->model, text, tokens) <= 0) return env->NewStringUTF("");
+    if (llama_decode(engine->ctx, llama_batch_get_one(tokens.data(), (int32_t) tokens.size())) != 0) {
+        return env->NewStringUTF("");
+    }
+
+    std::string out;
+    const int32_t limit = max_tokens > 0 ? max_tokens : 96;
+    for (int32_t i = 0; i < limit; ++i) {
+        if (engine->stop_requested.load()) break;
+        llama_token id = llama_sampler_sample(engine->smpl, engine->ctx, -1);
+        if (llama_token_is_eog(engine->model, id)) break;
+        char piece[512];
+        int32_t len = llama_token_to_piece(engine->model, id, piece, (int32_t) sizeof(piece), 0, true);
+        if (len > 0) {
+            out.append(piece, (size_t) len);
+            jstring chunk = env->NewStringUTF(std::string(piece, (size_t) len).c_str());
+            env->CallVoidMethod(callback, on_token, chunk);
+            env->DeleteLocalRef(chunk);
+        }
         if (out.size() > 4000) break;
         if (llama_decode(engine->ctx, llama_batch_get_one(&id, 1)) != 0) break;
     }

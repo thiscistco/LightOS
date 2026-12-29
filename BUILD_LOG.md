@@ -1,5 +1,22 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Fitur (model lebih pintar + jawaban mengalir + hentikan + ingat konteks)
+- **Katalog model jadi 6 pilihan, bertingkat dari ringan ke pintar** (semua Q4_K_M, Hugging Face, tanpa akun):
+  | Model | Ukuran | RAM | Catatan |
+  |---|---|---|---|
+  | SmolLM2 135M | ±100 MB | ±0,2 GB | paling ringan |
+  | SmolLM2 360M | ±260 MB | ±0,5 GB | cepat |
+  | Qwen2.5 0.5B | ±400 MB | ±0,7 GB | ringan, multibahasa |
+  | Llama 3.2 1B | ±810 MB | ±1,3 GB | seimbang |
+  | **Qwen2.5 1.5B** | ±990 MB | ±1,9 GB | **DISARANKAN** untuk Infinix GT 30 Pro |
+  | **Qwen2.5 3B** | ±1,9 GB | ±3,5 GB | **PALING PINTAR** yang masih nyaman |
+  Ukuran mengikuti berkas asli di Hugging Face (mis. Qwen2.5-1.5B Q4_K_M = 986 MB), jadi verifikasi 85% tetap aman.
+- **Jawaban mengalir (streaming):** JNI baru `nativeGenerateStream` memanggil `TokenSink.onToken` setiap potongan teks, sehingga balasan muncul kata demi kata di dock AI, bukan menunggu utuh.
+- **Tombol `Stop`:** `nativeStop` menyetel flag atomik di mesin; tombol kirim di dock berubah jadi `Stop` selama model menjawab, dan generasi berhenti di potongan berikutnya.
+- **Ingat 3 giliran terakhir:** `LocalPrompt.chat(...)` menyusun riwayat (pertanyaan + jawaban, dipotong 400 karakter) sebagai giliran ChatML, jadi model bisa menyambung pertanyaan lanjutan.
+- **Jaga ruang penyimpanan:** sebelum mengunduh, layar menolak jika ruang kosong < ukuran model + 64 MB dan menampilkan alasannya.
+- **Pratinjau ikut:** daftar 6 model dengan badge + RAM, jawaban bertahap tiruan, dan tombol `Stop`.
+
 ## Fitur (mesin AI luring benar-benar berjalan — llama.cpp arm64)
 - **Mesin native `liblightosai.so`** dari llama.cpp (tag `b3991`, diambil lewat CMake `FetchContent` saat build, hanya `arm64-v8a`). Berkas: `android/app/src/main/cpp/CMakeLists.txt` + `lightos_ai.cpp` (JNI tipis: `nativeLoad`, `nativeGenerate`, `nativeFree`).
 - **Kotlin:** `AiEngine.kt` — `AiEngine.isAvailable()` memuat pustaka dengan try/catch (arsitektur lain → false), `LocalAi` memuat model dari folder model, `LocalPrompt` menyusun format ChatML untuk SmolLM2/Qwen2.5.
