@@ -1,5 +1,12 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Progres Terbaru (Profil via Wi-Fi, ringkasan notifikasi di beranda)
+- **Profil otomatis per Wi-Fi:** baris `Profil via Wi-Fi` (grup Tampilan). Cara pakai: pilih dulu profil yang diinginkan, lalu ketuk baris itu — SSID yang sedang tersambung disimpan sebagai pemicu (`wifi_trigger` = `ssid|profil`). Pemantau berjalan tiap 2 menit: begitu kembali ke jaringan itu, profil diterapkan otomatis. `Hapus Pemicu Wi-Fi` mematikan pemicu.
+- **Izin hanya saat dipakai:** SSID butuh `ACCESS_FINE_LOCATION` di Android 10+. Izin diminta **hanya** ketika kamu mengetuk baris `Profil via Wi-Fi` dan izinnya belum ada; tanpa izin, fitur ini diam dan tidak pernah menagih.
+- **Ringkasan notifikasi di beranda:** bila ada notifikasi aktif, muncul satu baris redup `3 notifikasi · WhatsApp` di bawah agenda; ketuk untuk masuk layar Notifikasi. Tidak ada notifikasi = tidak ada baris.
+- **Perapian izin:** `CALL_PHONE` dihapus dari manifest (panggilan memakai `ACTION_DIAL`), ditambah `ACCESS_WIFI_STATE` + `ACCESS_FINE_LOCATION`.
+- **Pratinjau ikut:** baris pemicu Wi-Fi (dengan SSID contoh `Rumah-5G`) dan ringkasan notifikasi di beranda.
+
 ## Progres Terbaru (Hapus notifikasi, cadangan otomatis mingguan)
 - **Hapus satu notifikasi:** `NotifBus` kini memegang referensi listener (`attach`/`dismiss`) dan menyimpan `sbn.key` di tiap `NotifRow`. Di layar Notifikasi, **tekan lama** satu baris untuk membuang notifikasi itu saja (`cancelNotification`), sementara ketuk biasa tetap membuka app-nya. Petunjuk `TEKAN LAMA = HAPUS` ada di kanan tiap baris.
 - **Cadangan otomatis mingguan:** berkas `lightos-cadangan.json` ditulis ke `getExternalFilesDir()` berisi seluruh `backupJson()`. Pemeriksaan berjalan sekali saat aplikasi dibuka: bila belum pernah ada cadangan atau sudah lewat 7 hari, cadangan dibuat dan waktunya disimpan di pref `last_backup`. Baris `Cadangan Otomatis` di `Perizinan Sistem` menampilkan `Mingguan · 27/12 · 1 hari lalu` dan bisa diketuk untuk mencadangkan sekarang.

@@ -233,6 +233,8 @@ fun LightOSApp() {
     var sheetFraction by remember { mutableFloatStateOf(0.58f) }
     var gesturePanel by remember { mutableStateOf(true) }
     var lastBackupAt by remember { mutableStateOf(0L) }
+    var wifiTrigger by remember { mutableStateOf("") }
+    var wifiNow by remember { mutableStateOf("") }
     var settingsTab by remember { mutableStateOf("all") } // all | display | function
     var shortcutSlot by remember { mutableIntStateOf(0) }
     var undoFolder by remember { mutableStateOf<FolderDef?>(null) }
@@ -370,6 +372,7 @@ fun LightOSApp() {
         gesturePanel = saved.gesturePanel
         customProfiles = LookProfiles.decode(saved.lookProfilesRaw)
         autoProfile = saved.autoProfile
+        wifiTrigger = saved.wifiTrigger
         setupDone = saved.setupDone
         if (!saved.setupDone) view = "setup"
         notifAccessOn = NotificationManagerCompat
@@ -675,6 +678,19 @@ fun LightOSApp() {
 
     BackHandler(enabled = sheetOpen) {
         sheetOpen = false
+    }
+
+    val locationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            val ssid = LightOsWifi.currentSsid(context)
+            wifiNow = ssid
+            if (ssid.isNotEmpty()) {
+                wifiTrigger = "$ssid|$appearanceProfile"
+                scope.launch { store.saveWifiTrigger(wifiTrigger) }
+            }
+        }
     }
 
     val smsLauncher = rememberLauncherForActivityResult(
@@ -1278,6 +1294,41 @@ fun LightOSApp() {
         if (at == 0L || System.currentTimeMillis() - at > 7L * 24L * 3600L * 1000L) {
             lastBackupAt = writeAutoBackup()
             runCatching { store.saveLastBackup(lastBackupAt) }
+        }
+    }
+
+    // Pemicu Wi-Fi: "ssid|profil". Aktif hanya bila izin lokasi ada (syarat SSID di Android 10+)
+    fun setWifiTrigger(ssid: String) {
+        val clean = ssid.replace("|", " ").trim()
+        if (clean.isEmpty()) return
+        wifiTrigger = "$clean|$appearanceProfile"
+        scope.launch { store.saveWifiTrigger(wifiTrigger) }
+    }
+
+    fun clearWifiTrigger() {
+        wifiTrigger = ""
+        scope.launch { store.saveWifiTrigger("") }
+    }
+
+    fun wifiTriggerText(): String {
+        if (wifiTrigger.isBlank()) return "Belum aktif"
+        val ssid = wifiTrigger.substringBefore("|")
+        val prof = wifiTrigger.substringAfter("|", appearanceProfile)
+        return "$ssid → ${profileLabel(prof)}"
+    }
+
+    LaunchedEffect(wifiTrigger) {
+        while (wifiTrigger.isNotBlank()) {
+            val ssid = LightOsWifi.currentSsid(context)
+            wifiNow = ssid
+            val wantSsid = wifiTrigger.substringBefore("|")
+            val wantProfile = wifiTrigger.substringAfter("|", "")
+            if (ssid.isNotEmpty() && ssid == wantSsid && wantProfile.isNotBlank() &&
+                appearanceProfile != wantProfile
+            ) {
+                applyProfile(wantProfile)
+            }
+            delay(120_000L)
         }
     }
 
@@ -2352,6 +2403,9 @@ fun LightOSApp() {
                                         "Mode Tidur / Malam" to if (nightMode) "Aktif" else "Mati",
                                         "Mode Malam Otomatis" to if (autoNight) "22:00–06:00" else "Mati",
                                         "Jadwal Profil Otomatis" to if (autoProfile) "06:00 / 18:00" else "Mati",
+                                        "Profil via Wi-Fi" to if (wifiTrigger.isBlank()) "Belum aktif"
+                                            else wifiTriggerText() + if (wifiNow.isBlank()) "" else " · $wifiNow",
+                                        "Hapus Pemicu Wi-Fi" to if (wifiTrigger.isBlank()) "—" else "Hapus",
                                         "Layar Tidur" to "Jam besar",
                                         "Bagikan Profil" to "${customProfiles.size} profil",
                                         "Impor Profil" to importNote.ifBlank { "Dari papan klip" },
@@ -2557,6 +2611,18 @@ fun LightOSApp() {
                                                     expandedSetting = null
                                                     view = "sleep"
                                                 }
+                                                "Profil via Wi-Fi" -> {
+                                                    val ssid = LightOsWifi.currentSsid(context)
+                                                    wifiNow = ssid
+                                                    if (ssid.isEmpty()) {
+                                                        if (!LightOsWifi.hasPermission(context)) {
+                                                            locationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                                                        }
+                                                    } else {
+                                                        setWifiTrigger(ssid)
+                                                    }
+                                                }
+                                                "Hapus Pemicu Wi-Fi" -> clearWifiTrigger()
                                                 "Bagikan Profil" -> shareProfiles()
                                                 "Impor Profil" -> {
                                                     importNote = importProfilesFromClipboard()
@@ -3217,6 +3283,25 @@ fun LightOSApp() {
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(bottom = if (focusActive) 6.dp else 10.dp)
                     )
+
+                    // Ringkasan notifikasi: satu baris, ketuk untuk membuka layar Notifikasi
+                    if (NotifBus.rows.isNotEmpty()) {
+                        val firstPkg = NotifBus.rows.first().pkg
+                        val firstName = customLabels[firstPkg]
+                            ?: installedApps.firstOrNull { it.packageName == firstPkg }?.name
+                            ?: firstPkg.substringAfterLast('.')
+                        Text(
+                            text = "${NotifBus.rows.size} notifikasi · $firstName",
+                            color = LpColors.Gray,
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .padding(bottom = 10.dp)
+                                .clickable { view = "notif" }
+                        )
+                    }
 
                     if (focusActive) {
                         Row(
@@ -4469,6 +4554,8 @@ private val SettingsIndex: List<Pair<String, String>> = listOf(
     "Mode Malam Otomatis" to "display",
     "Buka Panel Cepat" to "display",
     "Jadwal Profil Otomatis" to "display",
+    "Profil via Wi-Fi" to "display",
+    "Hapus Pemicu Wi-Fi" to "display",
     "Layar Tidur" to "display",
     "Bagikan Profil" to "display",
     "Impor Profil" to "display",

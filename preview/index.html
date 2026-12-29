@@ -1453,6 +1453,8 @@
       undoSnap: null,
       dialNumber: '',
       lastBackup: Date.now() - 9 * 86400e3,
+      wifiTrigger: '',
+      wifiNow: 'Rumah-5G',
       notifs: [
         { pkg: 'WhatsApp', title: 'Dina', text: 'Sudah sampai kantor?' },
         { pkg: 'Gmail', title: 'Tagihan listrik', text: 'Jatuh tempo 30 Des' },
@@ -1607,6 +1609,8 @@
               ['Mode Malam Otomatis', '22:00–06:00'],
               ['Buka Panel Cepat', 'Setengah layar'],
               ['Profil Otomatis 06/18', state.autoProfile ? 'Aktif' : 'Mati'],
+              ['Profil via Wi-Fi', state.wifiTrigger ? `${state.wifiTrigger} · ${state.wifiNow}` : 'Belum aktif'],
+              ['Hapus Pemicu Wi-Fi', state.wifiTrigger ? 'Hapus' : '—'],
               ['Layar Tidur', 'Jam besar'],
               ['Bagikan Profil', `${state.lookProfiles.length} profil`],
               ['Impor Profil', state.importNote || 'Dari papan klip'],
@@ -1837,6 +1841,14 @@
         leftActionBtn.textContent =
           state.bottomLeft === 'profile' ? 'Profil' : state.bottomLeft === 'sleep' ? 'Tidur' : 'Catatan';
         rightActionBtn.textContent = 'Semua';
+
+        if (state.notifs.length) {
+          const nsum = document.createElement('div');
+          nsum.style.cssText = 'font-family:monospace;font-size:10px;color:#8a8a88;padding:2px 8px 8px;cursor:pointer;';
+          nsum.textContent = `${state.notifs.length} notifikasi · ${state.notifs[0].pkg}`;
+          nsum.onclick = () => { state.view = 'notif'; render(); };
+          viewArea.appendChild(nsum);
+        }
 
         const header = document.createElement('div');
         header.className = 'section-header';
@@ -2448,6 +2460,17 @@
               state.expandedRow = state.expandedRow === k ? null : k;
               render();
             };
+          }
+          if (k === 'Profil via Wi-Fi') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => {
+              state.wifiTrigger = `${state.wifiNow} → ${profileLabel(state.appearanceProfile)}`;
+              flashChanged(k);
+            };
+          }
+          if (k === 'Hapus Pemicu Wi-Fi') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => { state.wifiTrigger = ''; flashChanged(k); };
           }
           if (k === 'Profil Otomatis 06/18') {
             d.style.cursor = 'pointer';
