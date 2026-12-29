@@ -34,615 +34,243 @@ to this project's gradle.properties.
 > Task :app:mapReleaseSourceSetPaths
 > Task :app:generateReleaseResources
 > Task :app:packageReleaseResources
+> Task :app:mergeReleaseResources
 > Task :app:createReleaseCompatibleScreenManifests
 > Task :app:extractDeepLinksRelease
 > Task :app:parseReleaseLocalResources
-> Task :app:mergeReleaseResources
 > Task :app:processReleaseMainManifest
 > Task :app:processReleaseManifest
+> Task :app:processReleaseManifestForPackage
 > Task :app:javaPreCompileRelease
 > Task :app:extractProguardFiles
 > Task :app:mergeReleaseJniLibFolders
+> Task :app:processReleaseResources
 > Task :app:mergeReleaseNativeLibs
-> Task :app:processReleaseManifestForPackage
 
 > Task :app:stripReleaseDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so.
 
-> Task :app:checkReleaseDuplicateClasses
 > Task :app:desugarReleaseFileDependencies
 > Task :app:extractReleaseNativeSymbolTables
 > Task :app:mergeReleaseStartupProfile
 > Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
-> Task :app:processReleaseResources
+> Task :app:checkReleaseDuplicateClasses
+> Task :app:mergeReleaseArtProfile
+> Task :app:compileReleaseKotlin
 > Task :app:mergeExtDexRelease
+
+> Task :app:compileReleaseKotlin
+e: Daemon compilation failed: null
+java.lang.Exception
+	at org.jetbrains.kotlin.daemon.common.CompileService$CallResult$Error.get(CompileService.kt:69)
+	at org.jetbrains.kotlin.daemon.common.CompileService$CallResult$Error.get(CompileService.kt:65)
+	at org.jetbrains.kotlin.compilerRunner.GradleKotlinCompilerWork.compileWithDaemon(GradleKotlinCompilerWork.kt:240)
+	at org.jetbrains.kotlin.compilerRunner.GradleKotlinCompilerWork.compileWithDaemonOrFallbackImpl(GradleKotlinCompilerWork.kt:159)
+	at org.jetbrains.kotlin.compilerRunner.GradleKotlinCompilerWork.run(GradleKotlinCompilerWork.kt:111)
+	at org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction.execute(GradleCompilerRunnerWithWorkers.kt:76)
+	at org.gradle.workers.internal.DefaultWorkerServer.execute(DefaultWorkerServer.java:63)
+	at org.gradle.workers.internal.NoIsolationWorkerFactory$1$1.create(NoIsolationWorkerFactory.java:66)
+	at org.gradle.workers.internal.NoIsolationWorkerFactory$1$1.create(NoIsolationWorkerFactory.java:62)
+	at org.gradle.internal.classloader.ClassLoaderUtils.executeInClassloader(ClassLoaderUtils.java:100)
+	at org.gradle.workers.internal.NoIsolationWorkerFactory$1.lambda$execute$0(NoIsolationWorkerFactory.java:62)
+	at org.gradle.workers.internal.AbstractWorker$1.call(AbstractWorker.java:44)
+	at org.gradle.workers.internal.AbstractWorker$1.call(AbstractWorker.java:41)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:200)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:195)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:157)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
+	at org.gradle.internal.operations.DefaultBuildOperationExecutor.call(DefaultBuildOperationExecutor.java:73)
+	at org.gradle.workers.internal.AbstractWorker.executeWrappedInBuildOperation(AbstractWorker.java:41)
+	at org.gradle.workers.internal.NoIsolationWorkerFactory$1.execute(NoIsolationWorkerFactory.java:59)
+	at org.gradle.workers.internal.DefaultWorkerExecutor.lambda$submitWork$0(DefaultWorkerExecutor.java:174)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.runExecution(DefaultConditionalExecutionQueue.java:187)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.access$700(DefaultConditionalExecutionQueue.java:120)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner$1.run(DefaultConditionalExecutionQueue.java:162)
+	at org.gradle.internal.Factories$1.create(Factories.java:31)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:264)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:128)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:133)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.runBatch(DefaultConditionalExecutionQueue.java:157)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.run(DefaultConditionalExecutionQueue.java:126)
+	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:539)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
+	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+Caused by: java.io.FileNotFoundException: /home/runner/work/LightOS/LightOS/android/app/build/tmp/kotlin-classes/release/id/lightos/launcher/MainActivityKt.class (No such file or directory)
+	at java.base/java.io.FileInputStream.open0(Native Method)
+	at java.base/java.io.FileInputStream.open(FileInputStream.java:216)
+	at java.base/java.io.FileInputStream.<init>(FileInputStream.java:157)
+	at kotlin.io.FilesKt__FileReadWriteKt.readBytes(FileReadWrite.kt:69)
+	at org.jetbrains.kotlin.incremental.LocalFileKotlinClass$Companion.create(LocalFileKotlinClass.kt:37)
+	at org.jetbrains.kotlin.build.GeneratedJvmClass.<init>(generatedFiles.kt:39)
+	at org.jetbrains.kotlin.compilerRunner.SimpleOutputItemKt.toGeneratedFile(SimpleOutputItem.kt:31)
+	at org.jetbrains.kotlin.incremental.IncrementalCompilerRunner.doCompile(IncrementalCompilerRunner.kt:521)
+	at org.jetbrains.kotlin.incremental.IncrementalCompilerRunner.compileImpl(IncrementalCompilerRunner.kt:423)
+	at org.jetbrains.kotlin.incremental.IncrementalCompilerRunner.compileNonIncrementally(IncrementalCompilerRunner.kt:301)
+	at org.jetbrains.kotlin.incremental.IncrementalCompilerRunner.compile(IncrementalCompilerRunner.kt:129)
+	at org.jetbrains.kotlin.daemon.CompileServiceImplBase.execIncrementalCompiler(CompileServiceImpl.kt:675)
+	at org.jetbrains.kotlin.daemon.CompileServiceImplBase.access$execIncrementalCompiler(CompileServiceImpl.kt:92)
+	at org.jetbrains.kotlin.daemon.CompileServiceImpl.compile(CompileServiceImpl.kt:1660)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at java.rmi/sun.rmi.server.UnicastServerRef.dispatch(UnicastServerRef.java:360)
+	at java.rmi/sun.rmi.transport.Transport$1.run(Transport.java:200)
+	at java.rmi/sun.rmi.transport.Transport$1.run(Transport.java:197)
+	at java.base/java.security.AccessController.doPrivileged(AccessController.java:712)
+	at java.rmi/sun.rmi.transport.Transport.serviceCall(Transport.java:196)
+	at java.rmi/sun.rmi.transport.tcp.TCPTransport.handleMessages(TCPTransport.java:587)
+	at java.rmi/sun.rmi.transport.tcp.TCPTransport$ConnectionHandler.run0(TCPTransport.java:828)
+	at java.rmi/sun.rmi.transport.tcp.TCPTransport$ConnectionHandler.lambda$run$0(TCPTransport.java:705)
+	at java.base/java.security.AccessController.doPrivileged(AccessController.java:399)
+	at java.rmi/sun.rmi.transport.tcp.TCPTransport$ConnectionHandler.run(TCPTransport.java:704)
+	... 3 more
+
+Failed to compile with Kotlin daemon: java.lang.Exception
+	at org.jetbrains.kotlin.daemon.common.CompileService$CallResult$Error.get(CompileService.kt:69)
+	at org.jetbrains.kotlin.daemon.common.CompileService$CallResult$Error.get(CompileService.kt:65)
+	at org.jetbrains.kotlin.compilerRunner.GradleKotlinCompilerWork.compileWithDaemon(GradleKotlinCompilerWork.kt:240)
+	at org.jetbrains.kotlin.compilerRunner.GradleKotlinCompilerWork.compileWithDaemonOrFallbackImpl(GradleKotlinCompilerWork.kt:159)
+	at org.jetbrains.kotlin.compilerRunner.GradleKotlinCompilerWork.run(GradleKotlinCompilerWork.kt:111)
+	at org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction.execute(GradleCompilerRunnerWithWorkers.kt:76)
+	at org.gradle.workers.internal.DefaultWorkerServer.execute(DefaultWorkerServer.java:63)
+	at org.gradle.workers.internal.NoIsolationWorkerFactory$1$1.create(NoIsolationWorkerFactory.java:66)
+	at org.gradle.workers.internal.NoIsolationWorkerFactory$1$1.create(NoIsolationWorkerFactory.java:62)
+	at org.gradle.internal.classloader.ClassLoaderUtils.executeInClassloader(ClassLoaderUtils.java:100)
+	at org.gradle.workers.internal.NoIsolationWorkerFactory$1.lambda$execute$0(NoIsolationWorkerFactory.java:62)
+	at org.gradle.workers.internal.AbstractWorker$1.call(AbstractWorker.java:44)
+	at org.gradle.workers.internal.AbstractWorker$1.call(AbstractWorker.java:41)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:200)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:195)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:157)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
+	at org.gradle.internal.operations.DefaultBuildOperationExecutor.call(DefaultBuildOperationExecutor.java:73)
+	at org.gradle.workers.internal.AbstractWorker.executeWrappedInBuildOperation(AbstractWorker.java:41)
+	at org.gradle.workers.internal.NoIsolationWorkerFactory$1.execute(NoIsolationWorkerFactory.java:59)
+	at org.gradle.workers.internal.DefaultWorkerExecutor.lambda$submitWork$0(DefaultWorkerExecutor.java:174)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.runExecution(DefaultConditionalExecutionQueue.java:187)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.access$700(DefaultConditionalExecutionQueue.java:120)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner$1.run(DefaultConditionalExecutionQueue.java:162)
+	at org.gradle.internal.Factories$1.create(Factories.java:31)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:264)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:128)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:133)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.runBatch(DefaultConditionalExecutionQueue.java:157)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.run(DefaultConditionalExecutionQueue.java:126)
+	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:539)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
+	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+Caused by: java.io.FileNotFoundException: /home/runner/work/LightOS/LightOS/android/app/build/tmp/kotlin-classes/release/id/lightos/launcher/MainActivityKt.class (No such file or directory)
+	at java.base/java.io.FileInputStream.open0(Native Method)
+	at java.base/java.io.FileInputStream.open(FileInputStream.java:216)
+	at java.base/java.io.FileInputStream.<init>(FileInputStream.java:157)
+	at kotlin.io.FilesKt__FileReadWriteKt.readBytes(FileReadWrite.kt:69)
+	at org.jetbrains.kotlin.incremental.LocalFileKotlinClass$Companion.create(LocalFileKotlinClass.kt:37)
+	at org.jetbrains.kotlin.build.GeneratedJvmClass.<init>(generatedFiles.kt:39)
+	at org.jetbrains.kotlin.compilerRunner.SimpleOutputItemKt.toGeneratedFile(SimpleOutputItem.kt:31)
+	at org.jetbrains.kotlin.incremental.IncrementalCompilerRunner.doCompile(IncrementalCompilerRunner.kt:521)
+	at org.jetbrains.kotlin.incremental.IncrementalCompilerRunner.compileImpl(IncrementalCompilerRunner.kt:423)
+	at org.jetbrains.kotlin.incremental.IncrementalCompilerRunner.compileNonIncrementally(IncrementalCompilerRunner.kt:301)
+	at org.jetbrains.kotlin.incremental.IncrementalCompilerRunner.compile(IncrementalCompilerRunner.kt:129)
+	at org.jetbrains.kotlin.daemon.CompileServiceImplBase.execIncrementalCompiler(CompileServiceImpl.kt:675)
+	at org.jetbrains.kotlin.daemon.CompileServiceImplBase.access$execIncrementalCompiler(CompileServiceImpl.kt:92)
+	at org.jetbrains.kotlin.daemon.CompileServiceImpl.compile(CompileServiceImpl.kt:1660)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at java.rmi/sun.rmi.server.UnicastServerRef.dispatch(UnicastServerRef.java:360)
+	at java.rmi/sun.rmi.transport.Transport$1.run(Transport.java:200)
+	at java.rmi/sun.rmi.transport.Transport$1.run(Transport.java:197)
+	at java.base/java.security.AccessController.doPrivileged(AccessController.java:712)
+	at java.rmi/sun.rmi.transport.Transport.serviceCall(Transport.java:196)
+	at java.rmi/sun.rmi.transport.tcp.TCPTransport.handleMessages(TCPTransport.java:587)
+	at java.rmi/sun.rmi.transport.tcp.TCPTransport$ConnectionHandler.run0(TCPTransport.java:828)
+	at java.rmi/sun.rmi.transport.tcp.TCPTransport$ConnectionHandler.lambda$run$0(TCPTransport.java:705)
+	at java.base/java.security.AccessController.doPrivileged(AccessController.java:399)
+	at java.rmi/sun.rmi.transport.tcp.TCPTransport$ConnectionHandler.run(TCPTransport.java:704)
+	... 3 more
+Using fallback strategy: Compile without Kotlin daemon
+Try ./gradlew --stop if this issue persists
+If it does not look related to your configuration, please file an issue with logs to https://kotl.in/issue
+
 > Task :app:mergeReleaseShaders
 > Task :app:compileReleaseShaders NO-SOURCE
 > Task :app:generateReleaseAssets UP-TO-DATE
-> Task :app:mergeReleaseArtProfile
 > Task :app:mergeReleaseAssets
 > Task :app:compressReleaseAssets
 > Task :app:extractReleaseVersionControlInfo
 > Task :app:collectReleaseDependencies
+> Task :app:optimizeReleaseResources
 > Task :app:sdkReleaseDependencyData
 > Task :app:validateSigningRelease
 > Task :app:writeReleaseAppMetadata
 > Task :app:writeReleaseSigningConfigVersions
-> Task :app:optimizeReleaseResources
+
+> Task :app:compileReleaseKotlin
+exception: exception: java.lang.RuntimeException: Error generating class file id/lightos/launcher/MainActivityKt.class (compiled from [/home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt]): Method too large: id/lightos/launcher/MainActivityKt.LightOSApp (Landroidx/compose/runtime/Composer;I)V
+exception: 	at org.jetbrains.kotlin.codegen.ClassFileFactory$OutputClassFile.asByteArray(ClassFileFactory.java:325)
+exception: 	at org.jetbrains.kotlin.cli.common.output.OutputUtilsKt.writeAll(outputUtils.kt:33)
+exception: 	at org.jetbrains.kotlin.cli.common.output.OutputUtilsKt.writeAllTo(outputUtils.kt:47)
+exception: 	at org.jetbrains.kotlin.cli.common.output.OutputUtilsKt.writeAll(outputUtils.kt:52)
+exception: 	at org.jetbrains.kotlin.cli.jvm.compiler.CliCompilerUtilsKt.writeOutput(cliCompilerUtils.kt:133)
+exception: 	at org.jetbrains.kotlin.cli.jvm.compiler.CliCompilerUtilsKt.createOutputFilesFlushingCallbackIfPossible$lambda$7(cliCompilerUtils.kt:94)
+exception: 	at org.jetbrains.kotlin.codegen.state.GenerationStateKt$GenerationStateEventCallback$1.invoke(GenerationState.kt:399)
+exception: 	at org.jetbrains.kotlin.codegen.state.GenerationStateKt$GenerationStateEventCallback$1.invoke(GenerationState.kt:398)
+exception: 	at org.jetbrains.kotlin.codegen.state.GenerationState.afterIndependentPart(GenerationState.kt:350)
+exception: 	at org.jetbrains.kotlin.backend.jvm.JvmIrCodegenFactory.invokeCodegen(JvmIrCodegenFactory.kt:376)
+exception: 	at org.jetbrains.kotlin.codegen.CodegenFactory.generateModule(CodegenFactory.kt:47)
+exception: 	at org.jetbrains.kotlin.backend.jvm.JvmIrCodegenFactory.generateModuleInFrontendIRMode(JvmIrCodegenFactory.kt:433)
+exception: 	at org.jetbrains.kotlin.cli.jvm.compiler.pipeline.JvmCompilerPipelineKt.generateCodeFromIr(jvmCompilerPipeline.kt:246)
+exception: 	at org.jetbrains.kotlin.cli.jvm.compiler.pipeline.JvmCompilerPipelineKt.compileModulesUsingFrontendIrAndLightTree(jvmCompilerPipeline.kt:142)
+exception: 	at org.jetbrains.kotlin.cli.jvm.K2JVMCompiler.doExecute(K2JVMCompiler.kt:148)
+exception: 	at org.jetbrains.kotlin.cli.jvm.K2JVMCompiler.doExecute(K2JVMCompiler.kt:43)
+exception: 	at org.jetbrains.kotlin.cli.common.CLICompiler.execImpl(CLICompiler.kt:103)
+exception: 	at org.jetbrains.kotlin.cli.common.CLICompiler.execImpl(CLICompiler.kt:49)
+exception: 	at org.jetbrains.kotlin.cli.common.CLITool.exec(CLITool.kt:101)
+exception: 	at org.jetbrains.kotlin.cli.common.CLITool.exec(CLITool.kt:79)
+exception: 	at org.jetbrains.kotlin.cli.common.CLITool.exec(CLITool.kt:43)
+exception: 	at org.jetbrains.kotlin.cli.common.CLITool$Companion.doMainNoExit(CLITool.kt:180)
+exception: 	at org.jetbrains.kotlin.cli.common.CLITool$Companion.doMainNoExit$default(CLITool.kt:173)
+exception: 	at org.jetbrains.kotlin.cli.common.CLITool$Companion.doMain(CLITool.kt:167)
+exception: 	at org.jetbrains.kotlin.cli.jvm.K2JVMCompiler$Companion.main(K2JVMCompiler.kt:255)
+exception: 	at org.jetbrains.kotlin.cli.jvm.K2JVMCompiler.main(K2JVMCompiler.kt)
+exception: caused by: org.jetbrains.org.objectweb.asm.MethodTooLargeException: Method too large: id/lightos/launcher/MainActivityKt.LightOSApp (Landroidx/compose/runtime/Composer;I)V
+exception: 	at org.jetbrains.org.objectweb.asm.MethodWriter.computeMethodInfoSize(MethodWriter.java:2087)
+exception: 	at org.jetbrains.org.objectweb.asm.ClassWriter.toByteArray(ClassWriter.java:489)
+exception: 	at org.jetbrains.kotlin.codegen.ClassBuilderFactories$2.asBytes(ClassBuilderFactories.java:118)
+exception: 	at org.jetbrains.kotlin.codegen.DelegatingClassBuilderFactory.asBytes(DelegatingClassBuilderFactory.kt:36)
+exception: 	at org.jetbrains.kotlin.codegen.DelegatingClassBuilderFactory.asBytes(DelegatingClassBuilderFactory.kt:36)
+exception: 	at org.jetbrains.kotlin.codegen.ClassFileFactory$ClassBuilderAndSourceFileList.asBytes(ClassFileFactory.java:358)
+exception: 	at org.jetbrains.kotlin.codegen.ClassFileFactory$OutputClassFile.asByteArray(ClassFileFactory.java:322)
+exception: 	... 25 more
+exception: 
 
 > Task :app:compileReleaseKotlin FAILED
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:140:52 Unresolved reference 'readBatteryPct'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:145:26 Unresolved reference 'readBatteryPct'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:167:25 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:167:34 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:167:36 Unresolved reference 'loadInstalledApps'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:246:18 Overload resolution ambiguity between candidates:
-fun <T> Array<out T>.filter(predicate: (T) -> Boolean): List<T>
-fun BooleanArray.filter(predicate: (Boolean) -> Boolean): List<Boolean>
-fun ByteArray.filter(predicate: (Byte) -> Boolean): List<Byte>
-fun CharArray.filter(predicate: (Char) -> Boolean): List<Char>
-fun DoubleArray.filter(predicate: (Double) -> Boolean): List<Double>
-fun FloatArray.filter(predicate: (Float) -> Boolean): List<Float>
-fun IntArray.filter(predicate: (Int) -> Boolean): List<Int>
-fun LongArray.filter(predicate: (Long) -> Boolean): List<Long>
-fun ShortArray.filter(predicate: (Short) -> Boolean): List<Short>
-fun <T> Iterable<T>.filter(predicate: (T) -> Boolean): List<T>
-fun <K, V> Map<out K, V>.filter(predicate: (Map.Entry<K, V>) -> Boolean): Map<K, V>
-fun UByteArray.filter(predicate: (UByte) -> Boolean): List<UByte>
-fun UIntArray.filter(predicate: (UInt) -> Boolean): List<UInt>
-fun ULongArray.filter(predicate: (ULong) -> Boolean): List<ULong>
-fun UShortArray.filter(predicate: (UShort) -> Boolean): List<UShort>
-fun <T> Sequence<T>.filter(predicate: (T) -> Boolean): Sequence<T>
-fun CharSequence.filter(predicate: (Char) -> Boolean): CharSequence
-fun String.filter(predicate: (Char) -> Boolean): String
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:246:37 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:246:91 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:247:18 Overload resolution ambiguity between candidates:
-fun <R, T> Result<T>.map(transform: (@ParameterName(...) T) -> R): Result<R>
-    [R|Contract description]
-     <
-        CallsInPlace(transform, AT_MOST_ONCE)
-    >
-fun <T, R> Array<out T>.map(transform: (T) -> R): List<R>
-fun <R> BooleanArray.map(transform: (Boolean) -> R): List<R>
-fun <R> ByteArray.map(transform: (Byte) -> R): List<R>
-fun <R> CharArray.map(transform: (Char) -> R): List<R>
-fun <R> DoubleArray.map(transform: (Double) -> R): List<R>
-fun <R> FloatArray.map(transform: (Float) -> R): List<R>
-fun <R> IntArray.map(transform: (Int) -> R): List<R>
-fun <R> LongArray.map(transform: (Long) -> R): List<R>
-fun <R> ShortArray.map(transform: (Short) -> R): List<R>
-fun <T, R> Iterable<T>.map(transform: (T) -> R): List<R>
-fun <K, V, R> Map<out K, V>.map(transform: (Map.Entry<K, V>) -> R): List<R>
-fun <R> UByteArray.map(transform: (UByte) -> R): List<R>
-fun <R> UIntArray.map(transform: (UInt) -> R): List<R>
-fun <R> ULongArray.map(transform: (ULong) -> R): List<R>
-fun <R> UShortArray.map(transform: (UShort) -> R): List<R>
-fun <T, R> Sequence<T>.map(transform: (T) -> R): Sequence<R>
-fun <R> CharSequence.map(transform: (Char) -> R): List<R>
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:247:36 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:257:22 Overload resolution ambiguity between candidates:
-fun <T, K> Array<out T>.distinctBy(selector: (T) -> K): List<T>
-fun <K> BooleanArray.distinctBy(selector: (Boolean) -> K): List<Boolean>
-fun <K> ByteArray.distinctBy(selector: (Byte) -> K): List<Byte>
-fun <K> CharArray.distinctBy(selector: (Char) -> K): List<Char>
-fun <K> DoubleArray.distinctBy(selector: (Double) -> K): List<Double>
-fun <K> FloatArray.distinctBy(selector: (Float) -> K): List<Float>
-fun <K> IntArray.distinctBy(selector: (Int) -> K): List<Int>
-fun <K> LongArray.distinctBy(selector: (Long) -> K): List<Long>
-fun <K> ShortArray.distinctBy(selector: (Short) -> K): List<Short>
-fun <T, K> Iterable<T>.distinctBy(selector: (T) -> K): List<T>
-fun <T, K> Sequence<T>.distinctBy(selector: (T) -> K): Sequence<T>
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:257:35 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:257:50 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:257:60 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:669:21 Unresolved reference 'launchApp'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:792:22 Unresolved reference 'AppearanceRowTitles'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:855:21 Unresolved reference 'toggleTorch'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:870:22 Unresolved reference 'launchApp'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:913:17 Unresolved reference 'toggleTorch'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:920:21 Unresolved reference 'setDeviceVolume'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:940:44 Overload resolution ambiguity between candidates:
-fun <T> Array<out T>.firstOrNull(predicate: (T) -> Boolean): T?
-fun BooleanArray.firstOrNull(predicate: (Boolean) -> Boolean): Boolean?
-fun ByteArray.firstOrNull(predicate: (Byte) -> Boolean): Byte?
-fun CharArray.firstOrNull(predicate: (Char) -> Boolean): Char?
-fun DoubleArray.firstOrNull(predicate: (Double) -> Boolean): Double?
-fun FloatArray.firstOrNull(predicate: (Float) -> Boolean): Float?
-fun IntArray.firstOrNull(predicate: (Int) -> Boolean): Int?
-fun LongArray.firstOrNull(predicate: (Long) -> Boolean): Long?
-fun ShortArray.firstOrNull(predicate: (Short) -> Boolean): Short?
-fun <T> Iterable<T>.firstOrNull(predicate: (T) -> Boolean): T?
-fun UByteArray.firstOrNull(predicate: (UByte) -> Boolean): UByte?
-fun UIntArray.firstOrNull(predicate: (UInt) -> Boolean): UInt?
-fun ULongArray.firstOrNull(predicate: (ULong) -> Boolean): ULong?
-fun UShortArray.firstOrNull(predicate: (UShort) -> Boolean): UShort?
-fun <T> Sequence<T>.firstOrNull(predicate: (T) -> Boolean): T?
-fun CharSequence.firstOrNull(predicate: (Char) -> Boolean): Char?
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:940:58 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:941:38 Overload resolution ambiguity between candidates:
-fun <T> Array<out T>.firstOrNull(predicate: (T) -> Boolean): T?
-fun BooleanArray.firstOrNull(predicate: (Boolean) -> Boolean): Boolean?
-fun ByteArray.firstOrNull(predicate: (Byte) -> Boolean): Byte?
-fun CharArray.firstOrNull(predicate: (Char) -> Boolean): Char?
-fun DoubleArray.firstOrNull(predicate: (Double) -> Boolean): Double?
-fun FloatArray.firstOrNull(predicate: (Float) -> Boolean): Float?
-fun IntArray.firstOrNull(predicate: (Int) -> Boolean): Int?
-fun LongArray.firstOrNull(predicate: (Long) -> Boolean): Long?
-fun ShortArray.firstOrNull(predicate: (Short) -> Boolean): Short?
-fun <T> Iterable<T>.firstOrNull(predicate: (T) -> Boolean): T?
-fun UByteArray.firstOrNull(predicate: (UByte) -> Boolean): UByte?
-fun UIntArray.firstOrNull(predicate: (UInt) -> Boolean): UInt?
-fun ULongArray.firstOrNull(predicate: (ULong) -> Boolean): ULong?
-fun UShortArray.firstOrNull(predicate: (UShort) -> Boolean): UShort?
-fun <T> Sequence<T>.firstOrNull(predicate: (T) -> Boolean): T?
-fun CharSequence.firstOrNull(predicate: (Char) -> Boolean): Char?
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:941:52 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:943:21 Unresolved reference 'launchApp'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:943:47 Unresolved reference 'packageName'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:944:71 Unresolved reference 'name'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1101:30 Unresolved reference 'jsonToSet'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1102:32 Unresolved reference 'jsonToSet'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1103:28 Unresolved reference 'jsonToStringMap'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1104:25 Unresolved reference 'jsonToStringMap'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1136:32 Overload resolution ambiguity between candidates:
-fun <T> Array<out T>.count(predicate: (T) -> Boolean): Int
-fun BooleanArray.count(predicate: (Boolean) -> Boolean): Int
-fun ByteArray.count(predicate: (Byte) -> Boolean): Int
-fun CharArray.count(predicate: (Char) -> Boolean): Int
-fun DoubleArray.count(predicate: (Double) -> Boolean): Int
-fun FloatArray.count(predicate: (Float) -> Boolean): Int
-fun IntArray.count(predicate: (Int) -> Boolean): Int
-fun LongArray.count(predicate: (Long) -> Boolean): Int
-fun ShortArray.count(predicate: (Short) -> Boolean): Int
-fun <T> Iterable<T>.count(predicate: (T) -> Boolean): Int
-fun <K, V> Map<out K, V>.count(predicate: (Map.Entry<K, V>) -> Boolean): Int
-fun UByteArray.count(predicate: (UByte) -> Boolean): Int
-fun UIntArray.count(predicate: (UInt) -> Boolean): Int
-fun ULongArray.count(predicate: (ULong) -> Boolean): Int
-fun UShortArray.count(predicate: (UShort) -> Boolean): Int
-fun <T> Sequence<T>.count(predicate: (T) -> Boolean): Int
-fun CharSequence.count(predicate: (Char) -> Boolean): Int
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1136:40 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1154:17 Unresolved reference 'setDeviceVolume'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1164:17 Unresolved reference 'setDeviceBrightness'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1180:17 Unresolved reference 'setDeviceRinger'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1192:17 Unresolved reference 'setDeviceBrightness'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1210:9 Unresolved reference 'TopSpeakerGrill'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1219:17 Unresolved reference 'toggleTorch'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1232:17 Unresolved reference 'KnobStrip'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1238:49 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1384:45 Unresolved reference 'FolderRow'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1524:45 Unresolved reference 'MonoMini'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1526:45 Unresolved reference 'MonoMini'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1612:45 Unresolved reference 'MonoButton'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1613:45 Unresolved reference 'MonoButton'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1625:49 Unresolved reference 'MonoButton'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1626:49 Unresolved reference 'MonoButton'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1638:50 Overload resolution ambiguity between candidates:
-fun <T> Array<out T>.filter(predicate: (T) -> Boolean): List<T>
-fun BooleanArray.filter(predicate: (Boolean) -> Boolean): List<Boolean>
-fun ByteArray.filter(predicate: (Byte) -> Boolean): List<Byte>
-fun CharArray.filter(predicate: (Char) -> Boolean): List<Char>
-fun DoubleArray.filter(predicate: (Double) -> Boolean): List<Double>
-fun FloatArray.filter(predicate: (Float) -> Boolean): List<Float>
-fun IntArray.filter(predicate: (Int) -> Boolean): List<Int>
-fun LongArray.filter(predicate: (Long) -> Boolean): List<Long>
-fun ShortArray.filter(predicate: (Short) -> Boolean): List<Short>
-fun <T> Iterable<T>.filter(predicate: (T) -> Boolean): List<T>
-fun <K, V> Map<out K, V>.filter(predicate: (Map.Entry<K, V>) -> Boolean): Map<K, V>
-fun UByteArray.filter(predicate: (UByte) -> Boolean): List<UByte>
-fun UIntArray.filter(predicate: (UInt) -> Boolean): List<UInt>
-fun ULongArray.filter(predicate: (ULong) -> Boolean): List<ULong>
-fun UShortArray.filter(predicate: (UShort) -> Boolean): List<UShort>
-fun <T> Sequence<T>.filter(predicate: (T) -> Boolean): Sequence<T>
-fun CharSequence.filter(predicate: (Char) -> Boolean): CharSequence
-fun String.filter(predicate: (Char) -> Boolean): String
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1638:69 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1639:50 Overload resolution ambiguity between candidates:
-fun <R, T> Result<T>.map(transform: (@ParameterName(...) T) -> R): Result<R>
-    [R|Contract description]
-     <
-        CallsInPlace(transform, AT_MOST_ONCE)
-    >
-fun <T, R> Array<out T>.map(transform: (T) -> R): List<R>
-fun <R> BooleanArray.map(transform: (Boolean) -> R): List<R>
-fun <R> ByteArray.map(transform: (Byte) -> R): List<R>
-fun <R> CharArray.map(transform: (Char) -> R): List<R>
-fun <R> DoubleArray.map(transform: (Double) -> R): List<R>
-fun <R> FloatArray.map(transform: (Float) -> R): List<R>
-fun <R> IntArray.map(transform: (Int) -> R): List<R>
-fun <R> LongArray.map(transform: (Long) -> R): List<R>
-fun <R> ShortArray.map(transform: (Short) -> R): List<R>
-fun <T, R> Iterable<T>.map(transform: (T) -> R): List<R>
-fun <K, V, R> Map<out K, V>.map(transform: (Map.Entry<K, V>) -> R): List<R>
-fun <R> UByteArray.map(transform: (UByte) -> R): List<R>
-fun <R> UIntArray.map(transform: (UInt) -> R): List<R>
-fun <R> ULongArray.map(transform: (ULong) -> R): List<R>
-fun <R> UShortArray.map(transform: (UShort) -> R): List<R>
-fun <T, R> Sequence<T>.map(transform: (T) -> R): Sequence<R>
-fun <R> CharSequence.map(transform: (Char) -> R): List<R>
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1639:69 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1639:88 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1640:53 Overload resolution ambiguity between candidates:
-fun <T> Array<out T>.isEmpty(): Boolean
-fun BooleanArray.isEmpty(): Boolean
-fun ByteArray.isEmpty(): Boolean
-fun CharArray.isEmpty(): Boolean
-fun DoubleArray.isEmpty(): Boolean
-fun FloatArray.isEmpty(): Boolean
-fun IntArray.isEmpty(): Boolean
-fun LongArray.isEmpty(): Boolean
-fun ShortArray.isEmpty(): Boolean
-fun CharSequence.isEmpty(): Boolean
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1649:69 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1649:72 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1667:48 Unresolved reference 'MonoSectionLabel'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1670:45 Unresolved reference 'ToggleRow'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1676:48 Unresolved reference 'MonoSectionLabel'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1677:71 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1677:74 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1678:45 Unresolved reference 'ToggleRow'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1679:74 Unresolved reference 'packageName'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1679:94 Unresolved reference 'name'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1680:68 Unresolved reference 'packageName'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1681:84 Unresolved reference 'packageName'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1692:41 Unresolved reference 'ListRow'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1717:42 Overload resolution ambiguity between candidates:
-fun <T> Array<out T>.filter(predicate: (T) -> Boolean): List<T>
-fun BooleanArray.filter(predicate: (Boolean) -> Boolean): List<Boolean>
-fun ByteArray.filter(predicate: (Byte) -> Boolean): List<Byte>
-fun CharArray.filter(predicate: (Char) -> Boolean): List<Char>
-fun DoubleArray.filter(predicate: (Double) -> Boolean): List<Double>
-fun FloatArray.filter(predicate: (Float) -> Boolean): List<Float>
-fun IntArray.filter(predicate: (Int) -> Boolean): List<Int>
-fun LongArray.filter(predicate: (Long) -> Boolean): List<Long>
-fun ShortArray.filter(predicate: (Short) -> Boolean): List<Short>
-fun <T> Iterable<T>.filter(predicate: (T) -> Boolean): List<T>
-fun <K, V> Map<out K, V>.filter(predicate: (Map.Entry<K, V>) -> Boolean): Map<K, V>
-fun UByteArray.filter(predicate: (UByte) -> Boolean): List<UByte>
-fun UIntArray.filter(predicate: (UInt) -> Boolean): List<UInt>
-fun ULongArray.filter(predicate: (ULong) -> Boolean): List<ULong>
-fun UShortArray.filter(predicate: (UShort) -> Boolean): List<UShort>
-fun <T> Sequence<T>.filter(predicate: (T) -> Boolean): Sequence<T>
-fun CharSequence.filter(predicate: (Char) -> Boolean): CharSequence
-fun String.filter(predicate: (Char) -> Boolean): String
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1717:76 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1718:42 Overload resolution ambiguity between candidates:
-fun <R, T> Result<T>.map(transform: (@ParameterName(...) T) -> R): Result<R>
-    [R|Contract description]
-     <
-        CallsInPlace(transform, AT_MOST_ONCE)
-    >
-fun <T, R> Array<out T>.map(transform: (T) -> R): List<R>
-fun <R> BooleanArray.map(transform: (Boolean) -> R): List<R>
-fun <R> ByteArray.map(transform: (Byte) -> R): List<R>
-fun <R> CharArray.map(transform: (Char) -> R): List<R>
-fun <R> DoubleArray.map(transform: (Double) -> R): List<R>
-fun <R> FloatArray.map(transform: (Float) -> R): List<R>
-fun <R> IntArray.map(transform: (Int) -> R): List<R>
-fun <R> LongArray.map(transform: (Long) -> R): List<R>
-fun <R> ShortArray.map(transform: (Short) -> R): List<R>
-fun <T, R> Iterable<T>.map(transform: (T) -> R): List<R>
-fun <K, V, R> Map<out K, V>.map(transform: (Map.Entry<K, V>) -> R): List<R>
-fun <R> UByteArray.map(transform: (UByte) -> R): List<R>
-fun <R> UIntArray.map(transform: (UInt) -> R): List<R>
-fun <R> ULongArray.map(transform: (ULong) -> R): List<R>
-fun <R> UShortArray.map(transform: (UShort) -> R): List<R>
-fun <T, R> Sequence<T>.map(transform: (T) -> R): Sequence<R>
-fun <R> CharSequence.map(transform: (Char) -> R): List<R>
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1718:60 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1720:67 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1720:70 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1721:74 Unresolved reference 'packageName'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1722:45 Unresolved reference 'ListRow'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1723:61 Unresolved reference 'name'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1728:83 Unresolved reference 'packageName'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1729:67 Unresolved reference 'packageName'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1740:38 Overload resolution ambiguity between candidates:
-fun <T> Array<out T>.filter(predicate: (T) -> Boolean): List<T>
-fun BooleanArray.filter(predicate: (Boolean) -> Boolean): List<Boolean>
-fun ByteArray.filter(predicate: (Byte) -> Boolean): List<Byte>
-fun CharArray.filter(predicate: (Char) -> Boolean): List<Char>
-fun DoubleArray.filter(predicate: (Double) -> Boolean): List<Double>
-fun FloatArray.filter(predicate: (Float) -> Boolean): List<Float>
-fun IntArray.filter(predicate: (Int) -> Boolean): List<Int>
-fun LongArray.filter(predicate: (Long) -> Boolean): List<Long>
-fun ShortArray.filter(predicate: (Short) -> Boolean): List<Short>
-fun <T> Iterable<T>.filter(predicate: (T) -> Boolean): List<T>
-fun <K, V> Map<out K, V>.filter(predicate: (Map.Entry<K, V>) -> Boolean): Map<K, V>
-fun UByteArray.filter(predicate: (UByte) -> Boolean): List<UByte>
-fun UIntArray.filter(predicate: (UInt) -> Boolean): List<UInt>
-fun ULongArray.filter(predicate: (ULong) -> Boolean): List<ULong>
-fun UShortArray.filter(predicate: (UShort) -> Boolean): List<UShort>
-fun <T> Sequence<T>.filter(predicate: (T) -> Boolean): Sequence<T>
-fun CharSequence.filter(predicate: (Char) -> Boolean): CharSequence
-fun String.filter(predicate: (Char) -> Boolean): String
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1740:72 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1741:38 Overload resolution ambiguity between candidates:
-fun <R, T> Result<T>.map(transform: (@ParameterName(...) T) -> R): Result<R>
-    [R|Contract description]
-     <
-        CallsInPlace(transform, AT_MOST_ONCE)
-    >
-fun <T, R> Array<out T>.map(transform: (T) -> R): List<R>
-fun <R> BooleanArray.map(transform: (Boolean) -> R): List<R>
-fun <R> ByteArray.map(transform: (Byte) -> R): List<R>
-fun <R> CharArray.map(transform: (Char) -> R): List<R>
-fun <R> DoubleArray.map(transform: (Double) -> R): List<R>
-fun <R> FloatArray.map(transform: (Float) -> R): List<R>
-fun <R> IntArray.map(transform: (Int) -> R): List<R>
-fun <R> LongArray.map(transform: (Long) -> R): List<R>
-fun <R> ShortArray.map(transform: (Short) -> R): List<R>
-fun <T, R> Iterable<T>.map(transform: (T) -> R): List<R>
-fun <K, V, R> Map<out K, V>.map(transform: (Map.Entry<K, V>) -> R): List<R>
-fun <R> UByteArray.map(transform: (UByte) -> R): List<R>
-fun <R> UIntArray.map(transform: (UInt) -> R): List<R>
-fun <R> ULongArray.map(transform: (ULong) -> R): List<R>
-fun <R> UShortArray.map(transform: (UShort) -> R): List<R>
-fun <T, R> Sequence<T>.map(transform: (T) -> R): Sequence<R>
-fun <R> CharSequence.map(transform: (Char) -> R): List<R>
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1741:56 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1742:38 Overload resolution ambiguity between candidates:
-fun <T> Array<out T>.filter(predicate: (T) -> Boolean): List<T>
-fun BooleanArray.filter(predicate: (Boolean) -> Boolean): List<Boolean>
-fun ByteArray.filter(predicate: (Byte) -> Boolean): List<Byte>
-fun CharArray.filter(predicate: (Char) -> Boolean): List<Char>
-fun DoubleArray.filter(predicate: (Double) -> Boolean): List<Double>
-fun FloatArray.filter(predicate: (Float) -> Boolean): List<Float>
-fun IntArray.filter(predicate: (Int) -> Boolean): List<Int>
-fun LongArray.filter(predicate: (Long) -> Boolean): List<Long>
-fun ShortArray.filter(predicate: (Short) -> Boolean): List<Short>
-fun <T> Iterable<T>.filter(predicate: (T) -> Boolean): List<T>
-fun <K, V> Map<out K, V>.filter(predicate: (Map.Entry<K, V>) -> Boolean): Map<K, V>
-fun UByteArray.filter(predicate: (UByte) -> Boolean): List<UByte>
-fun UIntArray.filter(predicate: (UInt) -> Boolean): List<UInt>
-fun ULongArray.filter(predicate: (ULong) -> Boolean): List<ULong>
-fun UShortArray.filter(predicate: (UShort) -> Boolean): List<UShort>
-fun <T> Sequence<T>.filter(predicate: (T) -> Boolean): Sequence<T>
-fun CharSequence.filter(predicate: (Char) -> Boolean): CharSequence
-fun String.filter(predicate: (Char) -> Boolean): String
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1742:47 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1766:66 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1766:71 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1767:45 Unresolved reference 'ListRow'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1768:61 Unresolved reference 'name'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1769:59 Unresolved reference 'note'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1775:71 Unresolved reference 'name'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1806:49 Unresolved reference 'ListRow'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1830:49 Unresolved reference 'MonoButton'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1839:49 Unresolved reference 'MonoButton'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1844:53 Unresolved reference 'ListRow'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1847:53 Unresolved reference 'ListRow'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1850:53 Unresolved reference 'ListRow'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1861:53 Unresolved reference 'ListRow'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1872:53 Unresolved reference 'ListRow'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1872:111 Unresolved reference 'openAppInfo'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1873:57 Unresolved reference 'openAppInfo'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1875:53 Unresolved reference 'ListRow'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1875:121 Unresolved reference 'uninstallApp'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1876:57 Unresolved reference 'uninstallApp'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1958:38 Overload resolution ambiguity between candidates:
-fun <T> Array<out T>.filter(predicate: (T) -> Boolean): List<T>
-fun BooleanArray.filter(predicate: (Boolean) -> Boolean): List<Boolean>
-fun ByteArray.filter(predicate: (Byte) -> Boolean): List<Byte>
-fun CharArray.filter(predicate: (Char) -> Boolean): List<Char>
-fun DoubleArray.filter(predicate: (Double) -> Boolean): List<Double>
-fun FloatArray.filter(predicate: (Float) -> Boolean): List<Float>
-fun IntArray.filter(predicate: (Int) -> Boolean): List<Int>
-fun LongArray.filter(predicate: (Long) -> Boolean): List<Long>
-fun ShortArray.filter(predicate: (Short) -> Boolean): List<Short>
-fun <T> Iterable<T>.filter(predicate: (T) -> Boolean): List<T>
-fun <K, V> Map<out K, V>.filter(predicate: (Map.Entry<K, V>) -> Boolean): Map<K, V>
-fun UByteArray.filter(predicate: (UByte) -> Boolean): List<UByte>
-fun UIntArray.filter(predicate: (UInt) -> Boolean): List<UInt>
-fun ULongArray.filter(predicate: (ULong) -> Boolean): List<ULong>
-fun UShortArray.filter(predicate: (UShort) -> Boolean): List<UShort>
-fun <T> Sequence<T>.filter(predicate: (T) -> Boolean): Sequence<T>
-fun CharSequence.filter(predicate: (Char) -> Boolean): CharSequence
-fun String.filter(predicate: (Char) -> Boolean): String
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1958:71 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1959:38 Overload resolution ambiguity between candidates:
-fun <R, T> Result<T>.map(transform: (@ParameterName(...) T) -> R): Result<R>
-    [R|Contract description]
-     <
-        CallsInPlace(transform, AT_MOST_ONCE)
-    >
-fun <T, R> Array<out T>.map(transform: (T) -> R): List<R>
-fun <R> BooleanArray.map(transform: (Boolean) -> R): List<R>
-fun <R> ByteArray.map(transform: (Byte) -> R): List<R>
-fun <R> CharArray.map(transform: (Char) -> R): List<R>
-fun <R> DoubleArray.map(transform: (Double) -> R): List<R>
-fun <R> FloatArray.map(transform: (Float) -> R): List<R>
-fun <R> IntArray.map(transform: (Int) -> R): List<R>
-fun <R> LongArray.map(transform: (Long) -> R): List<R>
-fun <R> ShortArray.map(transform: (Short) -> R): List<R>
-fun <T, R> Iterable<T>.map(transform: (T) -> R): List<R>
-fun <K, V, R> Map<out K, V>.map(transform: (Map.Entry<K, V>) -> R): List<R>
-fun <R> UByteArray.map(transform: (UByte) -> R): List<R>
-fun <R> UIntArray.map(transform: (UInt) -> R): List<R>
-fun <R> ULongArray.map(transform: (ULong) -> R): List<R>
-fun <R> UShortArray.map(transform: (UShort) -> R): List<R>
-fun <T, R> Sequence<T>.map(transform: (T) -> R): Sequence<R>
-fun <R> CharSequence.map(transform: (Char) -> R): List<R>
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1959:56 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1960:48 Overload resolution ambiguity between candidates:
-fun <T> Array<out T>.isEmpty(): Boolean
-fun BooleanArray.isEmpty(): Boolean
-fun ByteArray.isEmpty(): Boolean
-fun CharArray.isEmpty(): Boolean
-fun DoubleArray.isEmpty(): Boolean
-fun FloatArray.isEmpty(): Boolean
-fun IntArray.isEmpty(): Boolean
-fun LongArray.isEmpty(): Boolean
-fun ShortArray.isEmpty(): Boolean
-fun CharSequence.isEmpty(): Boolean
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1971:68 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1971:71 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1972:45 Unresolved reference 'ListRow'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1973:61 Unresolved reference 'name'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1976:59 Unresolved reference 'launchApp'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1976:61 Unresolved reference 'launchApp'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1976:84 Unresolved reference 'packageName'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:1979:71 Unresolved reference 'name'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2019:41 Unresolved reference 'MonoButton'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2020:41 Unresolved reference 'MonoButton'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2022:70 Unresolved reference 'launchApp'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2074:87 Unresolved reference 'evalSimple'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2105:41 Unresolved reference 'MonoButton'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2108:41 Unresolved reference 'MonoButton'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2119:41 Unresolved reference 'MonoSectionLabel'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2124:44 Unresolved reference 'MonoSectionLabel'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2126:41 Unresolved reference 'ToggleRow'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2132:44 Unresolved reference 'MonoSectionLabel'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2134:41 Unresolved reference 'ToggleRow'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2140:44 Unresolved reference 'MonoSectionLabel'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2142:41 Unresolved reference 'ToggleRow'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2148:44 Unresolved reference 'MonoSectionLabel'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2149:67 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2149:70 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2150:41 Unresolved reference 'ToggleRow'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2151:70 Unresolved reference 'packageName'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2151:90 Unresolved reference 'name'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2152:68 Unresolved reference 'packageName'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2153:100 Unresolved reference 'packageName'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2161:44 Unresolved reference 'MonoSectionLabel'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2162:67 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2162:70 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2164:74 Unresolved reference 'packageName'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2165:75 Unresolved reference 'packageName'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2168:41 Unresolved reference 'LevelRow'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2169:70 Unresolved reference 'packageName'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2169:90 Unresolved reference 'name'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2171:73 Unresolved reference 'packageName'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2205:41 Unresolved reference 'MonoButton'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2206:41 Unresolved reference 'MonoButton'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2257:45 Unresolved reference 'ListRow'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2270:68 Unresolved reference 'openSystemSettings'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2273:68 Unresolved reference 'openSystemSettings'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2282:70 Unresolved reference 'openSystemSettings'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2293:41 Unresolved reference 'MonoButton'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2298:41 Unresolved reference 'MonoButton'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2329:41 Unresolved reference 'MonoSectionLabel'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2331:45 Unresolved reference 'MonoButton'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2339:41 Unresolved reference 'ListRow'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2384:41 Unresolved reference 'MonoButton'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2387:41 Unresolved reference 'MonoButton'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2415:37 Unresolved reference 'SettingsSearchField'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2417:75 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2421:52 Unresolved reference 'SettingsIndex'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2422:45 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2422:48 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2422:48 Suspend function 'suspend fun <T> Flow<T>.first(): T' should be called only from a coroutine or another suspend function.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2424:50 Overload resolution ambiguity between candidates:
-fun <T> Array<out T>.isEmpty(): Boolean
-fun BooleanArray.isEmpty(): Boolean
-fun ByteArray.isEmpty(): Boolean
-fun CharArray.isEmpty(): Boolean
-fun DoubleArray.isEmpty(): Boolean
-fun FloatArray.isEmpty(): Boolean
-fun IntArray.isEmpty(): Boolean
-fun LongArray.isEmpty(): Boolean
-fun ShortArray.isEmpty(): Boolean
-fun CharSequence.isEmpty(): Boolean
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2433:41 Unresolved reference 'SettingsSearchResults'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2436:56 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2437:69 Unresolved reference 'second'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2438:89 Function invocation 'first()' expected.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2438:89 Suspend function 'suspend fun <T> Flow<T>.first(): T' should be called only from a coroutine or another suspend function.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2439:57 Function invocation 'first()' expected.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2439:57 Suspend function 'suspend fun <T> Flow<T>.first(): T' should be called only from a coroutine or another suspend function.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2447:41 Unresolved reference 'SettingsTabs'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2449:69 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2452:41 Unresolved reference 'SettingsGroupList'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2457:61 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2564:37 Unresolved reference 'LivePreviewPanel'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2615:41 Unresolved reference 'ListRow'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2788:71 Unresolved reference 'openSystemSettings'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2791:67 Unresolved reference 'openSystemSettings'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2794:66 Unresolved reference 'openSystemSettings'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2797:67 Unresolved reference 'openSystemSettings'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2800:71 Unresolved reference 'openSystemSettings'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2803:67 Unresolved reference 'openSystemSettings'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2812:66 Unresolved reference 'openSystemSettings'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2831:45 Unresolved reference 'SettingOptionPanel'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2834:60 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2956:26 'fun Modifier.align(alignment: Alignment): Modifier' cannot be called in this context with an implicit receiver. Use an explicit receiver if necessary.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2977:60 'fun Modifier.matchParentSize(): Modifier' cannot be called in this context with an implicit receiver. Use an explicit receiver if necessary.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:2984:25 Unresolved reference 'VerticalKnobHud'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3000:30 'fun Modifier.matchParentSize(): Modifier' cannot be called in this context with an implicit receiver. Use an explicit receiver if necessary.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3004:21 Unresolved reference 'QuickLookSheet'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3006:62 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3014:36 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3014:43 Cannot infer type for this parameter. Please specify it explicitly.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3020:45 'fun Modifier.matchParentSize(): Modifier' cannot be called in this context with an implicit receiver. Use an explicit receiver if necessary.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3026:17 Unresolved reference 'KnobStrip'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3032:49 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3042:9 Unresolved reference 'AiVoiceDock'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3048:41 Unresolved reference 'it'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3073:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3153:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3186:13 Unresolved reference 'KnobIconButton'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3187:17 @Composable invocations can only happen from the context of a @Composable function
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3258:9 Unresolved reference 'KnobIconButton'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3259:13 @Composable invocations can only happen from the context of a @Composable function
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3262:9 Unresolved reference 'KnobIconButton'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3263:13 @Composable invocations can only happen from the context of a @Composable function
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3266:9 Unresolved reference 'KnobIconButton'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3267:13 @Composable invocations can only happen from the context of a @Composable function
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3273:9 Unresolved reference 'KnobIconButton'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3274:13 @Composable invocations can only happen from the context of a @Composable function
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3283:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3307:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3347:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3415:17 Unresolved reference 'MonoButton'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3460:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3492:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3502:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3514:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3562:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3576:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3588:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3621:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3642:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3662:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3667:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3676:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3684:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3693:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3702:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3716:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3724:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3732:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3743:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3762:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3788:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3830:29 Unresolved reference 'MiniKnobRail'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3831:13 Unresolved reference 'MiniHomeCanvas'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3840:30 Unresolved reference 'MiniKnobRail'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3846:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3903:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3920:9 Unresolved reference 'MiniGrill'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:3990:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:4010:1 Modifier 'private' is not applicable to 'local variable'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:4020:1 Modifier 'private' is not applicable to 'local variable'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:4073:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:4085:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:4138:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:4251:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:4283:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:4326:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:4366:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:4402:1 Modifier 'private' is not applicable to 'local function'.
-e: file:///home/runner/work/LightOS/LightOS/android/app/src/main/java/id/lightos/launcher/MainActivity.kt:4417:2 Syntax error: Expecting '}'.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798511910647.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798512263190.json
 
 FAILURE: Build failed with an exception.
 
 * What went wrong:
 Execution failed for task ':app:compileReleaseKotlin'.
 > A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
-   > Compilation error. See log for more details
+   > Internal compiler error. See log for more details
 
 * Try:
 > Run with --info or --debug option to get more log output.
@@ -681,36 +309,6 @@ org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:com
 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:303)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.execute(DefaultPlanExecutor.java:463)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:380)
-	at org.gradle.execution.plan.DefaultPlanExecutor.process(DefaultPlanExecutor.java:116)
-	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.executeWithServices(DefaultTaskExecutionGraph.java:138)
-	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.execute(DefaultTaskExecutionGraph.java:123)
-	at org.gradle.execution.SelectedTaskExecutionAction.execute(SelectedTaskExecutionAction.java:35)
-	at org.gradle.execution.DryRunBuildExecutionAction.execute(DryRunBuildExecutionAction.java:51)
-	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:54)
-	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:43)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:200)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:195)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:157)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
-	at org.gradle.internal.operations.DefaultBuildOperationExecutor.call(DefaultBuildOperationExecutor.java:73)
-	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor.execute(BuildOperationFiringBuildWorkerExecutor.java:40)
-	at org.gradle.internal.build.DefaultBuildLifecycleController.lambda$executeTasks$10(DefaultBuildLifecycleController.java:313)
-	at org.gradle.internal.model.StateTransitionController.doTransition(StateTransitionController.java:266)
-	at org.gradle.internal.model.StateTransitionController.lambda$tryTransition$8(StateTransitionController.java:177)
-	at org.gradle.internal.work.DefaultSynchronizer.withLock(DefaultSynchronizer.java:44)
-	at org.gradle.internal.model.StateTransitionController.tryTransition(StateTransitionController.java:177)
-	at org.gradle.internal.build.DefaultBuildLifecycleController.executeTasks(DefaultBuildLifecycleController.java:304)
-	at org.gradle.internal.build.DefaultBuildWorkGraphController$DefaultBuildWorkGraph.runWork(DefaultBuildWorkGraphController.java:220)
-	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:264)
-	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:128)
-	at org.gradle.composite.internal.DefaultBuildController.doRun(DefaultBuildController.java:181)
-	at org.gradle.composite.internal.DefaultBuildController.access$000(DefaultBuildController.java:50)
-	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.lambda$run$0(DefaultBuildController.java:198)
-	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:80)
-	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.run(DefaultBuildController.java:198)
 	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
 Caused by: org.gradle.workers.internal.DefaultWorkerExecutor$WorkExecutionException: A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
@@ -838,40 +436,10 @@ Caused by: org.gradle.workers.internal.DefaultWorkerExecutor$WorkExecutionExcept
 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:303)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.execute(DefaultPlanExecutor.java:463)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:380)
-	at org.gradle.execution.plan.DefaultPlanExecutor.process(DefaultPlanExecutor.java:116)
-	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.executeWithServices(DefaultTaskExecutionGraph.java:138)
-	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.execute(DefaultTaskExecutionGraph.java:123)
-	at org.gradle.execution.SelectedTaskExecutionAction.execute(SelectedTaskExecutionAction.java:35)
-	at org.gradle.execution.DryRunBuildExecutionAction.execute(DryRunBuildExecutionAction.java:51)
-	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:54)
-	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:43)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:200)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:195)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:157)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
-	at org.gradle.internal.operations.DefaultBuildOperationExecutor.call(DefaultBuildOperationExecutor.java:73)
-	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor.execute(BuildOperationFiringBuildWorkerExecutor.java:40)
-	at org.gradle.internal.build.DefaultBuildLifecycleController.lambda$executeTasks$10(DefaultBuildLifecycleController.java:313)
-	at org.gradle.internal.model.StateTransitionController.doTransition(StateTransitionController.java:266)
-	at org.gradle.internal.model.StateTransitionController.lambda$tryTransition$8(StateTransitionController.java:177)
-	at org.gradle.internal.work.DefaultSynchronizer.withLock(DefaultSynchronizer.java:44)
-	at org.gradle.internal.model.StateTransitionController.tryTransition(StateTransitionController.java:177)
-	at org.gradle.internal.build.DefaultBuildLifecycleController.executeTasks(DefaultBuildLifecycleController.java:304)
-	at org.gradle.internal.build.DefaultBuildWorkGraphController$DefaultBuildWorkGraph.runWork(DefaultBuildWorkGraphController.java:220)
-	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:264)
-	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:128)
-	at org.gradle.composite.internal.DefaultBuildController.doRun(DefaultBuildController.java:181)
-	at org.gradle.composite.internal.DefaultBuildController.access$000(DefaultBuildController.java:50)
-	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.lambda$run$0(DefaultBuildController.java:198)
-	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:80)
-	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.run(DefaultBuildController.java:198)
 	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
-Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Compilation error. See log for more details
-	at org.jetbrains.kotlin.gradle.tasks.TasksUtilsKt.throwExceptionIfCompilationFailed(tasksUtils.kt:21)
+Caused by: org.jetbrains.kotlin.gradle.tasks.FailedCompilationException: Internal compiler error. See log for more details
+	at org.jetbrains.kotlin.gradle.tasks.TasksUtilsKt.throwExceptionIfCompilationFailed(tasksUtils.kt:22)
 	at org.jetbrains.kotlin.compilerRunner.GradleKotlinCompilerWork.run(GradleKotlinCompilerWork.kt:119)
 	at org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction.execute(GradleCompilerRunnerWithWorkers.kt:76)
 	at org.gradle.workers.internal.DefaultWorkerServer.execute(DefaultWorkerServer.java:63)
@@ -904,5 +472,5 @@ Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Compilat
 	... 2 more
 
 
-BUILD FAILED in 1m 40s
+BUILD FAILED in 2m 17s
 36 actionable tasks: 36 executed
