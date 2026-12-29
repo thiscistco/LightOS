@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
+import android.os.PowerManager
 import android.provider.CalendarContract
 import android.provider.Settings
 import android.text.format.DateFormat
@@ -153,4 +154,11 @@ fun isKeyboardEnabled(context: Context): Boolean = runCatching {
         Settings.Secure.ENABLED_INPUT_METHODS
     ) ?: return false
     enabled.contains(id.flattenToShortString()) || enabled.contains(id.flattenToString())
+}.getOrDefault(false)
+
+
+/** Apakah LightOS sudah dikecualikan dari optimasi baterai (penting di XOS). */
+fun isIgnoringBatteryOptimizations(context: Context): Boolean = runCatching {
+    val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+    pm.isIgnoringBatteryOptimizations(context.packageName)
 }.getOrDefault(false)

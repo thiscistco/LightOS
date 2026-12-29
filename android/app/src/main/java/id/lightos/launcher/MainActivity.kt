@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.BatteryManager
 import android.os.Bundle
 import android.provider.Settings
+import android.speech.SpeechRecognizer
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -184,6 +185,11 @@ fun LightOSApp() {
     // Kalender (Fokus Hari Ini)
     var calendarAccess by remember { mutableStateOf(hasCalendarAccess(context)) }
     var focusLine by remember { mutableStateOf("") }
+    var blockedPackages by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var setupDone by remember { mutableStateOf(false) }
+    var restoreDraft by remember { mutableStateOf("") }
+    var restoreNote by remember { mutableStateOf("") }
+    var blockedApp by remember { mutableStateOf<AppEntry?>(null) }
     var shortcutSlot by remember { mutableIntStateOf(0) }
     var undoFolder by remember { mutableStateOf<FolderDef?>(null) }
     var undoFolderIndex by remember { mutableIntStateOf(0) }
@@ -305,6 +311,9 @@ fun LightOSApp() {
         showNotifDots = saved.showNotifDots
         sortFoldersAZ = saved.sortFoldersAZ
         voiceAi = saved.voiceAi
+        blockedPackages = saved.blockedPackages
+        setupDone = saved.setupDone
+        if (!saved.setupDone) view = "setup"
         notifAccessOn = NotificationManagerCompat
             .getEnabledListenerPackages(context)
             .contains(context.packageName)
@@ -342,7 +351,7 @@ fun LightOSApp() {
 
     // Segarkan status izin setiap kali masuk Pengaturan
     LaunchedEffect(view, settingsGroup) {
-        if (view == "settings" || view == "settings-sub") {
+        if (view == "settings" || view == "settings-sub" || view == "setup" || view == "diagnostics" || view == "restore") {
             a11yOn = LockHelper.isAccessibilityEnabled(context)
             adminOn = LockHelper.isDeviceAdminActive(context)
             notifAccessOn = NotificationManagerCompat
@@ -533,6 +542,13 @@ fun LightOSApp() {
             "folder-edit" -> view = "layout"
             "folder-pick" -> view = "folder-edit"
             "shortcut-pick" -> view = "home"
+            "restore", "diagnostics" -> view = "settings-sub"
+            "blocked" -> goHome()
+            "setup" -> {
+                setupDone = true
+                scope.launch { store.saveSetupDone(true) }
+                goHome()
+            }
             "layout" -> {
                 confirmDeleteFolder = false
                 goHome()
@@ -547,6 +563,11 @@ fun LightOSApp() {
     }
 
     fun openEntry(entry: AppEntry) {
+        if (entry.packageName.isNotEmpty() && blockedPackages.contains(entry.packageName)) {
+            blockedApp = entry
+            view = "blocked"
+            return
+        }
         when (entry.type) {
             "tool-notes" -> view = "notes"
             "tool-calc" -> view = "calc"
@@ -634,6 +655,48 @@ fun LightOSApp() {
                 goHome()
                 chatMessages.add(ChatMsg(false, "Kembali ke Beranda."))
             }
+            lower.contains("kunci") -> {
+                lockDevice()
+                chatMessages.add(ChatMsg(false, "Mengunci perangkat."))
+            }
+            lower.contains("senter") || lower.contains("flash") -> {
+                torchOn = !torchOn
+                toggleTorch(context, torchOn)
+                chatMessages.add(ChatMsg(false, if (torchOn) "Senter menyala." else "Senter mati."))
+            }
+            lower.contains("volume") -> {
+                val value = Regex("(\\d{1,3})").find(lower)?.value?.toIntOrNull()
+                if (value != null) {
+                    volumePct = value.coerceIn(0, 100)
+                    setDeviceVolume(context, volumePct)
+                    scope.launch { store.saveVolume(volumePct) }
+                    chatMessages.add(ChatMsg(false, "Volume $volumePct%."))
+                } else {
+                    chatMessages.add(ChatMsg(false, "Sebut angkanya, misalnya \"volume 40\"."))
+                }
+            }
+            lower.contains("malam") || lower.contains("gelap") -> {
+                nightMode = !nightMode
+                scope.launch { store.saveNightMode(nightMode) }
+                chatMessages.add(ChatMsg(false, if (nightMode) "Mode malam aktif." else "Mode malam mati."))
+            }
+            lower.startsWith("cari ") -> {
+                searchQuery = cmd.drop(5).trim()
+                view = "all"
+                selectedIndex = 0
+                chatMessages.add(ChatMsg(false, "Mencari \"$searchQuery\"."))
+            }
+            lower.startsWith("buka ") -> {
+                val query = cmd.drop(5).trim()
+                val target = installedApps.firstOrNull { it.name.equals(query, true) }
+                    ?: installedApps.firstOrNull { it.name.contains(query, true) }
+                if (target != null) {
+                    launchApp(context, target.packageName)
+                    chatMessages.add(ChatMsg(false, "Membuka ${target.name}."))
+                } else {
+                    chatMessages.add(ChatMsg(false, "Aplikasi \"$query\" tidak ditemukan."))
+                }
+            }
             else -> {
                 chatMessages.add(ChatMsg(false, "Siap terhubung ke model AI (Fase 2)."))
             }
@@ -666,6 +729,21 @@ fun LightOSApp() {
                 else "Izin mikrofon diperlukan untuk perintah suara."
             )
         )
+    }
+    val restoreFileLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val text = runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            }.getOrNull()
+            if (text.isNullOrBlank()) {
+                restoreNote = "File tidak bisa dibaca."
+            } else {
+                restoreDraft = text
+                restoreNote = "File dimuat. Tekan Pulihkan."
+            }
+        }
     }
     val calendarLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -725,6 +803,68 @@ fun LightOSApp() {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }
+    }
+
+    fun setAppLevel(pkg: String, level: Int) {
+        distractPackages = if (level >= 1) distractPackages + pkg else distractPackages - pkg
+        blockedPackages = if (level >= 2) blockedPackages + pkg else blockedPackages - pkg
+        scope.launch {
+            store.saveDistractPackages(distractPackages)
+            store.saveBlockedPackages(blockedPackages)
+        }
+    }
+
+    // ---- Pulihkan dari JSON ----
+    fun applyBackup(raw: String): String {
+        if (raw.isBlank()) return "Belum ada JSON untuk dipulihkan."
+        return runCatching {
+            val root = JSONObject(raw)
+            if (root.optString("app") != "LightOS") return@runCatching "JSON ini bukan cadangan LightOS."
+
+            noteText = root.optString("noteText", noteText)
+            nightMode = root.optBoolean("nightMode", nightMode)
+            knobOnLeft = root.optBoolean("knobOnLeft", knobOnLeft)
+            showBars = root.optBoolean("showBars", showBars)
+            grillHeight = root.optDouble("grillHeightDp", grillHeight.value.toDouble()).toFloat().dp
+            brightnessPct = root.optInt("brightnessPct", brightnessPct)
+            volumePct = root.optInt("volumePct", volumePct)
+            pauseNormal = root.optInt("pauseNormal", pauseNormal)
+            pauseNight = root.optInt("pauseNight", pauseNight)
+            autoNight = root.optBoolean("autoNight", autoNight)
+            showNotifDots = root.optBoolean("showNotifDots", showNotifDots)
+            sortFoldersAZ = root.optBoolean("sortFoldersAZ", sortFoldersAZ)
+            voiceAi = root.optBoolean("voiceAi", voiceAi)
+            shortcutSlotCount = root.optInt("shortcutSlots", shortcutSlotCount).coerceIn(3, 5)
+            hiddenPackages = jsonToSet(root.optJSONArray("hiddenPackages"))
+            distractPackages = jsonToSet(root.optJSONArray("distractPackages"))
+            customLabels = jsonToStringMap(root.optJSONObject("customLabels"))
+            folderMap = jsonToStringMap(root.optJSONObject("folderMap"))
+            HomeLayout.decode(root.optJSONArray("folders")?.toString() ?: "")?.let { foldersDef = it }
+            Shortcuts.decode(root.optJSONArray("shortcuts")?.toString() ?: "")?.let { shortcuts = it }
+
+            scope.launch {
+                store.saveNote(noteText)
+                store.saveNightMode(nightMode)
+                store.saveKnobOnLeft(knobOnLeft)
+                store.saveShowBars(showBars)
+                store.saveGrillHeight(grillHeight.value)
+                store.saveBrightness(brightnessPct, autoBrightness)
+                store.saveVolume(volumePct)
+                store.savePauseDurations(pauseNormal, pauseNight)
+                store.saveAutoNight(autoNight)
+                store.saveShowNotifDots(showNotifDots)
+                store.saveSortFoldersAZ(sortFoldersAZ)
+                store.saveVoiceAi(voiceAi)
+                store.saveShortcutSlots(shortcutSlotCount)
+                store.saveHiddenPackages(hiddenPackages)
+                store.saveDistractPackages(distractPackages)
+                store.saveCustomLabels(customLabels)
+                store.saveFolderMap(folderMap)
+                store.saveFolders(HomeLayout.encode(foldersDef))
+                store.saveShortcuts(Shortcuts.encode(shortcuts))
+            }
+            "Cadangan dipulihkan."
+        }.getOrElse { "JSON tidak valid: ${it.message ?: "format salah"}" }
     }
 
     fun activeItemCount(): Int = when (view) {
@@ -1801,21 +1941,231 @@ fun LightOSApp() {
                             }
                             "distract-list" -> {
                                 LazyColumn(modifier = Modifier.fillMaxSize()) {
-                                    item { MonoSectionLabel("TANDAI APLIKASI YANG BUTUH JEDA SADAR") }
+                                    item { MonoSectionLabel("KETUK UNTUK GANTI: BEBAS → JEDA → BLOKIR") }
                                     itemsIndexed(installedApps) { _, app ->
-                                        val on = distractPackages.contains(app.packageName)
-                                        ToggleRow(
+                                        val level = when {
+                                            blockedPackages.contains(app.packageName) -> 2
+                                            distractPackages.contains(app.packageName) -> 1
+                                            else -> 0
+                                        }
+                                        LevelRow(
                                             label = customLabels[app.packageName] ?: app.name,
-                                            on = on,
-                                            onClick = {
-                                                val next = if (on) distractPackages - app.packageName
-                                                else distractPackages + app.packageName
-                                                distractPackages = next
-                                                scope.launch { store.saveDistractPackages(next) }
-                                            }
+                                            level = level,
+                                            onClick = { setAppLevel(app.packageName, (level + 1) % 3) }
                                         )
                                     }
                                     item { Spacer(Modifier.height(12.dp)) }
+                                }
+                            }
+                            "blocked" -> {
+                                Column(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        "DIBLOKIR",
+                                        color = LpColors.Dim,
+                                        fontSize = 10.sp,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        blockedApp?.name ?: "Aplikasi",
+                                        color = LpColors.White,
+                                        fontSize = 22.sp,
+                                        letterSpacing = (-0.4).sp
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        "Aplikasi ini kamu blokir lewat Jeda Sadar.",
+                                        color = LpColors.Gray,
+                                        fontSize = 12.sp,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(Modifier.height(14.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        MonoButton("Kembali", filled = true) { goHome() }
+                                        MonoButton("Buka (jeda)", filled = false) {
+                                            pauseApp = blockedApp
+                                            view = "pause"
+                                        }
+                                    }
+                                }
+                            }
+                            "setup" -> {
+                                val micOk = ContextCompat.checkSelfPermission(
+                                    context, Manifest.permission.RECORD_AUDIO
+                                ) == PackageManager.PERMISSION_GRANTED
+                                val steps = listOf(
+                                    Triple(
+                                        "Jadikan Launcher Default",
+                                        if (isDefaultLauncher(context)) "SUDAH" else "Ketuk",
+                                        "launcher"
+                                    ),
+                                    Triple(
+                                        "Aksesibilitas (kunci layar)",
+                                        if (a11yOn) "AKTIF" else "Belum",
+                                        "a11y"
+                                    ),
+                                    Triple("Admin Perangkat", if (adminOn) "AKTIF" else "Belum", "admin"),
+                                    Triple("Akses Notifikasi", if (notifAccessOn) "AKTIF" else "Belum", "notif"),
+                                    Triple(
+                                        "Usage Access (screen time)",
+                                        if (hasUsageAccess(context)) "AKTIF" else "Belum",
+                                        "usage"
+                                    ),
+                                    Triple(
+                                        "Kalender (Fokus Hari Ini)",
+                                        if (calendarAccess) "AKTIF" else "Belum",
+                                        "cal"
+                                    ),
+                                    Triple("Mikrofon (AI Voice)", if (micOk) "AKTIF" else "Belum", "mic"),
+                                    Triple(
+                                        "Baterai XOS (pengecualian)",
+                                        if (isIgnoringBatteryOptimizations(context)) "AKTIF" else "Belum",
+                                        "battery"
+                                    )
+                                )
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    Text(
+                                        "SIAPKAN LIGHTOS",
+                                        color = LpColors.Dim,
+                                        fontSize = 10.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        modifier = Modifier.padding(vertical = 8.dp)
+                                    )
+                                    LazyColumn(modifier = Modifier.weight(1f)) {
+                                        itemsIndexed(steps) { _, step ->
+                                            ListRow(
+                                                label = step.first,
+                                                sub = step.second,
+                                                fontSize = 14,
+                                                onClick = {
+                                                    when (step.third) {
+                                                        "launcher" -> requestDefaultLauncher(context)
+                                                        "a11y" -> LockHelper.openAccessibilitySettings(context)
+                                                        "admin" -> if (adminOn) {
+                                                            LockHelper.removeDeviceAdmin(context)
+                                                        } else {
+                                                            LockHelper.requestDeviceAdmin(context)
+                                                        }
+                                                        "notif" -> openSystemSettings(
+                                                            context, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS
+                                                        )
+                                                        "usage" -> openSystemSettings(
+                                                            context, Settings.ACTION_USAGE_ACCESS_SETTINGS
+                                                        )
+                                                        "cal" -> calendarLauncher.launch(
+                                                            Manifest.permission.READ_CALENDAR
+                                                        )
+                                                        "mic" -> micLauncher.launch(
+                                                            Manifest.permission.RECORD_AUDIO
+                                                        )
+                                                        "battery" -> openSystemSettings(
+                                                            context,
+                                                            Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
+                                                        )
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        MonoButton("SELESAI", filled = true) {
+                                            setupDone = true
+                                            scope.launch { store.saveSetupDone(true) }
+                                            goHome()
+                                        }
+                                        MonoButton("Nanti", filled = false) { goHome() }
+                                    }
+                                }
+                            }
+                            "diagnostics" -> {
+                                val micOk = ContextCompat.checkSelfPermission(
+                                    context, Manifest.permission.RECORD_AUDIO
+                                ) == PackageManager.PERMISSION_GRANTED
+                                val rows = listOf(
+                                    "Launcher Default" to if (isDefaultLauncher(context)) "OK" else "Belum",
+                                    "Aksesibilitas" to if (a11yOn) "AKTIF" else "Belum",
+                                    "Service A11y Hidup" to if (LockHelper.isAccessibilityEnabled(context)) "Terdaftar" else "Mati",
+                                    "Admin Perangkat" to if (adminOn) "AKTIF" else "Belum",
+                                    "Notifikasi" to if (notifAccessOn) "AKTIF" else "Belum",
+                                    "Notif Masuk" to "${NotifBus.counts.values.sum()} aktif",
+                                    "Usage Access" to if (hasUsageAccess(context)) "AKTIF" else "Belum",
+                                    "Screen Time" to screenTimeText.ifEmpty { "—" },
+                                    "Kalender" to if (calendarAccess) "AKTIF" else "Belum",
+                                    "Agenda" to focusLine.ifEmpty { "—" },
+                                    "Mikrofon" to if (micOk) "AKTIF" else "Belum",
+                                    "Speech Engine" to if (SpeechRecognizer.isRecognitionAvailable(context)) "Ada" else "Tidak ada",
+                                    "Keyboard LightOS" to if (isKeyboardEnabled(context)) "AKTIF" else "Belum",
+                                    "Baterai XOS" to if (isIgnoringBatteryOptimizations(context)) "Dikecualikan" else "Belum"
+                                )
+                                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                    item { MonoSectionLabel("DIAGNOSTIK SISTEM") }
+                                    itemsIndexed(rows) { _, r ->
+                                        ListRow(label = r.first, sub = r.second, fontSize = 13, onClick = {})
+                                    }
+                                }
+                            }
+                            "restore" -> {
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    Text(
+                                        "TEMPEL TEKS JSON CADANGAN",
+                                        color = LpColors.Dim,
+                                        fontSize = 9.sp,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                    BasicTextField(
+                                        value = restoreDraft,
+                                        onValueChange = {
+                                            restoreDraft = it
+                                            restoreNote = ""
+                                        },
+                                        textStyle = TextStyle(
+                                            color = LpColors.Gray,
+                                            fontSize = 10.sp,
+                                            fontFamily = FontFamily.Monospace
+                                        ),
+                                        cursorBrush = SolidColor(LpColors.White),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(130.dp)
+                                            .background(Color(0xFF080808), RoundedCornerShape(6.dp))
+                                            .border(1.dp, LpColors.Border, RoundedCornerShape(6.dp))
+                                            .padding(8.dp),
+                                        decorationBox = { inner ->
+                                            if (restoreDraft.isEmpty()) {
+                                                Text(
+                                                    "{ "app": "LightOS", ... }",
+                                                    color = LpColors.Dim,
+                                                    fontSize = 10.sp,
+                                                    fontFamily = FontFamily.Monospace
+                                                )
+                                            }
+                                            inner()
+                                        }
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        MonoButton("Pulihkan", filled = true) {
+                                            restoreNote = applyBackup(restoreDraft)
+                                        }
+                                        MonoButton("Pilih File", filled = false) {
+                                            restoreFileLauncher.launch(arrayOf("*/*"))
+                                        }
+                                    }
+                                    if (restoreNote.isNotEmpty()) {
+                                        Spacer(Modifier.height(8.dp))
+                                        Text(
+                                            restoreNote,
+                                            color = LpColors.White,
+                                            fontSize = 11.sp,
+                                            fontFamily = FontFamily.Monospace
+                                        )
+                                    }
                                 }
                             }
                             "settings" -> {
@@ -1898,8 +2248,11 @@ fun LightOSApp() {
                                         "Usage Access" to if (screenTimeText.isNotEmpty()) "AKTIF" else "Belum",
                                         "Kalender (Fokus)" to if (calendarAccess) "AKTIF" else "Belum",
                                         "Mikrofon (AI)" to if (micOk) "AKTIF" else "Belum",
-                                        "Baterai XOS" to "Pengecualian",
-                                        "Cadangkan (JSON)" to "Bagikan"
+                                        "Baterai XOS" to if (isIgnoringBatteryOptimizations(context)) "AKTIF" else "Belum",
+                                        "Panduan Izin" to "Buka ulang",
+                                        "Diagnostik" to "Cek sistem",
+                                        "Cadangkan (JSON)" to "Bagikan",
+                                        "Pulihkan dari JSON" to "Impor"
                                     )
                                 }
                                 LazyColumn {
@@ -2029,6 +2382,15 @@ fun LightOSApp() {
                                                     context, Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
                                                 )
                                                 "Cadangkan (JSON)" -> shareBackup()
+                                                "Pulihkan dari JSON" -> {
+                                                    restoreNote = ""
+                                                    view = "restore"
+                                                }
+                                                "Panduan Izin" -> {
+                                                    setupDone = false
+                                                    view = "setup"
+                                                }
+                                                "Diagnostik" -> view = "diagnostics"
                                             }
                                         })
                                     }
@@ -2582,6 +2944,27 @@ private fun ListRow(
     }
 }
 
+private fun jsonToSet(arr: JSONArray?): Set<String> {
+    if (arr == null) return emptySet()
+    val out = mutableSetOf<String>()
+    for (i in 0 until arr.length()) {
+        val value = arr.optString(i)
+        if (value.isNotEmpty()) out.add(value)
+    }
+    return out
+}
+
+private fun jsonToStringMap(obj: JSONObject?): Map<String, String> {
+    if (obj == null) return emptyMap()
+    val out = mutableMapOf<String, String>()
+    val keys = obj.keys()
+    while (keys.hasNext()) {
+        val key = keys.next()
+        out[key] = obj.optString(key)
+    }
+    return out
+}
+
 @Composable
 private fun MonoMini(label: String, onClick: () -> Unit) {
     Box(
@@ -2605,6 +2988,39 @@ private fun MonoSectionLabel(text: String) {
         fontFamily = FontFamily.Monospace,
         modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
     )
+}
+
+@Composable
+private fun LevelRow(label: String, level: Int, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(6.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            color = when (level) {
+                2 -> LpColors.Dim
+                1 -> LpColors.White
+                else -> LpColors.Gray
+            },
+            fontSize = 14.sp
+        )
+        Text(
+            text = when (level) {
+                2 -> "BLOKIR"
+                1 -> "JEDA"
+                else -> "BEBAS"
+            },
+            color = if (level == 0) LpColors.Dim else LpColors.White,
+            fontSize = 9.sp,
+            fontFamily = FontFamily.Monospace
+        )
+    }
 }
 
 @Composable

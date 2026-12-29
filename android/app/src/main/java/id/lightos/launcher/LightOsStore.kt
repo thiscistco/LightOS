@@ -42,7 +42,9 @@ data class LightOsPrefs(
     val autoNight: Boolean = false,
     val showNotifDots: Boolean = true,
     val sortFoldersAZ: Boolean = false,
-    val voiceAi: Boolean = true
+    val voiceAi: Boolean = true,
+    val blockedPackages: Set<String> = emptySet(),
+    val setupDone: Boolean = false
 )
 
 class LightOsStore(private val context: Context) {
@@ -72,6 +74,8 @@ class LightOsStore(private val context: Context) {
         val SHOW_NOTIF_DOTS = booleanPreferencesKey("show_notif_dots")
         val SORT_FOLDERS_AZ = booleanPreferencesKey("sort_folders_az")
         val VOICE_AI = booleanPreferencesKey("voice_ai")
+        val BLOCKED_PACKAGES = stringSetPreferencesKey("blocked_packages")
+        val SETUP_DONE = booleanPreferencesKey("setup_done")
     }
 
     val prefsFlow: Flow<LightOsPrefs> = context.lightOsDataStore.data.map { p ->
@@ -104,7 +108,9 @@ class LightOsStore(private val context: Context) {
             autoNight = p[Keys.AUTO_NIGHT] ?: false,
             showNotifDots = p[Keys.SHOW_NOTIF_DOTS] ?: true,
             sortFoldersAZ = p[Keys.SORT_FOLDERS_AZ] ?: false,
-            voiceAi = p[Keys.VOICE_AI] ?: true
+            voiceAi = p[Keys.VOICE_AI] ?: true,
+            blockedPackages = p[Keys.BLOCKED_PACKAGES] ?: emptySet(),
+            setupDone = p[Keys.SETUP_DONE] ?: false
         )
     }
 
@@ -184,6 +190,14 @@ class LightOsStore(private val context: Context) {
 
     suspend fun saveShowNotifDots(enabled: Boolean) {
         context.lightOsDataStore.edit { it[Keys.SHOW_NOTIF_DOTS] = enabled }
+    }
+
+    suspend fun saveBlockedPackages(pkgs: Set<String>) {
+        context.lightOsDataStore.edit { it[Keys.BLOCKED_PACKAGES] = pkgs }
+    }
+
+    suspend fun saveSetupDone(done: Boolean) {
+        context.lightOsDataStore.edit { it[Keys.SETUP_DONE] = done }
     }
 
     suspend fun saveVoiceAi(enabled: Boolean) {
