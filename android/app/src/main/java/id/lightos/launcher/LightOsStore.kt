@@ -67,7 +67,10 @@ data class LightOsPrefs(
     val reminderAt: Long = 0L,
     val alarmHour: Int = -1,
     val alarmMinute: Int = 0,
-    val alarmDaily: Boolean = true
+    val alarmDaily: Boolean = true,
+    val snoozeMinutes: Int = 5,
+    val usageLimitsRaw: String = "",
+    val dndSchedule: Boolean = false
 )
 
 class LightOsStore(private val context: Context) {
@@ -121,6 +124,9 @@ class LightOsStore(private val context: Context) {
         val ALARM_HOUR = intPreferencesKey("alarm_hour")
         val ALARM_MINUTE = intPreferencesKey("alarm_minute")
         val ALARM_DAILY = booleanPreferencesKey("alarm_daily")
+        val SNOOZE_MINUTES = intPreferencesKey("snooze_minutes")
+        val USAGE_LIMITS = stringPreferencesKey("usage_limits")
+        val DND_SCHEDULE = booleanPreferencesKey("dnd_schedule")
     }
 
     val prefsFlow: Flow<LightOsPrefs> = context.lightOsDataStore.data.map { p ->
@@ -177,7 +183,10 @@ class LightOsStore(private val context: Context) {
             reminderAt = p[Keys.REMINDER_AT] ?: 0L,
             alarmHour = p[Keys.ALARM_HOUR] ?: -1,
             alarmMinute = p[Keys.ALARM_MINUTE] ?: 0,
-            alarmDaily = p[Keys.ALARM_DAILY] ?: true
+            alarmDaily = p[Keys.ALARM_DAILY] ?: true,
+            snoozeMinutes = p[Keys.SNOOZE_MINUTES] ?: 5,
+            usageLimitsRaw = p[Keys.USAGE_LIMITS] ?: "",
+            dndSchedule = p[Keys.DND_SCHEDULE] ?: false
         )
     }
 
@@ -295,6 +304,18 @@ class LightOsStore(private val context: Context) {
 
     suspend fun saveLastSearch(text: String) {
         context.lightOsDataStore.edit { it[Keys.LAST_SEARCH] = text }
+    }
+
+    suspend fun saveSnoozeMinutes(minutes: Int) {
+        context.lightOsDataStore.edit { it[Keys.SNOOZE_MINUTES] = minutes }
+    }
+
+    suspend fun saveUsageLimits(raw: String) {
+        context.lightOsDataStore.edit { it[Keys.USAGE_LIMITS] = raw }
+    }
+
+    suspend fun saveDndSchedule(enabled: Boolean) {
+        context.lightOsDataStore.edit { it[Keys.DND_SCHEDULE] = enabled }
     }
 
     suspend fun saveAlarm(hour: Int, minute: Int, daily: Boolean) {

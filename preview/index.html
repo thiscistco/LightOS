@@ -1481,6 +1481,11 @@
       ringing: false,
       snoozeUntil: 0,
       usage: [['WhatsApp', 74], ['Instagram', 38], ['Chrome', 21], ['Catatan', 12], ['Spotify', 9]],
+      snoozeMinutes: 5,
+      limits: { Instagram: 30 },
+      limitEditing: null,
+      dndSchedule: false,
+      dndAuto: false,
       notifs: [
         { pkg: 'WhatsApp', title: 'Dina', text: 'Sudah sampai kantor?' },
         { pkg: 'Gmail', title: 'Tagihan listrik', text: 'Jatuh tempo 30 Des' },
@@ -1663,6 +1668,7 @@
               ['Buka Panel Cepat', 'Setengah layar'],
               ['Profil Otomatis 06/18', state.autoProfile ? 'Aktif' : 'Mati'],
               ['Alarm', state.alarmHour < 0 ? 'Mati' : `${String(state.alarmHour).padStart(2, '0')}:${String(state.alarmMinute).padStart(2, '0')}${state.alarmDaily ? ' harian' : ''}`],
+              ['Tunda Alarm', `${state.snoozeMinutes} menit`],
               ['Mode Satu Tangan', state.oneHand ? 'Aktif' : 'Mati'],
               ['Pengingat Tidur', state.reminderAt > Date.now() ? `${Math.ceil((state.reminderAt - Date.now()) / 60000)} mnt` : 'Mati'],
               ['Profil via Wi-Fi', state.wifiTrigger ? `${state.wifiTrigger} · ${state.wifiNow}` : 'Belum aktif'],
@@ -1693,6 +1699,8 @@
               ['Jeda Normal', `${state.pauseNormal} detik`],
               ['Jeda Mode Malam', `${state.pauseNight} detik`],
               ['App Terjeda', '3 level'],
+              ['Batas Pemakaian', Object.keys(state.limits).length ? `${Object.keys(state.limits).length} app` : 'Belum ada'],
+              ['Jangan Ganggu Otomatis', state.dndSchedule ? '22:00–06:00' : 'Mati'],
               ['Batas Harian', 'Nonaktif']
             ]
           },
@@ -1722,6 +1730,7 @@
               ['Volume / DND', 'AKTIF'],
               ['Notifikasi Masuk', `${state.notifs.length} aktif`],
               ['Pemakaian Hari Ini', state.usage.reduce((a, r) => a + r[1], 0) + 'm'],
+              ['Minggu Ini', `${Math.floor(state.usage.reduce((a, r) => a + r[1], 0) * 7 / 60)}j ${(state.usage.reduce((a, r) => a + r[1], 0) * 7) % 60}m · rata ${state.usage.reduce((a, r) => a + r[1], 0)}m/hari`],
               ['Cadangan Otomatis', `Mingguan · ${Math.max(0, Math.round((Date.now() - state.lastBackup) / 86400e3))} hari lalu`],
               ['Akses Notifikasi', 'AKTIF'],
               ['Usage Access', 'AKTIF'],
@@ -1905,14 +1914,18 @@
       el.innerHTML = `<div style="font-family:monospace;font-size:10px;letter-spacing:2px;color:#6e6e6c;">ALARM</div>
         <div style="font-family:monospace;font-size:56px;font-weight:200;letter-spacing:-2px;color:#fff;">${label}</div>
         <div style="display:flex;gap:10px;margin-top:22px;">
-          <button id="snoozeBtn" style="font-family:monospace;font-size:12px;padding:9px 14px;border-radius:6px;cursor:pointer;background:#fff;color:#000;border:1px solid #fff;">Tunda 5 mnt</button>
+          ${[5, 10, 15].map(m => `<button data-snooze="${m}" style="font-family:monospace;font-size:12px;padding:9px 14px;border-radius:6px;cursor:pointer;background:${m === state.snoozeMinutes ? '#fff' : 'transparent'};color:${m === state.snoozeMinutes ? '#000' : '#fff'};border:1px solid ${m === state.snoozeMinutes ? '#fff' : '#3a3a3c'};">Tunda ${m} mnt</button>`).join('')}
           <button id="stopAlarmBtn" style="font-family:monospace;font-size:12px;padding:9px 14px;border-radius:6px;cursor:pointer;background:transparent;color:#fff;border:1px solid #3a3a3c;">Matikan</button>
         </div>`;
-      el.querySelector('#snoozeBtn').onclick = () => {
-        state.ringing = false;
-        state.snoozeUntil = Date.now() + 5 * 60000;
-        render();
-      };
+      el.querySelectorAll('[data-snooze]').forEach(b => {
+        b.onclick = () => {
+          const m = parseInt(b.dataset.snooze, 10);
+          state.ringing = false;
+          state.snoozeMinutes = m;
+          state.snoozeUntil = Date.now() + m * 60000;
+          render();
+        };
+      });
       el.querySelector('#stopAlarmBtn').onclick = () => {
         state.ringing = false;
         state.snoozeUntil = 0;
@@ -2196,6 +2209,54 @@
         };
       }
 
+      else if (state.view === 'limits') {
+        leftActionBtn.textContent = '← Beranda';
+        rightActionBtn.textContent = '';
+        const header = document.createElement('div');
+        header.className = 'section-header';
+        header.innerHTML = `<span class="section-title">Batas Pemakaian</span><span class="section-title">${Object.keys(state.limits).length} app</span>`;
+        viewArea.appendChild(header);
+
+        const list = document.createElement('div');
+        list.className = 'text-list';
+        allAppsList.forEach(a => {
+          const limit = state.limits[a.name];
+          const row = document.createElement('div');
+          row.className = 'list-item';
+          row.style.cssText = 'display:flex;flex-direction:column;gap:6px;padding:9px 8px;';
+          row.innerHTML = `<div style="display:flex;justify-content:space-between;cursor:pointer;"><span style="font-size:13px;">${a.name}</span><span style="font-family:monospace;font-size:10px;color:${limit ? '#fff' : '#6e6e6c'}">${limit ? limit + 'm' : '—'}</span></div>`;
+          row.firstChild.onclick = () => {
+            state.limitEditing = state.limitEditing === a.name ? null : a.name;
+            render();
+          };
+          if (state.limitEditing === a.name) {
+            const chips = document.createElement('div');
+            chips.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
+            [15, 30, 60, 120].forEach(m => {
+              const on = limit === m;
+              const b = document.createElement('button');
+              b.textContent = m + 'm';
+              b.style.cssText = `font-family:monospace;font-size:10px;padding:5px 10px;border-radius:99px;cursor:pointer;background:${on ? '#fff' : 'transparent'};color:${on ? '#000' : '#8a8a88'};border:1px solid ${on ? '#fff' : '#242426'};`;
+              b.onclick = () => { state.limits = { ...state.limits, [a.name]: m }; state.limitEditing = null; render(); };
+              chips.appendChild(b);
+            });
+            const off = document.createElement('button');
+            off.textContent = 'Mati';
+            off.style.cssText = 'font-family:monospace;font-size:10px;padding:5px 10px;border-radius:99px;cursor:pointer;background:transparent;color:#8a8a88;border:1px solid #242426;';
+            off.onclick = () => {
+              const next = { ...state.limits };
+              delete next[a.name];
+              state.limits = next;
+              state.limitEditing = null;
+              render();
+            };
+            chips.appendChild(off);
+            row.appendChild(chips);
+          }
+          list.appendChild(row);
+        });
+        viewArea.appendChild(list);
+      }
       else if (state.view === 'usage') {
         leftActionBtn.textContent = '← Beranda';
         rightActionBtn.textContent = '';
@@ -2712,6 +2773,14 @@
               flashChanged(k);
             };
           }
+          if (k === 'Batas Pemakaian') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => { state.limitEditing = null; state.view = 'limits'; render(); };
+          }
+          if (k === 'Jangan Ganggu Otomatis') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => { state.dndSchedule = !state.dndSchedule; flashChanged(k); };
+          }
           if (k === 'Pemakaian Hari Ini') {
             d.style.cursor = 'pointer';
             d.onclick = () => { state.view = 'usage'; render(); };
@@ -3189,6 +3258,7 @@
       'Jumlah Folder per Layar': ['4', '5', '6'],
       'Jeda Normal': ['3 detik', '5 detik', '10 detik'],
       'Jeda Mode Malam': ['5 detik', '10 detik', '15 detik'],
+      'Tunda Alarm': ['5 menit', '10 menit', '15 menit'],
       'Profil Tampilan': ['Siang', 'Malam', 'Fokus'],
       'Pintasan Kiri (bawah)': ['CATATAN', 'KALK', 'TIMER', 'SEMUA', 'FOKUS', 'KUNCI', 'PROFIL', 'TIDUR', 'SETELAN'],
       'Pintasan Kanan (bawah)': ['CATATAN', 'KALK', 'TIMER', 'SEMUA', 'FOKUS', 'KUNCI', 'PROFIL', 'TIDUR', 'SETELAN']
@@ -3368,6 +3438,8 @@
         state.folderRows = parseInt(val, 10);
       } else if (key === 'Jeda Normal') {
         state.pauseNormal = parseInt(val, 10);
+      } else if (key === 'Tunda Alarm') {
+        state.snoozeMinutes = parseInt(val, 10);
       } else if (key === 'Jeda Mode Malam') {
         state.pauseNight = parseInt(val, 10);
       } else if (key === 'Pintasan Kiri (bawah)') {

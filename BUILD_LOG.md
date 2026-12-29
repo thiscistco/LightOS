@@ -1,5 +1,12 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Progres Terbaru (Tunda 5/10/15, batas pemakaian per app, ringkasan mingguan, DND otomatis)
+- **Tunda bisa diatur:** tindihan alarm punya tiga tombol `Tunda 5 / 10 / 15 mnt` (yang aktif ditandai putih), dan `Tampilan → Tunda Alarm` menyimpan pilihan bawaannya di pref `snooze_minutes`.
+- **Batas pemakaian harian per aplikasi:** layar `Batas Pemakaian` (grup Fokus & Jeda Sadar). Ketuk app → chip `15m / 30m / 60m / 120m / Mati`. Tersimpan di `usage_limits`. Pemeriksa berjalan tiap detik-tick kalender (murah, memakai data UsageStats yang sudah ada): begitu batas lewat → HUD `BATAS 42m`, getar pendek, dan notifikasi; diingatkan **sekali per app per hari**.
+- **Ringkasan mingguan:** baris `Minggu Ini` di Diagnostik berisi total 7 hari terakhir + rata-rata harian (`8j 20m · rata 71m/hari`), lewat `DeviceStats.weeklyUsage()`.
+- **Jangan Ganggu otomatis 22:00–06:00:** toggle di grup Fokus. Bila izin kebijakan notifikasi ada, ringer dipaksa `HENING` saat masuk jendela dan dikembalikan `AKTIF` di luar jendela; otomatis berhenti saat alarm berbunyi atau sedang ditunda, lalu menyala lagi setelahnya. Tidak menyentuh setelan manualmu di luar jendela.
+- **Pratinjau ikut:** tiga tombol tunda, layar Batas Pemakaian dengan chip, dan baris DND + Minggu Ini.
+
 ## Progres Terbaru (Tunda 5 menit, sisa waktu alarm, layar Pemakaian)
 - **Alarm berbunyi dengan dua pilihan:** begitu waktunya tiba, muncul tindihan layar penuh berisi jam alarm + `Tunda 5 mnt` dan `Matikan`. Tunda menjadwalkan dering ulang tepat 5 menit kemudian (getar pola alarm lagi); Matikan langsung menutup. Berjalan juga saat kamu sedang di layar lain.
 - **Sisa waktu alarm:** layar Alarm menampilkan `7 jam 12 mnt lagi · besok` di bawah angka besar, dihitung dari jam sekarang dan ikut ter-reset tiap kali alarm diubah.

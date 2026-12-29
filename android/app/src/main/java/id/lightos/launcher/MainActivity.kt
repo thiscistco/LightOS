@@ -244,6 +244,12 @@ fun LightOSApp() {
     var alarmFiredKey by remember { mutableStateOf("") }
     var alarmRinging by remember { mutableStateOf(false) }
     var snoozeUntil by remember { mutableStateOf(0L) }
+    var snoozeMinutes by remember { mutableIntStateOf(5) }
+    var usageLimits by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var limitEditing by remember { mutableStateOf<String?>(null) }
+    var dndSchedule by remember { mutableStateOf(false) }
+    var dndAuto by remember { mutableStateOf(false) }
+    var warnedLimits by remember { mutableStateOf<Set<String>>(emptySet()) }
     var settingsTab by remember { mutableStateOf("all") } // all | display | function
     var shortcutSlot by remember { mutableIntStateOf(0) }
     var undoFolder by remember { mutableStateOf<FolderDef?>(null) }
@@ -388,6 +394,9 @@ fun LightOSApp() {
         alarmHour = saved.alarmHour
         alarmMinute = saved.alarmMinute
         alarmDaily = saved.alarmDaily
+        snoozeMinutes = saved.snoozeMinutes.coerceIn(1, 60)
+        usageLimits = LightOsStore.decodeMap(saved.usageLimitsRaw)
+        dndSchedule = saved.dndSchedule
         setupDone = saved.setupDone
         if (!saved.setupDone) view = "setup"
         notifAccessOn = NotificationManagerCompat
@@ -704,6 +713,45 @@ fun LightOSApp() {
         }
     }
 
+    // Batas pemakaian harian per aplikasi + Jangan Ganggu otomatis 22:00–06:00
+    LaunchedEffect(now, usageLimits, dndSchedule, alarmRinging) {
+        if (usageLimits.isNotEmpty()) {
+            val day = now.get(Calendar.DAY_OF_YEAR)
+            topAppsToday(context, 20).forEach { (pkg, menit) ->
+                val limit = usageLimits[pkg]?.toIntOrNull() ?: return@forEach
+                val key = "$pkg-$day"
+                if (limit > 0 && menit >= limit.toLong() && key !in warnedLimits) {
+                    warnedLimits = warnedLimits + key
+                    val nama = installedApps.firstOrNull { it.packageName == pkg }?.name
+                        ?: pkg.substringAfterLast('.')
+                    hudLabel = "BATAS ${menit}m"
+                    hudPercent = 1f
+                    hudTrigger++
+                    vibratePattern(context, false)
+                    postReminderNotification(context, "Batas $limit mnt tercapai: $nama")
+                }
+            }
+        }
+        val hour = now.get(Calendar.HOUR_OF_DAY)
+        val inWindow = hour >= 22 || hour < 6
+        val granted = (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+            .isNotificationPolicyAccessGranted
+        if (dndSchedule && granted) {
+            if (inWindow && !alarmRinging && snoozeUntil == 0L && !dndAuto) {
+                dndAuto = true
+                ringerState = RingerState.HENING
+                setDeviceRinger(context, RingerState.HENING)
+                hudLabel = "HENING"
+                hudPercent = 1f
+                hudTrigger++
+            } else if ((!inWindow || alarmRinging) && dndAuto) {
+                dndAuto = false
+                ringerState = RingerState.AKTIF
+                setDeviceRinger(context, RingerState.AKTIF)
+            }
+        }
+    }
+
     // Tunda alarm 5 menit
     LaunchedEffect(snoozeUntil, now) {
         if (snoozeUntil > 0L && System.currentTimeMillis() >= snoozeUntil) {
@@ -900,6 +948,7 @@ fun LightOSApp() {
         "Jumlah Folder per Layar" -> listOf("4", "5", "6")
         "Jeda Normal" -> listOf("3 detik", "5 detik", "10 detik")
         "Jeda Mode Malam" -> listOf("5 detik", "10 detik", "15 detik")
+        "Tunda Alarm" -> listOf("5 menit", "10 menit", "15 menit")
         "Profil Tampilan" -> listOf("Siang", "Malam", "Fokus") +
             customProfiles.map { it.label } + listOf("Simpan Profil Ini")
         else -> emptyList()
@@ -957,6 +1006,10 @@ fun LightOSApp() {
             "Jeda Mode Malam" -> {
                 pauseNight = value.substringBefore(' ').toInt()
                 scope.launch { store.savePauseDurations(pauseNormal, pauseNight) }
+            }
+            "Tunda Alarm" -> {
+                snoozeMinutes = value.substringBefore(' ').toInt()
+                scope.launch { store.saveSnoozeMinutes(snoozeMinutes) }
             }
         }
         if (title in AppearanceRowTitles) {
@@ -1909,6 +1962,23 @@ fun LightOSApp() {
                                     }
                                 }
                             }
+                            "limits" -> LimitsScreen(
+                                apps = installedApps.map { app ->
+                                    (customLabels[app.packageName] ?: app.name) to app.packageName
+                                },
+                                limits = usageLimits,
+                                editing = limitEditing,
+                                onEdit = { pkg -> limitEditing = if (limitEditing == pkg) null else pkg },
+                                onSet = { pkg, menit ->
+                                    usageLimits = if (menit == null) usageLimits - pkg
+                                    else usageLimits + (pkg to menit.toString())
+                                    limitEditing = null
+                                    scope.launch {
+                                        store.saveUsageLimits(LightOsStore.encodeMap(usageLimits))
+                                    }
+                                },
+                                onHome = { goHome() }
+                            )
                             "usage" -> UsageScreen(
                                 total = screenTimeText.ifEmpty { "—" },
                                 rows = topAppsToday(context, 8).map { (pkg, menit) ->
@@ -2537,6 +2607,7 @@ fun LightOSApp() {
                                         "Alarm" to if (alarmHour < 0) "Mati"
                                             else "${alarmHour.toString().padStart(2, '0')}:${alarmMinute.toString().padStart(2, '0')}" +
                                                 if (alarmDaily) " harian" else "",
+                                        "Tunda Alarm" to "$snoozeMinutes menit",
                                         "Mode Satu Tangan" to if (oneHand) "Aktif" else "Mati",
                                         "Profil via Wi-Fi" to if (wifiTrigger.isBlank()) "Belum aktif"
                                             else wifiTriggerText() + if (wifiNow.isBlank()) "" else " · $wifiNow",
@@ -2562,6 +2633,8 @@ fun LightOSApp() {
                                         "Jadwal Fokus Malam" to if (focusSchedule) "22:00–06:00" else "Mati",
                                         "Jeda Normal" to "$pauseNormal detik",
                                         "Jeda Mode Malam" to "$pauseNight detik",
+                                        "Batas Pemakaian" to if (usageLimits.isEmpty()) "Belum ada" else "${usageLimits.size} app",
+                                        "Jangan Ganggu Otomatis" to if (dndSchedule) "22:00–06:00" else "Mati",
                                         "App Terjeda" to "${distractPackages.size} app"
                                     )
                                     "ai" -> listOf(
@@ -2901,6 +2974,15 @@ fun LightOSApp() {
                                                 )
                                                 "Notifikasi Masuk" -> view = "notif"
                                                 "Pemakaian Hari Ini" -> view = "usage"
+                                                "Batas Pemakaian" -> {
+                                                    limitEditing = null
+                                                    view = "limits"
+                                                }
+                                                "Jangan Ganggu Otomatis" -> {
+                                                    dndSchedule = !dndSchedule
+                                                    dndAuto = false
+                                                    scope.launch { store.saveDndSchedule(dndSchedule) }
+                                                }
                                                 "Cadangan Otomatis" -> {
                                                     lastBackupAt = writeAutoBackup()
                                                     scope.launch { store.saveLastBackup(lastBackupAt) }
@@ -3252,6 +3334,10 @@ fun LightOSApp() {
                                     } else "Mati",
                                     "Cadangan" to lastBackupText(),
                                     "Satu Tangan" to if (oneHand) "Aktif" else "Mati",
+                                    "Minggu Ini" to run {
+                                        val (total, rata) = weeklyUsage(context)
+                                        if (total <= 0L) "—" else "${total / 60}j ${total % 60}m · rata ${rata}m/hari"
+                                    },
                                     "Terpakai Hari Ini" to run {
                                         val top = topAppsToday(context, 3)
                                         if (top.isEmpty()) "—"
@@ -3699,10 +3785,11 @@ fun LightOSApp() {
                         label = if (alarmHour < 0) "ALARM" else String.format(
                             Locale.US, "%02d:%02d", alarmHour, alarmMinute
                         ),
-                        onSnooze = {
+                        snoozeMinutes = snoozeMinutes,
+                        onSnooze = { menit ->
                             alarmRinging = false
-                            snoozeUntil = System.currentTimeMillis() + 5L * 60_000L
-                            hudLabel = "TUNDA 5m"
+                            snoozeUntil = System.currentTimeMillis() + menit * 60_000L
+                            hudLabel = "TUNDA ${menit}m"
                             hudPercent = 0.5f
                             hudTrigger++
                         },
@@ -4806,6 +4893,7 @@ private val SettingsIndex: List<Pair<String, String>> = listOf(
     "Buka Panel Cepat" to "display",
     "Jadwal Profil Otomatis" to "display",
     "Alarm" to "display",
+    "Tunda Alarm" to "display",
     "Mode Satu Tangan" to "display",
     "Profil via Wi-Fi" to "display",
     "Hapus Pemicu Wi-Fi" to "display",
@@ -4845,6 +4933,8 @@ private val SettingsIndex: List<Pair<String, String>> = listOf(
     "Volume / DND" to "perms",
     "Notifikasi Masuk" to "perms",
     "Pemakaian Hari Ini" to "perms",
+    "Batas Pemakaian" to "focus",
+    "Jangan Ganggu Otomatis" to "focus",
     "Cadangan Otomatis" to "perms",
     "Akses Notifikasi" to "perms",
     "Usage Access" to "perms",
@@ -5214,6 +5304,136 @@ private fun SettingsGroupList(
     }
 }
 
+/** Batas pemakaian harian per aplikasi: pilih 15/30/60/120 menit atau matikan. */
+@Composable
+private fun LimitsScreen(
+    apps: List<Pair<String, String>>,
+    limits: Map<String, String>,
+    editing: String?,
+    onEdit: (String) -> Unit,
+    onSet: (String, Int?) -> Unit,
+    onHome: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "BATAS PEMAKAIAN",
+                color = LpColors.Dim,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 1.sp
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${limits.size} app",
+                    color = LpColors.Dim,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    "BERANDA",
+                    color = LpColors.Dim,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier
+                        .clickable { onHome() }
+                        .padding(6.dp)
+                )
+            }
+        }
+        Text(
+            "Ketuk app lalu pilih batasnya. Saat batas lewat: getar + notifikasi, sekali per hari.",
+            color = Color(0xFF4F4F4D),
+            fontSize = 9.sp,
+            fontFamily = FontFamily.Monospace,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp)
+        )
+        LazyColumn(modifier = Modifier.fillMaxSize()) {
+            itemsIndexed(apps) { _, row ->
+                val nama = row.first
+                val pkg = row.second
+                val limit = limits[pkg]?.toIntOrNull()
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onEdit(pkg) }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            nama,
+                            color = LpColors.White,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            if (limit == null) "—" else "${limit}m",
+                            color = if (limit == null) LpColors.Dim else LpColors.White,
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                    if (editing == pkg) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(15, 30, 60, 120).forEach { menit ->
+                                val on = limit == menit
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(99.dp))
+                                        .background(if (on) LpColors.White else Color.Transparent)
+                                        .border(
+                                            1.dp,
+                                            if (on) LpColors.White else Color(0xFF242426),
+                                            RoundedCornerShape(99.dp)
+                                        )
+                                        .clickable { onSet(pkg, menit) }
+                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                ) {
+                                    Text(
+                                        "${menit}m",
+                                        color = if (on) LpColors.Black else Color(0xFF8A8A88),
+                                        fontSize = 10.sp,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .border(1.dp, Color(0xFF242426), RoundedCornerShape(99.dp))
+                                    .clickable { onSet(pkg, null) }
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Text(
+                                    "Mati",
+                                    color = Color(0xFF8A8A88),
+                                    fontSize = 10.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** Pemakaian hari ini per aplikasi: nama, menit, dan garis panjang sesuai porsi. */
 @Composable
 private fun UsageScreen(
@@ -5309,7 +5529,12 @@ private fun UsageScreen(
 
 /** Alarm berbunyi: layar penuh dengan dua tombol besar (tunda / matikan). */
 @Composable
-private fun AlarmRingingOverlay(label: String, onSnooze: () -> Unit, onStop: () -> Unit) {
+private fun AlarmRingingOverlay(
+    label: String,
+    snoozeMinutes: Int,
+    onSnooze: (Int) -> Unit,
+    onStop: () -> Unit
+) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -5334,11 +5559,41 @@ private fun AlarmRingingOverlay(label: String, onSnooze: () -> Unit, onStop: () 
                 fontFamily = FontFamily.Monospace,
                 letterSpacing = (-2).sp
             )
-            Spacer(Modifier.height(26.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MonoButton("Tunda 5 mnt", filled = true) { onSnooze() }
-                MonoButton("Matikan", filled = false) { onStop() }
+            Spacer(Modifier.height(22.dp))
+            Text(
+                "TUNDA",
+                color = LpColors.Dim,
+                fontSize = 9.sp,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 1.sp
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(5, 10, 15).forEach { menit ->
+                    val on = menit == snoozeMinutes
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(if (on) LpColors.White else Color.Transparent)
+                            .border(
+                                1.dp,
+                                if (on) LpColors.White else Color(0xFF3A3A3C),
+                                RoundedCornerShape(99.dp)
+                            )
+                            .clickable { onSnooze(menit) }
+                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            "$menit mnt",
+                            color = if (on) LpColors.Black else LpColors.White,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                }
             }
+            Spacer(Modifier.height(18.dp))
+            MonoButton("Matikan", filled = false) { onStop() }
         }
     }
 }
