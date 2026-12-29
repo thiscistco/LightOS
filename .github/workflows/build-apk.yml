@@ -95,6 +95,35 @@ jobs:
             git push origin "HEAD:${GITHUB_REF_NAME}" || true
           fi
 
+      # Verifikasi: pastikan pustaka mesin AI benar-benar masuk ke APK, lalu catat ke repo
+      # supaya bisa diperiksa dari luar.
+      - name: Catat isi APK (mesin AI)
+        continue-on-error: true
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          {
+            echo "# Isi APK LightOS"
+            echo "ukuran: $(stat -c%s "$APK") byte"
+            echo
+            echo "## pustaka native"
+            unzip -l "$APK" | grep -E "lib/" || echo "tidak ada lib/"
+            echo
+          } > /tmp/apk-info.log
+          if unzip -p "$APK" lib/arm64-v8a/liblightosai.so > /tmp/liblightosai.so 2>/dev/null; then
+            echo "liblightosai.so: $(stat -c%s /tmp/liblightosai.so) byte" >> /tmp/apk-info.log
+            NM="$ANDROID_HOME/ndk/26.1.10909125/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+            if [ -x "$NM" ]; then
+              echo "## simbol JNI" >> /tmp/apk-info.log
+              "$NM" -D --defined-only /tmp/liblightosai.so | grep -i "AiEngine" >> /tmp/apk-info.log || echo "tidak ada simbol AiEngine" >> /tmp/apk-info.log
+            fi
+          else
+            echo "liblightosai.so TIDAK ADA — build memakai stub" >> /tmp/apk-info.log
+          fi
+          cp /tmp/apk-info.log android/apk-info.log
+          git add -f android/apk-info.log
+          git commit -m "ci: catat isi APK [skip ci]" || true
+          git push origin "HEAD:${GITHUB_REF_NAME}" || true
+
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
