@@ -3,6 +3,7 @@
 ## Fase 5 — ukuran APK & rilis stabil
 - **APK turun 43,0 MB → 20,3 MB** (build `v0.2.0-68`, tanpa minify — R8 sengaja belum dinyalakan agar tidak ada risiko crash yang tak bisa diuji di perangkat): dependensi `androidx.compose.material:material-icons-extended` dilepas (paket ikon itu sendiri puluhan MB dan tanpa minify ikut terbawa penuh). Enam ikon yang dipakai diganti label teks sesuai arah desain LightOS: `☾` mode tidur, `≡` navigasi, `♪` volume, `☀` cahaya, `⚙` pengaturan, `ABC` tombol ketik.
 - **Izin:** `android.permission.FLASHLIGHT` dibuang dari manifest (bukan izin Android yang sah); semua izin lain terpakai oleh fitur yang benar-benar ada (`CAMERA` untuk obor, `READ_SMS`, `READ_CALENDAR`, `ACCESS_FINE_LOCATION` untuk Wi-Fi, `RECORD_AUDIO` untuk suara, `WRITE_SETTINGS` untuk kecerahan, `ACCESS_NOTIFICATION_POLICY` untuk Jangan Ganggu, `PACKAGE_USAGE_STATS` untuk pemakaian, `VIBRATE` untuk getar, `POST_NOTIFICATIONS`).
+- **Catatan CI:** langkah rilis stabil menulis catatan ke `/tmp/notes.md` lalu memakai `--notes-file`; blok YAML multiline di dalam `--notes "…"` membuat workflow ditolak GitHub (run gagal 0 detik tanpa job), jadi jangan diulang.
 - **Rilis stabil `v0.2.0`:** workflow kini bisa menandai rilis stabil saat pesan commit memuat `[stable]` — tag `v0.2.0` (tanpa nomor run) dibuat ulang berisi APK yang baru dibangun dan ditandai sebagai rilis terbaru, sementara build harian tetap `v0.2.0-<nomor run>`.
 
 ## Fitur (seret untuk menggeser app + jalan cepat dari beranda)
