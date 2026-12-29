@@ -138,6 +138,11 @@ fun LightOSApp() {
     var distractPackages by remember { mutableStateOf(setOf("com.whatsapp", "com.instagram.android", "com.google.android.youtube")) }
     var customLabels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var folderMap by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    // Tata letak folder layar utama (bisa diubah lewat Mode Tata Letak)
+    var foldersDef by remember { mutableStateOf(HomeLayout.defaults()) }
+    var gestureSwipeAll by remember { mutableStateOf(true) }
+    var gestureDoubleTapLock by remember { mutableStateOf(true) }
+    var swipeHintSeen by remember { mutableIntStateOf(0) }
 
     // Helper to apply custom label & distract flag
     fun decorateApp(entry: AppEntry): AppEntry {
@@ -151,60 +156,30 @@ fun LightOSApp() {
         return entry.copy(name = label, type = type, note = if (isDistract && entry.note.isEmpty()) "Jeda" else entry.note)
     }
 
-    // Curated folders + user-assigned apps from DataStore
-    val folders = remember(installedApps, folderMap, customLabels, hiddenPackages, distractPackages) {
-        fun extraApps(folderId: String): List<AppEntry> =
-            installedApps
-                .filter { folderMap[it.packageName] == folderId && !hiddenPackages.contains(it.packageName) }
+    // Folder layar utama: urutan & nama dari foldersDef, isi dari items + folderMap
+    val folders: List<FolderEntry> = remember(
+        installedApps, foldersDef, folderMap, customLabels, hiddenPackages, distractPackages
+    ) {
+        foldersDef.map { def ->
+            val installedInFolder = installedApps
+                .filter { folderMap[it.packageName] == def.id && !hiddenPackages.contains(it.packageName) }
                 .map { decorateApp(it) }
-
-        listOf(
+            val fromTokens = def.items
+                .mapNotNull { HomeLayout.entryFor(it, installedApps) }
+                .filter { !hiddenPackages.contains(it.packageName) }
+                .map { decorateApp(it) }
             FolderEntry(
-                id = "komunikasi",
-                name = "Komunikasi",
-                hasNotif = true,
-                apps = (listOf(
-                    AppEntry("Telepon", note = "Dialer"),
-                    AppEntry("Pesan SMS", note = "Pesan"),
-                    AppEntry("WhatsApp", packageName = "com.whatsapp", note = "Jeda", type = "distract"),
-                    AppEntry("Kontak", note = "Daftar")
-                ).filter { it.packageName.isEmpty() || !hiddenPackages.contains(it.packageName) }
-                    .map { decorateApp(it) } + extraApps("komunikasi")).distinctBy { it.packageName.ifEmpty { it.name } }
-            ),
-            FolderEntry(
-                id = "alat",
-                name = "Alat",
-                apps = (listOf(
-                    AppEntry("Catatan", note = "Bawaan", type = "tool-notes"),
-                    AppEntry("Kalkulator", note = "Bawaan", type = "tool-calc"),
-                    AppEntry("Timer", note = "Bawaan", type = "tool-timer"),
-                    AppEntry("Kamera", note = "Sistem")
-                ) + extraApps("alat")).distinctBy { it.packageName.ifEmpty { it.name } }
-            ),
-            FolderEntry(
-                id = "media",
-                name = "Media",
-                apps = (listOf(
-                    AppEntry("Musik", note = "Lokal"),
-                    AppEntry("Instagram", packageName = "com.instagram.android", note = "Jeda", type = "distract"),
-                    AppEntry("YouTube", packageName = "com.google.android.youtube", note = "Jeda", type = "distract")
-                ).filter { it.packageName.isEmpty() || !hiddenPackages.contains(it.packageName) }
-                    .map { decorateApp(it) } + extraApps("media")).distinctBy { it.packageName.ifEmpty { it.name } }
-            ),
-            FolderEntry(
-                id = "lainnya",
-                name = "Lainnya",
-                apps = (listOf(
-                    AppEntry("Peta", note = "Navigasi"),
-                    AppEntry("Kalender", note = "Jadwal"),
-                    AppEntry("Pengaturan", note = "LightOS", type = "settings")
-                ) + extraApps("lainnya")).distinctBy { it.packageName.ifEmpty { it.name } }
+                id = def.id,
+                name = def.name,
+                hasNotif = def.id == "komunikasi",
+                apps = (fromTokens + installedInFolder)
+                    .distinctBy { it.packageName.ifEmpty { it.name } }
             )
-        )
+        }
     }
 
     // UI State
-    var view by remember { mutableStateOf("home") } // home | folder | folder-add | all | pause | notes | calc | timer | settings | settings-sub | app-menu | hidden-pin | hidden-apps
+    var view by remember { mutableStateOf("home") } // home | folder | folder-add | all | layout | folder-edit | folder-pick | pause | notes | calc | timer | settings | settings-sub | app-menu | hidden-pin | hidden-apps
     var previousView by remember { mutableStateOf("home") }
     var currentFolder by remember { mutableStateOf<FolderEntry?>(null) }
     var settingsGroup by remember { mutableStateOf("display") }
@@ -250,6 +225,12 @@ fun LightOSApp() {
     var pinPurpose by remember { mutableStateOf("unlock") } // "unlock" | "change"
     var pinError by remember { mutableStateOf("") }
 
+    // Mode Tata Letak
+    var editFolderId by remember { mutableStateOf<String?>(null) }
+    var confirmDeleteFolder by remember { mutableStateOf(false) }
+    var a11yOn by remember { mutableStateOf(false) }
+    var adminOn by remember { mutableStateOf(false) }
+
     // Restore persisted settings & note on launch
     LaunchedEffect(Unit) {
         val saved = store.prefsFlow.first()
@@ -266,6 +247,20 @@ fun LightOSApp() {
         distractPackages = saved.distractPackages
         customLabels = LightOsStore.decodeMap(saved.customLabelsRaw)
         folderMap = LightOsStore.decodeMap(saved.folderMapRaw)
+        HomeLayout.decode(saved.foldersRaw)?.let { foldersDef = it }
+        gestureSwipeAll = saved.gestureSwipeAll
+        gestureDoubleTapLock = saved.gestureDoubleTapLock
+        swipeHintSeen = saved.swipeHintSeen
+        a11yOn = LockHelper.isAccessibilityEnabled(context)
+        adminOn = LockHelper.isDeviceAdminActive(context)
+    }
+
+    // Segarkan status izin setiap kali masuk Pengaturan
+    LaunchedEffect(view, settingsGroup) {
+        if (view == "settings" || view == "settings-sub") {
+            a11yOn = LockHelper.isAccessibilityEnabled(context)
+            adminOn = LockHelper.isDeviceAdminActive(context)
+        }
     }
     var calcVal by remember { mutableStateOf("0") }
     var timerSeconds by remember { mutableIntStateOf(300) }
@@ -302,6 +297,84 @@ fun LightOSApp() {
         view = "home"
         currentFolder = null
         selectedIndex = 0
+        confirmDeleteFolder = false
+    }
+
+    // ---- Mode Tata Letak ----
+    fun saveLayout(next: List<FolderDef>) {
+        foldersDef = next
+        scope.launch { store.saveFolders(HomeLayout.encode(next)) }
+    }
+
+    fun openLayoutEditor() {
+        confirmDeleteFolder = false
+        view = "layout"
+    }
+
+    fun addFolder() {
+        val newDef = FolderDef(
+            id = HomeLayout.newId(),
+            name = "Folder ${foldersDef.size + 1}",
+            glyph = "▤",
+            items = emptyList()
+        )
+        saveLayout(foldersDef + newDef)
+        editFolderId = newDef.id
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+
+    fun moveFolder(index: Int, delta: Int) {
+        val target = index + delta
+        if (target !in foldersDef.indices) return
+        val list = foldersDef.toMutableList()
+        val item = list.removeAt(index)
+        list.add(target, item)
+        saveLayout(list)
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
+    fun updateFolder(id: String, transform: (FolderDef) -> FolderDef) {
+        saveLayout(foldersDef.map { if (it.id == id) transform(it) else it })
+    }
+
+    fun deleteFolder(id: String) {
+        saveLayout(foldersDef.filterNot { it.id == id })
+        editFolderId = null
+        confirmDeleteFolder = false
+        view = "layout"
+    }
+
+    fun toggleToken(def: FolderDef, token: String) {
+        val items = if (def.items.contains(token)) def.items - token else def.items + token
+        updateFolder(def.id) { it.copy(items = items) }
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
+    fun togglePackage(def: FolderDef, pkg: String) {
+        val next = folderMap.toMutableMap()
+        if (next[pkg] == def.id) next.remove(pkg) else next[pkg] = def.id
+        folderMap = next
+        scope.launch { store.saveFolderMap(next) }
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
+    // ---- Gestur ----
+    fun openAllApps() {
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        if (swipeHintSeen < 3) {
+            swipeHintSeen += 1
+            scope.launch { store.saveSwipeHintSeen(swipeHintSeen) }
+        }
+        view = "all"
+        selectedIndex = 0
+    }
+
+    fun lockDevice() {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (!LockHelper.lock(context)) {
+            settingsGroup = "gesture"
+            view = "settings-sub"
+        }
     }
 
     fun navigateBack() {
@@ -310,6 +383,12 @@ fun LightOSApp() {
             "hidden-pin", "hidden-apps" -> view = "settings-sub"
             "folder-add" -> view = "folder"
             "app-menu" -> view = previousView
+            "folder-edit" -> view = "layout"
+            "folder-pick" -> view = "folder-edit"
+            "layout" -> {
+                confirmDeleteFolder = false
+                goHome()
+            }
             "home" -> Unit
             else -> goHome()
         }
@@ -480,6 +559,7 @@ fun LightOSApp() {
                     onToggleNight = { nightMode = !nightMode },
                     onSelectMode = { knobMode = it },
                     onOpenSettings = { view = if (view == "settings") "home" else "settings" },
+                    onSettingsLongPress = { openLayoutEditor() },
                     onScrollDelta = ::handleKnobDelta,
                     onTap = ::handleKnobTap
                 )
@@ -496,6 +576,33 @@ fun LightOSApp() {
                         .fillMaxSize()
                         .padding(horizontal = 20.dp, vertical = 14.dp)
                 ) {
+                    // Gestur zona atas: ketuk 2x = kunci perangkat, geser ke atas = semua aplikasi
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pointerInput(gestureDoubleTapLock, view) {
+                                detectTapGestures(
+                                    onDoubleTap = {
+                                        if (gestureDoubleTapLock && view == "home") lockDevice()
+                                    }
+                                )
+                            }
+                            .pointerInput(gestureSwipeAll, view) {
+                                val threshold = 52.dp.toPx()
+                                var dragY = 0f
+                                detectVerticalDragGestures(
+                                    onDragStart = { dragY = 0f },
+                                    onVerticalDrag = { _, amount ->
+                                        dragY += amount
+                                        if (gestureSwipeAll && view == "home" && dragY < -threshold) {
+                                            dragY = 0f
+                                            openAllApps()
+                                        }
+                                    }
+                                )
+                            }
+                    ) {
+                        Column {
                     // Status row: Clock vertically centered against Date + Battery/Screen Time
                     Row(
                         modifier = Modifier
@@ -536,6 +643,8 @@ fun LightOSApp() {
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(bottom = 10.dp)
                     )
+                        }
+                    }
 
                     Box(
                         modifier = Modifier
@@ -549,19 +658,249 @@ fun LightOSApp() {
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         when (view) {
                             "home" -> {
-                                LazyColumn(state = rememberLazyListState()) {
-                                    itemsIndexed(folders) { idx, folder ->
-                                        ListRow(
-                                            label = folder.name,
-                                            sub = "${folder.apps.size}",
-                                            hasDot = folder.hasNotif,
-                                            selected = idx == selectedIndex,
-                                            onClick = {
-                                                currentFolder = folder
-                                                view = "folder"
-                                                selectedIndex = 0
-                                            }
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    LazyColumn(
+                                        state = rememberLazyListState(),
+                                        modifier = Modifier.weight(1f).fillMaxWidth()
+                                    ) {
+                                        itemsIndexed(folders) { idx, folder ->
+                                            ListRow(
+                                                label = folder.name,
+                                                sub = "${folder.apps.size}",
+                                                hasDot = folder.hasNotif,
+                                                selected = idx == selectedIndex,
+                                                onClick = {
+                                                    currentFolder = folder
+                                                    view = "folder"
+                                                    selectedIndex = 0
+                                                }
+                                            )
+                                        }
+                                    }
+                                    // Zona geser ke atas -> Semua Aplikasi
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(26.dp)
+                                            .pointerInput(gestureSwipeAll, view) {
+                                                val threshold = 30.dp.toPx()
+                                                var dragY = 0f
+                                                detectVerticalDragGestures(
+                                                    onDragStart = { dragY = 0f },
+                                                    onVerticalDrag = { _, amount ->
+                                                        dragY += amount
+                                                        if (gestureSwipeAll && dragY < -threshold) {
+                                                            dragY = 0f
+                                                            openAllApps()
+                                                        }
+                                                    }
+                                                )
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (gestureSwipeAll && swipeHintSeen < 3) {
+                                            Text(
+                                                text = "↑ SEMUA APLIKASI",
+                                                color = LpColors.Dim,
+                                                fontSize = 9.sp,
+                                                fontFamily = FontFamily.Monospace
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            "layout" -> {
+                                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                    itemsIndexed(foldersDef) { idx, def ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .clickable {
+                                                    editFolderId = def.id
+                                                    confirmDeleteFolder = false
+                                                    view = "folder-edit"
+                                                }
+                                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(def.glyph, color = LpColors.Gray, fontSize = 14.sp)
+                                            Spacer(Modifier.width(10.dp))
+                                            Text(
+                                                text = def.name,
+                                                color = LpColors.White,
+                                                fontSize = 17.sp,
+                                                letterSpacing = (-0.4).sp,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Text(
+                                                text = "${def.items.size}",
+                                                color = LpColors.Dim,
+                                                fontSize = 10.sp,
+                                                fontFamily = FontFamily.Monospace
+                                            )
+                                            Spacer(Modifier.width(10.dp))
+                                            MonoMini("↑") { moveFolder(idx, -1) }
+                                            Spacer(Modifier.width(4.dp))
+                                            MonoMini("↓") { moveFolder(idx, 1) }
+                                        }
+                                    }
+                                    item {
+                                        Spacer(Modifier.height(10.dp))
+                                        Text(
+                                            text = "Ketuk folder untuk ubah nama, glyph, isi, atau hapus.",
+                                            color = LpColors.Dim,
+                                            fontSize = 9.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            modifier = Modifier.padding(horizontal = 10.dp)
                                         )
+                                    }
+                                }
+                            }
+                            "folder-edit" -> {
+                                val def = foldersDef.firstOrNull { it.id == editFolderId }
+                                if (def == null) {
+                                    LaunchedEffect(Unit) { view = "layout" }
+                                } else {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(horizontal = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = "NAMA",
+                                            color = LpColors.Dim,
+                                            fontSize = 9.sp,
+                                            fontFamily = FontFamily.Monospace
+                                        )
+                                        BasicTextField(
+                                            value = def.name,
+                                            onValueChange = { text ->
+                                                updateFolder(def.id) { it.copy(name = text.take(14)) }
+                                            },
+                                            singleLine = true,
+                                            textStyle = TextStyle(
+                                                color = LpColors.White,
+                                                fontSize = 18.sp
+                                            ),
+                                            cursorBrush = SolidColor(LpColors.White),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 4.dp, bottom = 6.dp)
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(1.dp)
+                                                .background(Color(0xFF1E1E20))
+                                        )
+                                        Spacer(Modifier.height(10.dp))
+                                        Text(
+                                            text = "GLYPH",
+                                            color = LpColors.Dim,
+                                            fontSize = 9.sp,
+                                            fontFamily = FontFamily.Monospace
+                                        )
+                                        Spacer(Modifier.height(6.dp))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            HomeLayout.glyphs.forEach { g ->
+                                                val on = def.glyph == g
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(28.dp)
+                                                        .clip(RoundedCornerShape(6.dp))
+                                                        .background(if (on) LpColors.SurfaceAlt else Color.Transparent)
+                                                        .border(
+                                                            1.dp,
+                                                            if (on) Color(0xFF3A3A3D) else Color(0xFF1C1C1E),
+                                                            RoundedCornerShape(6.dp)
+                                                        )
+                                                        .clickable { updateFolder(def.id) { it.copy(glyph = g) } },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(
+                                                        text = g,
+                                                        color = if (on) LpColors.White else LpColors.Dim,
+                                                        fontSize = 13.sp
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Spacer(Modifier.height(12.dp))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            MonoButton("Pilih Aplikasi", filled = true) { view = "folder-pick" }
+                                            MonoButton("Hapus", filled = false) { confirmDeleteFolder = true }
+                                        }
+                                        if (confirmDeleteFolder) {
+                                            Spacer(Modifier.height(8.dp))
+                                            Text(
+                                                text = "Hapus folder \"${def.name}\"? Aplikasi tidak akan dihapus.",
+                                                color = LpColors.Gray,
+                                                fontSize = 10.sp,
+                                                fontFamily = FontFamily.Monospace
+                                            )
+                                            Spacer(Modifier.height(6.dp))
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                MonoButton("YAKIN", filled = true) { deleteFolder(def.id) }
+                                                MonoButton("Batal", filled = false) { confirmDeleteFolder = false }
+                                            }
+                                        }
+                                        Spacer(Modifier.height(12.dp))
+                                        Text(
+                                            text = "ISI FOLDER",
+                                            color = LpColors.Dim,
+                                            fontSize = 9.sp,
+                                            fontFamily = FontFamily.Monospace
+                                        )
+                                        val members = def.items.map { HomeLayout.labelFor(it) } +
+                                            installedApps
+                                                .filter { folderMap[it.packageName] == def.id }
+                                                .map { customLabels[it.packageName] ?: it.name }
+                                        if (members.isEmpty()) {
+                                            Spacer(Modifier.height(6.dp))
+                                            Text(
+                                                text = "Belum ada aplikasi.",
+                                                color = LpColors.Dim,
+                                                fontSize = 11.sp
+                                            )
+                                        }
+                                        LazyColumn(modifier = Modifier.weight(1f)) {
+                                            itemsIndexed(members) { _, m ->
+                                                Text(
+                                                    text = m,
+                                                    color = LpColors.Gray,
+                                                    fontSize = 13.sp,
+                                                    modifier = Modifier.padding(vertical = 6.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            "folder-pick" -> {
+                                val def = foldersDef.firstOrNull { it.id == editFolderId }
+                                if (def == null) {
+                                    LaunchedEffect(Unit) { view = "layout" }
+                                } else {
+                                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                        item { MonoSectionLabel("BAWAAN LIGHTOS") }
+                                        itemsIndexed(HomeLayout.builtInTokens) { _, pair ->
+                                            val on = def.items.contains(pair.first)
+                                            ToggleRow(
+                                                label = pair.second.name,
+                                                on = on,
+                                                onClick = { toggleToken(def, pair.first) }
+                                            )
+                                        }
+                                        item { MonoSectionLabel("APLIKASI TERPASANG") }
+                                        itemsIndexed(installedApps) { _, app ->
+                                            ToggleRow(
+                                                label = customLabels[app.packageName] ?: app.name,
+                                                on = folderMap[app.packageName] == def.id,
+                                                onClick = { togglePackage(def, app.packageName) }
+                                            )
+                                        }
+                                        item { Spacer(Modifier.height(12.dp)) }
                                     }
                                 }
                             }
@@ -988,6 +1327,7 @@ fun LightOSApp() {
                             }
                             "settings" -> {
                                 val groups = listOf(
+                                    Triple("gesture", "Gestur & Tata Letak", "Ketuk 2× · geser"),
                                     Triple("display", "Tampilan & Ergonomi", "Grill, knob"),
                                     Triple("folders", "Folder & Aplikasi", "Urutan, sembunyikan"),
                                     Triple("focus", "Fokus & Jeda Sadar", if (nightMode) "10d" else "5d"),
@@ -1011,6 +1351,13 @@ fun LightOSApp() {
                             }
                             "settings-sub" -> {
                                 val rows = when (settingsGroup) {
+                                    "gesture" -> listOf(
+                                        "Tata Letak Layar Utama" to "${foldersDef.size} folder",
+                                        "Ketuk 2× Jam → Kunci" to if (gestureDoubleTapLock) "Aktif" else "Mati",
+                                        "Geser ke Atas → Semua" to if (gestureSwipeAll) "Aktif" else "Mati",
+                                        "Aksesibilitas Kunci" to if (a11yOn) "AKTIF" else "Belum",
+                                        "Admin Perangkat" to if (adminOn) "AKTIF" else "Belum"
+                                    )
                                     "display" -> listOf(
                                         "Tinggi Grill Atas" to "${grillHeight.value.toInt()}dp",
                                         "Posisi Knob" to if (knobOnLeft) "Kiri" else "Kanan",
@@ -1019,6 +1366,7 @@ fun LightOSApp() {
                                         "Mode Tidur / Malam" to if (nightMode) "Aktif" else "Mati"
                                     )
                                     "folders" -> listOf(
+                                        "Tata Letak & Urutan" to "Ubah",
                                         "Jumlah Folder" to "${folders.size}",
                                         "Aplikasi Tersembunyi" to "${hiddenPackages.size} app",
                                         "Ubah PIN (4 angka)" to "****",
@@ -1053,6 +1401,24 @@ fun LightOSApp() {
                                 LazyColumn {
                                     itemsIndexed(rows) { _, r ->
                                         ListRow(label = r.first, sub = r.second, fontSize = 14, onClick = {
+                                            if (r.first == "Tata Letak Layar Utama") {
+                                                openLayoutEditor()
+                                            }
+                                            if (r.first == "Ketuk 2× Jam → Kunci") {
+                                                gestureDoubleTapLock = !gestureDoubleTapLock
+                                                scope.launch { store.saveGestureDoubleTapLock(gestureDoubleTapLock) }
+                                            }
+                                            if (r.first == "Geser ke Atas → Semua") {
+                                                gestureSwipeAll = !gestureSwipeAll
+                                                scope.launch { store.saveGestureSwipeAll(gestureSwipeAll) }
+                                            }
+                                            if (r.first == "Aksesibilitas Kunci") {
+                                                LockHelper.openAccessibilitySettings(context)
+                                            }
+                                            if (r.first == "Admin Perangkat") {
+                                                if (adminOn) LockHelper.removeDeviceAdmin(context)
+                                                else LockHelper.requestDeviceAdmin(context)
+                                            }
                                             if (r.first == "Posisi Knob") {
                                                 knobOnLeft = !knobOnLeft
                                                 scope.launch { store.saveKnobOnLeft(knobOnLeft) }
@@ -1064,6 +1430,9 @@ fun LightOSApp() {
                                             if (r.first == "Mode Tidur / Malam") {
                                                 nightMode = !nightMode
                                                 scope.launch { store.saveNightMode(nightMode) }
+                                            }
+                                            if (r.first == "Tata Letak & Urutan") {
+                                                openLayoutEditor()
                                             }
                                             if (r.first == "Aplikasi Tersembunyi") {
                                                 pinPurpose = "unlock"
@@ -1119,6 +1488,9 @@ fun LightOSApp() {
                         Text(
                             text = when (view) {
                                 "home" -> "CATATAN"
+                                "layout" -> "+ FOLDER"
+                                "folder-edit" -> "← TATA LETAK"
+                                "folder-pick" -> "← FOLDER"
                                 "settings-sub" -> "← PENGATURAN"
                                 "folder-add", "app-menu" -> "← KEMBALI"
                                 else -> "← BERANDA"
@@ -1129,6 +1501,8 @@ fun LightOSApp() {
                             modifier = Modifier.clickable {
                                 when (view) {
                                     "home" -> view = "notes"
+                                    "layout" -> addFolder()
+                                    "folder-edit", "folder-pick" -> navigateBack()
                                     "settings-sub", "folder-add", "app-menu" -> navigateBack()
                                     else -> goHome()
                                 }
@@ -1137,6 +1511,9 @@ fun LightOSApp() {
                         Text(
                             text = when (view) {
                                 "home" -> "SEMUA"
+                                "layout" -> "SELESAI"
+                                "folder-edit" -> "PILIH APP"
+                                "folder-pick" -> "SELESAI"
                                 "folder" -> "+ TAMBAH"
                                 "folder-add" -> "SELESAI"
                                 "calc" -> "HAPUS"
@@ -1148,10 +1525,10 @@ fun LightOSApp() {
                             fontFamily = FontFamily.Monospace,
                             modifier = Modifier.clickable {
                                 when (view) {
-                                    "home" -> {
-                                        view = "all"
-                                        selectedIndex = 0
-                                    }
+                                    "home" -> openAllApps()
+                                    "layout" -> goHome()
+                                    "folder-edit" -> view = "folder-pick"
+                                    "folder-pick" -> view = "folder-edit"
                                     "folder" -> view = "folder-add"
                                     "folder-add" -> view = "folder"
                                     "calc" -> calcVal = "0"
@@ -1209,6 +1586,7 @@ fun LightOSApp() {
                     onToggleNight = { nightMode = !nightMode },
                     onSelectMode = { knobMode = it },
                     onOpenSettings = { view = if (view == "settings") "home" else "settings" },
+                    onSettingsLongPress = { openLayoutEditor() },
                     onScrollDelta = ::handleKnobDelta,
                     onTap = ::handleKnobTap
                 )
@@ -1320,6 +1698,7 @@ private fun KnobStrip(
     onToggleNight: () -> Unit,
     onSelectMode: (KnobMode) -> Unit,
     onOpenSettings: () -> Unit,
+    onSettingsLongPress: () -> Unit,
     onScrollDelta: (Float) -> Unit,
     onTap: () -> Unit
 ) {
@@ -1410,22 +1789,28 @@ private fun KnobStrip(
         Spacer(Modifier.height(6.dp))
         Box(Modifier.width(16.dp).height(1.dp).background(Color(0xFF1E1E20)))
         Spacer(Modifier.height(4.dp))
-        // Settings Icon below mode icons
-        KnobIconButton(active = false, onClick = onOpenSettings) {
+        // Settings Icon below mode icons (tahan = Mode Tata Letak)
+        KnobIconButton(active = false, onClick = onOpenSettings, onLongClick = onSettingsLongPress) {
             Icon(Icons.Rounded.Settings, contentDescription = "Pengaturan", modifier = Modifier.size(12.dp))
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun KnobIconButton(active: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun KnobIconButton(
+    active: Boolean,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit
+) {
     Box(
         modifier = Modifier
             .size(22.dp)
             .clip(CircleShape)
             .background(if (active) LpColors.SurfaceAlt else Color.Transparent)
             .border(1.dp, if (active) Color(0xFF3A3A3D) else Color.Transparent, CircleShape)
-            .clickable(onClick = onClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center
     ) {
         CompositionLocalProvider(
@@ -1618,6 +2003,52 @@ private fun ListRow(
         if (sub.isNotEmpty()) {
             Text(sub, color = LpColors.Dim, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
         }
+    }
+}
+
+@Composable
+private fun MonoMini(label: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(width = 26.dp, height = 24.dp)
+            .clip(RoundedCornerShape(5.dp))
+            .border(1.dp, Color(0xFF2A2A2D), RoundedCornerShape(5.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, color = LpColors.Gray, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+    }
+}
+
+@Composable
+private fun MonoSectionLabel(text: String) {
+    Text(
+        text = text,
+        color = LpColors.Dim,
+        fontSize = 9.sp,
+        fontFamily = FontFamily.Monospace,
+        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+    )
+}
+
+@Composable
+private fun ToggleRow(label: String, on: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(6.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = if (on) LpColors.White else LpColors.Gray, fontSize = 14.sp)
+        Text(
+            text = if (on) "✓" else "·",
+            color = if (on) LpColors.White else LpColors.Dim,
+            fontSize = 13.sp,
+            fontFamily = FontFamily.Monospace
+        )
     }
 }
 

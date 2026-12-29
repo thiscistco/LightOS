@@ -1,0 +1,116 @@
+package id.lightos.launcher
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Satu folder di layar utama LightOS.
+ *
+ * [items] menyimpan token bawaan LightOS (mis. "tool:notes") dan token aplikasi
+ * bawaan paket (mis. "pkg:com.whatsapp"). Aplikasi terpasang yang dipilih pengguna
+ * tetap disimpan di folderMap (package -> folderId).
+ */
+data class FolderDef(
+    val id: String,
+    val name: String,
+    val glyph: String = "▤",
+    val items: List<String> = emptyList()
+)
+
+object HomeLayout {
+
+    val glyphs: List<String> = listOf("▤", "▣", "✉", "♪", "⌂", "◈", "◉", "◆")
+
+    /** Token bawaan yang bisa dipilih untuk mengisi folder. */
+    val builtInTokens: List<Pair<String, AppEntry>> = listOf(
+        "tool:notes" to AppEntry("Catatan", note = "Bawaan", type = "tool-notes"),
+        "tool:calc" to AppEntry("Kalkulator", note = "Bawaan", type = "tool-calc"),
+        "tool:timer" to AppEntry("Timer", note = "Bawaan", type = "tool-timer"),
+        "tool:settings" to AppEntry("Pengaturan", note = "LightOS", type = "settings"),
+        "sys:dialer" to AppEntry("Telepon", note = "Dialer"),
+        "sys:sms" to AppEntry("Pesan SMS", note = "Pesan"),
+        "sys:contacts" to AppEntry("Kontak", note = "Daftar"),
+        "sys:camera" to AppEntry("Kamera", note = "Sistem"),
+        "sys:music" to AppEntry("Musik", note = "Lokal"),
+        "sys:maps" to AppEntry("Peta", note = "Navigasi"),
+        "sys:calendar" to AppEntry("Kalender", note = "Jadwal")
+    )
+
+    fun defaults(): List<FolderDef> = listOf(
+        FolderDef(
+            id = "komunikasi",
+            name = "Komunikasi",
+            glyph = "✉",
+            items = listOf("sys:dialer", "sys:sms", "pkg:com.whatsapp", "sys:contacts")
+        ),
+        FolderDef(
+            id = "alat",
+            name = "Alat",
+            glyph = "▤",
+            items = listOf("tool:notes", "tool:calc", "tool:timer", "sys:camera")
+        ),
+        FolderDef(
+            id = "media",
+            name = "Media",
+            glyph = "♪",
+            items = listOf("sys:music", "pkg:com.instagram.android", "pkg:com.google.android.youtube")
+        ),
+        FolderDef(
+            id = "lainnya",
+            name = "Lainnya",
+            glyph = "⌂",
+            items = listOf("sys:maps", "sys:calendar", "tool:settings")
+        )
+    )
+
+    fun newId(): String = "f" + System.currentTimeMillis().toString().takeLast(7)
+
+    fun labelFor(token: String): String =
+        builtInTokens.firstOrNull { it.first == token }?.second?.name
+            ?: token.removePrefix("pkg:")
+
+    /** Ubah token menjadi entri aplikasi; null jika aplikasi paket tidak terpasang. */
+    fun entryFor(token: String, installed: List<AppEntry>): AppEntry? {
+        if (token.startsWith("pkg:")) {
+            val pkg = token.removePrefix("pkg:")
+            return installed.firstOrNull { it.packageName == pkg }
+        }
+        return builtInTokens.firstOrNull { it.first == token }?.second
+    }
+
+    fun encode(list: List<FolderDef>): String {
+        val arr = JSONArray()
+        list.forEach { f ->
+            val o = JSONObject()
+            o.put("id", f.id)
+            o.put("name", f.name)
+            o.put("glyph", f.glyph)
+            o.put("items", JSONArray(f.items))
+            arr.put(o)
+        }
+        return arr.toString()
+    }
+
+    fun decode(raw: String): List<FolderDef>? {
+        if (raw.isBlank()) return null
+        return runCatching {
+            val arr = JSONArray(raw)
+            val out = ArrayList<FolderDef>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val itemsArr = o.optJSONArray("items") ?: JSONArray()
+                val items = ArrayList<String>()
+                for (j in 0 until itemsArr.length()) items.add(itemsArr.optString(j))
+                out.add(
+                    FolderDef(
+                        id = o.optString("id", "f$i"),
+                        name = o.optString("name", "Folder"),
+                        glyph = o.optString("glyph", "▤"),
+                        items = items
+                    )
+                )
+            }
+            out
+        }.getOrNull()?.takeIf { it.isNotEmpty() }
+    }
+}

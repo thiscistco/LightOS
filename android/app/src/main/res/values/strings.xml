@@ -1,4 +1,6 @@
 <resources>
     <string name="app_name">LightOS</string>
     <string name="ime_subtype_id">Bahasa Indonesia</string>
+    <string name="a11y_desc">Memungkinkan LightOS mengunci layar saat Anda ketuk dua kali jam di beranda.</string>
+    <string name="admin_desc">Memungkinkan LightOS mengunci layar (cadangan bila Aksesibilitas dimatikan sistem).</string>
 </resources>

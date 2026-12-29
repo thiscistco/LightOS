@@ -30,7 +30,11 @@ data class LightOsPrefs(
         "com.google.android.youtube"
     ),
     val customLabelsRaw: String = "",
-    val folderMapRaw: String = ""
+    val folderMapRaw: String = "",
+    val foldersRaw: String = "",
+    val gestureSwipeAll: Boolean = true,
+    val gestureDoubleTapLock: Boolean = true,
+    val swipeHintSeen: Int = 0
 )
 
 class LightOsStore(private val context: Context) {
@@ -48,6 +52,10 @@ class LightOsStore(private val context: Context) {
         val DISTRACT_PACKAGES = stringSetPreferencesKey("distract_packages")
         val CUSTOM_LABELS = stringPreferencesKey("custom_labels")
         val FOLDER_MAP = stringPreferencesKey("folder_map")
+        val FOLDERS = stringPreferencesKey("folders_layout_v2")
+        val GESTURE_SWIPE_ALL = booleanPreferencesKey("gesture_swipe_all")
+        val GESTURE_DOUBLE_TAP_LOCK = booleanPreferencesKey("gesture_double_tap_lock")
+        val SWIPE_HINT_SEEN = intPreferencesKey("swipe_hint_seen")
     }
 
     val prefsFlow: Flow<LightOsPrefs> = context.lightOsDataStore.data.map { p ->
@@ -68,7 +76,11 @@ class LightOsStore(private val context: Context) {
                 "com.google.android.youtube"
             ),
             customLabelsRaw = p[Keys.CUSTOM_LABELS] ?: "",
-            folderMapRaw = p[Keys.FOLDER_MAP] ?: ""
+            folderMapRaw = p[Keys.FOLDER_MAP] ?: "",
+            foldersRaw = p[Keys.FOLDERS] ?: "",
+            gestureSwipeAll = p[Keys.GESTURE_SWIPE_ALL] ?: true,
+            gestureDoubleTapLock = p[Keys.GESTURE_DOUBLE_TAP_LOCK] ?: true,
+            swipeHintSeen = p[Keys.SWIPE_HINT_SEEN] ?: 0
         )
     }
 
@@ -121,6 +133,22 @@ class LightOsStore(private val context: Context) {
 
     suspend fun saveFolderMap(map: Map<String, String>) {
         context.lightOsDataStore.edit { it[Keys.FOLDER_MAP] = encodeMap(map) }
+    }
+
+    suspend fun saveFolders(raw: String) {
+        context.lightOsDataStore.edit { it[Keys.FOLDERS] = raw }
+    }
+
+    suspend fun saveGestureSwipeAll(enabled: Boolean) {
+        context.lightOsDataStore.edit { it[Keys.GESTURE_SWIPE_ALL] = enabled }
+    }
+
+    suspend fun saveGestureDoubleTapLock(enabled: Boolean) {
+        context.lightOsDataStore.edit { it[Keys.GESTURE_DOUBLE_TAP_LOCK] = enabled }
+    }
+
+    suspend fun saveSwipeHintSeen(count: Int) {
+        context.lightOsDataStore.edit { it[Keys.SWIPE_HINT_SEEN] = count }
     }
 
     companion object {
