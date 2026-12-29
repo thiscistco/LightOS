@@ -441,7 +441,7 @@
       color: var(--lp-gray);
       font-family: monospace;
       font-size: 11px;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.05em;
       text-transform: uppercase;
       padding: 6px 0;
       cursor: pointer;
@@ -1324,6 +1324,8 @@
       pauseInterval: null,
       launchedApp: '',
       nightMode: false,
+      bottomLeft: 'catatan',
+      bottomRight: 'semua',
       focusUntil: 0,
       focusSchedule: false,
       gestureSwipeAll: true,
@@ -1728,6 +1730,8 @@
           gesture: {
             title: 'Gestur & Tata Letak',
             rows: [
+              ['Pintasan Kiri (bawah)', (state.bottomLeft || 'catatan').toUpperCase()],
+              ['Pintasan Kanan (bawah)', (state.bottomRight || 'semua').toUpperCase()],
               ['Tata Letak Layar Utama', `${folders.length} folder`],
               ['Ketuk 2× Jam → Kunci', state.gestureDoubleTapLock ? 'Aktif' : 'Mati'],
               ['Geser ke Atas → Semua', state.gestureSwipeAll ? 'Aktif' : 'Mati'],
@@ -1818,6 +1822,16 @@
           d.style.padding = '8px 8px';
           d.style.cursor = 'default';
           d.innerHTML = `<span>${k}</span><span class="sub">${v}</span>`;
+          if (k === 'Pintasan Kiri (bawah)' || k === 'Pintasan Kanan (bawah)') {
+            const options = ['catatan', 'kalk', 'timer', 'semua', 'fokus', 'kunci', 'setelan'];
+            d.style.cursor = 'pointer';
+            d.onclick = () => {
+              const key = k === 'Pintasan Kiri (bawah)' ? 'bottomLeft' : 'bottomRight';
+              const idx = options.indexOf(state[key]);
+              state[key] = options[(idx + 1) % options.length];
+              render();
+            };
+          }
           if (k === 'Fokus Sekarang') {
             d.style.cursor = 'pointer';
             d.onclick = () => {

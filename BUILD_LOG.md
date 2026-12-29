@@ -1,5 +1,10 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Progres Terbaru (Dua pintasan bawah bisa diganti + label 11sp)
+- `Pengaturan → Gestur & Tata Letak` kini punya **`Pintasan Kiri (bawah)`** dan **`Pintasan Kanan (bawah)`**. Ketuk untuk bergilir: Catatan → Kalk → Timer → Semua → Fokus → Kunci → Setelan. Tersimpan di `bottom_left` / `bottom_right`.
+- `CATATAN` / `SEMUA` di bar bawah naik ukuran ke **11sp** (tracking 0.5sp) agar terbaca saat jempol menutupi layar.
+- **Perbaikan label folder:** nama kosong tidak mungkin lagi membuat baris tanpa judul (`ifBlank { "Folder N" }` di UI, sanitasi di `HomeLayout.encode/decode`), plus baris bantuan bila daftar folder kosong, dan baris `Folder` di Diagnostik yang menampilkan nama folder apa adanya untuk memastikan data vs render.
+
 ## Progres Terbaru (Beranda dikembalikan: tanpa baris 4 tombol)
 - **Baris 4–5 slot pintasan dihapus** dari beranda beserta baris pengaturannya. Beranda kembali: jam → Fokus Hari Ini → daftar folder → bar bawah `CATATAN` (kiri) & `SEMUA` (kanan).
 - Strip geser 26dp di bawah daftar juga dihapus; geser-ke-atas tetap bisa dari **area jam/Fokus** dan dari **overscroll daftar folder**.
