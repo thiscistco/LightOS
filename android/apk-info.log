@@ -1,13 +1,15 @@
 # Isi APK LightOS
-ukuran: 6934247 byte
+ukuran: 6936431 byte
 
 ## pustaka native
     10096  1981-01-01 01:01   lib/arm64-v8a/libandroidx.graphics.path.so
      7112  1981-01-01 01:01   lib/arm64-v8a/libdatastore_shared_counter.so
-  2630800  1981-01-01 01:01   lib/arm64-v8a/liblightosai.so
+  2632984  1981-01-01 01:01   lib/arm64-v8a/liblightosai.so
 
-liblightosai.so: 2630800 byte
+liblightosai.so: 2632984 byte
 ## simbol JNI
-00000000000ecc74 T Java_id_lightos_launcher_AiEngine_nativeFree
-00000000000ec85c T Java_id_lightos_launcher_AiEngine_nativeGenerate
-00000000000ec4a0 T Java_id_lightos_launcher_AiEngine_nativeLoad
+00000000000ed4d8 T Java_id_lightos_launcher_AiEngine_nativeFree
+00000000000ecb0c T Java_id_lightos_launcher_AiEngine_nativeGenerate
+00000000000ecfb4 T Java_id_lightos_launcher_AiEngine_nativeGenerateStream
+00000000000ec750 T Java_id_lightos_launcher_AiEngine_nativeLoad
+00000000000ecfa0 T Java_id_lightos_launcher_AiEngine_nativeStop
