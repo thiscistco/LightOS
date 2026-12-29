@@ -658,6 +658,10 @@ fun LightOSApp() {
         ShortcutDef("action", "settings")
     )
 
+    fun saveAppearance() {
+        scope.launch { store.saveAppearance(knobCenter, foldersBottom, clockSizeSp, rowPadDp) }
+    }
+
     // Daftar opsi per baris: pilih langsung, tidak lagi menekan berulang
     fun choiceOptions(title: String): List<String> = when (title) {
         "Tinggi Grill Atas" -> listOf("140dp", "155dp", "165dp", "180dp")
@@ -712,10 +716,6 @@ fun LightOSApp() {
                 scope.launch { store.savePauseDurations(pauseNormal, pauseNight) }
             }
         }
-    }
-
-    fun saveAppearance() {
-        scope.launch { store.saveAppearance(knobCenter, foldersBottom, clockSizeSp, rowPadDp) }
     }
 
     fun cycleBottom(target: String) {
