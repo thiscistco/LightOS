@@ -2840,6 +2840,7 @@ fun LightOSApp() {
                             }
                         }
                     }
+                        }
 
                     // Bottom thumb navigation bar inside active zone
                     Box(
