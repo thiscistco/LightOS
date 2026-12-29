@@ -1,5 +1,10 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Fase 5 — ukuran APK & rilis stabil
+- **APK turun dari 43 MB → target ±12 MB:** dependensi `androidx.compose.material:material-icons-extended` dilepas (paket ikon itu sendiri puluhan MB dan tanpa minify ikut terbawa penuh). Enam ikon yang dipakai diganti label teks sesuai arah desain LightOS: `☾` mode tidur, `≡` navigasi, `♪` volume, `☀` cahaya, `⚙` pengaturan, `ABC` tombol ketik.
+- **Izin:** `android.permission.FLASHLIGHT` dibuang dari manifest (bukan izin Android yang sah); semua izin lain terpakai oleh fitur yang benar-benar ada (`CAMERA` untuk obor, `READ_SMS`, `READ_CALENDAR`, `ACCESS_FINE_LOCATION` untuk Wi-Fi, `RECORD_AUDIO` untuk suara, `WRITE_SETTINGS` untuk kecerahan, `ACCESS_NOTIFICATION_POLICY` untuk Jangan Ganggu, `PACKAGE_USAGE_STATS` untuk pemakaian, `VIBRATE` untuk getar, `POST_NOTIFICATIONS`).
+- **Rilis stabil `v0.2.0`:** ditandai sebagai rilis stabil pertama Fase 4/5; APK yang sama dengan build harian terakhir.
+
 ## Fitur (seret untuk menggeser app + jalan cepat dari beranda)
 - **Tahan & seret** baris app di mode `URUTKAN`: baris terangkat, garis putih menandai posisi tujuan, getar tiap kali melewati satu baris. Lepas jari → app pindah ke posisi itu dan urutan langsung tersimpan. Tombol `▲ ▼` tetap ada untuk geser satu langkah yang presisi.
 - **Jalan pintas dari beranda:** tahan (long-press) sebuah folder di beranda → folder itu langsung terbuka dalam mode `URUTKAN`. Ketukan biasa tetap membuka folder seperti biasa.

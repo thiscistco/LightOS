@@ -42,9 +42,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.core.app.NotificationManagerCompat
@@ -4290,7 +4287,7 @@ private fun KnobStrip(
                 .padding(top = 12.dp)
         ) {
             KnobIconButton(active = nightMode, onClick = onToggleNight) {
-                Icon(Icons.Rounded.DarkMode, contentDescription = "Mode Tidur", modifier = Modifier.size(12.dp))
+                Text("☾", fontSize = 11.sp)
             }
         }
         // Garis track tipis dari ikon bulan sampai atas roda
@@ -4362,22 +4359,22 @@ private fun KnobStrip(
         Spacer(Modifier.height(8.dp))
         // 3 Mode Icons: Nav · Vol · Cahaya
         KnobIconButton(active = knobMode == KnobMode.NAV, onClick = { onSelectMode(KnobMode.NAV) }) {
-            Icon(Icons.Rounded.Menu, contentDescription = "Navigasi", modifier = Modifier.size(12.dp))
+            Text("≡", fontSize = 12.sp)
         }
         Spacer(Modifier.height(4.dp))
         KnobIconButton(active = knobMode == KnobMode.VOLUME, onClick = { onSelectMode(KnobMode.VOLUME) }) {
-            Icon(Icons.Rounded.VolumeUp, contentDescription = "Volume", modifier = Modifier.size(12.dp))
+            Text("♪", fontSize = 11.sp)
         }
         Spacer(Modifier.height(4.dp))
         KnobIconButton(active = knobMode == KnobMode.BRIGHTNESS, onClick = { onSelectMode(KnobMode.BRIGHTNESS) }) {
-            Icon(Icons.Rounded.LightMode, contentDescription = "Cahaya", modifier = Modifier.size(12.dp))
+            Text("☀", fontSize = 11.sp)
         }
         Spacer(Modifier.height(6.dp))
         Box(Modifier.width(16.dp).height(1.dp).background(Color(0xFF1E1E20)))
         Spacer(Modifier.height(4.dp))
         // Settings Icon below mode icons (tahan = Mode Tata Letak)
         KnobIconButton(active = false, onClick = onOpenSettings, onLongClick = onSettingsLongPress) {
-            Icon(Icons.Rounded.Settings, contentDescription = "Pengaturan", modifier = Modifier.size(12.dp))
+            Text("⚙", fontSize = 11.sp)
         }
         Spacer(Modifier.height(8.dp))
         }
@@ -4555,7 +4552,7 @@ private fun AiVoiceDock(
                     .clickable { onToggleInput() },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.Keyboard, contentDescription = "Ketik", tint = LpColors.Gray, modifier = Modifier.size(18.dp))
+                Text("ABC", color = LpColors.Gray, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
             }
         }
     }
