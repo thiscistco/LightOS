@@ -81,11 +81,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.abs
@@ -269,6 +271,8 @@ fun LightOSApp() {
     var aiDownloadName by remember { mutableStateOf("") }
     var aiProgress by remember { mutableIntStateOf(0) }
     var aiImportNote by remember { mutableStateOf("") }
+    var localAi by remember { mutableStateOf<LocalAi?>(null) }
+    var aiThinking by remember { mutableStateOf(false) }
     var settingsTab by remember { mutableStateOf("all") } // all | display | function
     var shortcutSlot by remember { mutableIntStateOf(0) }
     var undoFolder by remember { mutableStateOf<FolderDef?>(null) }
@@ -1385,13 +1389,35 @@ fun LightOSApp() {
                 }
             }
             else -> {
-                chatMessages.add(
-                    ChatMsg(
-                        false,
-                        "Belum paham \"$cmd\". Coba: bantuan, timer 5 menit, buka kamera, catat …, " +
-                            "volume 40, senter, kunci, atau alarm 6 pagi."
+                val modelFile = aiModel.takeIf { it.isNotBlank() }?.let { AiModels.fileForName(context, it) }
+                val canAskModel = modelFile != null && modelFile.exists() && AiEngine.isAvailable()
+                if (canAskModel && modelFile != null) {
+                    chatMessages.add(ChatMsg(false, "…"))
+                    val placeholder = chatMessages.lastIndex
+                    aiThinking = true
+                    scope.launch {
+                        val answer = withContext(Dispatchers.IO) {
+                            val engine = localAi ?: LocalAi.open(modelFile.absolutePath, 4)?.also { localAi = it }
+                            engine?.ask(LocalPrompt.chat(cmd), 160)?.trim().orEmpty()
+                        }
+                        aiThinking = false
+                        chatMessages[placeholder] = ChatMsg(
+                            false,
+                            answer.ifBlank {
+                                "Model tidak menjawab. Coba lagi, atau ucapkan \"bantuan\" untuk perintah luring."
+                            }
+                        )
+                    }
+                } else {
+                    chatMessages.add(
+                        ChatMsg(
+                            false,
+                            "Belum paham \"$cmd\". Coba: bantuan, timer 5 menit, buka kamera, catat …, " +
+                                "volume 40, senter, kunci, atau alarm 6 pagi." +
+                                if (aiModel.isBlank()) "\nUnduh model di Pengaturan → AI untuk jawaban bebas." else ""
+                        )
                     )
-                )
+                }
             }
         }
     }
@@ -1450,6 +1476,10 @@ fun LightOSApp() {
                 }
             }
         }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { localAi?.close() }
     }
 
     // Pantau unduhan model: persen, selesai, atau gagal
@@ -3177,6 +3207,28 @@ fun LightOSApp() {
                                         item {
                                             Spacer(Modifier.height(8.dp))
                                             ListRow(
+                                                label = "Mesin AI",
+                                                sub = if (AiEngine.isAvailable()) {
+                                                    if (localAi != null) "Siap di memori · arm64" else "Siap · arm64"
+                                                } else {
+                                                    "Tidak tersedia di perangkat ini (butuh arm64)"
+                                                },
+                                                fontSize = 15,
+                                                onClick = { }
+                                            )
+                                            if (localAi != null) {
+                                                ListRow(
+                                                    label = "Bongkar dari RAM",
+                                                    sub = "Model tetap tersimpan di HP",
+                                                    fontSize = 15,
+                                                    onClick = {
+                                                        localAi?.close()
+                                                        localAi = null
+                                                        aiImportNote = "Model dikeluarkan dari memori."
+                                                    }
+                                                )
+                                            }
+                                            ListRow(
                                                 label = "Impor dari File",
                                                 sub = "Pilih .gguf yang sudah di HP",
                                                 fontSize = 15,
@@ -3205,9 +3257,13 @@ fun LightOSApp() {
                                                 )
                                             }
                                             Text(
-                                                text = "Model disimpan di folder aplikasi. Mesin untuk menjalankannya " +
-                                                    "menyusul di pembaruan berikutnya; selama belum ada, semua perintah " +
-                                                    "tetap dijalankan oleh aturan luring yang sudah ada.",
+                                                text = if (AiEngine.isAvailable()) {
+                                                    "Mesin luring (llama.cpp) aktif di perangkat ini. Perintah yang tidak " +
+                                                        "dikenal aturan luring akan dijawab oleh model yang dipilih, tanpa internet."
+                                                } else {
+                                                    "Model disimpan di folder aplikasi. Mesin native hanya tersedia untuk " +
+                                                        "arm64; di perangkat lain semua perintah tetap dijalankan aturan luring."
+                                                },
                                                 color = LpColors.Dim,
                                                 fontSize = 9.sp,
                                                 fontFamily = FontFamily.Monospace,

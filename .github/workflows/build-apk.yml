@@ -30,6 +30,15 @@ jobs:
         with:
           gradle-version: "8.7"
 
+      - name: Siapkan NDK & CMake untuk mesin AI
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            "$SDKMANAGER" --install "ndk;26.1.10909125" "cmake;3.22.1" > /dev/null 2>&1 || true
+          fi
+          ls "$ANDROID_HOME/ndk" || true
+
       - name: Siapkan keystore tetap
         working-directory: android
         run: |
@@ -83,7 +92,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VERSION="0.2.1"
+          VERSION="0.3.0"
           TAG="v$VERSION-${{ github.run_number }}"
           cp android/app/build/outputs/apk/release/app-release.apk "LightOS-v$VERSION-release.apk"
           gh release create "$TAG" "LightOS-v$VERSION-release.apk" \
@@ -98,7 +107,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VERSION="0.2.1"
+          VERSION="0.3.0"
           TAG="v$VERSION"
           cat > /tmp/notes.md <<'EOF'
           Rilis stabil LightOS.

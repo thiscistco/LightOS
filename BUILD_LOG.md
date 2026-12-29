@@ -1,5 +1,14 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Fitur (mesin AI luring benar-benar berjalan — llama.cpp arm64)
+- **Mesin native `liblightosai.so`** dari llama.cpp (tag `b3991`, diambil lewat CMake `FetchContent` saat build, hanya `arm64-v8a`). Berkas: `android/app/src/main/cpp/CMakeLists.txt` + `lightos_ai.cpp` (JNI tipis: `nativeLoad`, `nativeGenerate`, `nativeFree`).
+- **Kotlin:** `AiEngine.kt` — `AiEngine.isAvailable()` memuat pustaka dengan try/catch (arsitektur lain → false), `LocalAi` memuat model dari folder model, `LocalPrompt` menyusun format ChatML untuk SmolLM2/Qwen2.5.
+- **Dipakai di dock AI:** perintah yang tidak dikenali aturan luring sekarang dijawab model yang terpasang (`…` → jawaban), 160 token, di thread IO. Kalau mesin/model tidak ada, balasannya kembali ke daftar perintah luring — tidak ada yang rusak.
+- **Layar `Model AI`:** baris `Mesin AI` menampilkan `Siap · arm64` / `Tidak tersedia di perangkat ini`, dan `Bongkar dari RAM` untuk melepas model tanpa menghapus berkas. Model dilepas otomatis saat layar dibuang (`DisposableEffect`).
+- **Versi naik ke `0.3.0`** (`versionName`, tag `v0.3.0-<run>`, aset `LightOS-v0.3.0-release.apk`). Rilis stabil tetap `v0.2.0`.
+- **Build:** workflow memasang NDK 26.1.10909125 + CMake 3.22.1 sebelum Gradle; APK tetap arm64 saja agar tidak membengkak.
+- **Verifikasi lokal:** `lightos_ai.cpp` sudah lolos kompilasi (`g++ -fsyntax-only`) terhadap `llama.h` tag b3991 — nama API yang dipakai: `llama_load_model_from_file`, `llama_new_context_with_model`, `llama_tokenize`, `llama_batch_get_one`, `llama_decode`, `llama_sampler_*`, `llama_token_is_eog`, `llama_free_model`.
+
 ## Fitur (model AI bisa diunduh dari Pengaturan → AI)
 - **Layar baru `Model AI`** (`Pengaturan → AI, Suara & Bahasa → Model AI`): daftar tiga model GGUF kecil, status per model (`±260 MB · seimbang`, `Mengunduh 43%`, `Terpasang · ketuk untuk memakai`, `Aktif`), plus ruang kosong yang tersisa.
   - `SmolLM2 135M` · ±100 MB · paling ringan

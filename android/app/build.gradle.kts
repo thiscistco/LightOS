@@ -20,13 +20,18 @@ val buildNumber = (project.findProperty("appVersionCode") as String?)?.toIntOrNu
 android {
     namespace = "id.lightos.launcher"
     compileSdk = 35
+    ndkVersion = "26.1.10909125"
 
     defaultConfig {
         applicationId = "id.lightos.launcher"
         minSdk = 28
         targetSdk = 35
         versionCode = buildNumber ?: 20
-        versionName = "0.2.1"
+        versionName = "0.3.0"
+        // Mesin AI (llama.cpp) hanya dibangun untuk arm64 agar APK tetap ringan.
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
     }
 
     signingConfigs {
@@ -56,6 +61,13 @@ android {
         }
     }
 
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -67,6 +79,13 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    // Pustaka native (liblightosai.so) ikut dipaketkan tanpa kompresi tambahan.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
     }
 }
 
