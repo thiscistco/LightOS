@@ -1194,21 +1194,27 @@ fun LightOSApp() {
                                             )
                                         }
                                     }
-                                    // 4 slot pintasan yang bisa dipilih (ketuk = jalankan, tahan = atur)
+                                    // Baris pintasan: teks saja agar sejalan dengan daftar folder
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .height(30.dp)
                                             .padding(top = 4.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         shortcuts.take(shortcutSlotCount).forEachIndexed { slot, sc ->
-                                            Column(
+                                            if (slot > 0) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .width(1.dp)
+                                                        .height(11.dp)
+                                                        .background(Color(0xFF1B1B1D))
+                                                )
+                                            }
+                                            Box(
                                                 modifier = Modifier
                                                     .weight(1f)
-                                                    .height(44.dp)
-                                                    .clip(RoundedCornerShape(5.dp))
-                                                    .background(Color(0xFF080808))
-                                                    .border(1.dp, Color(0xFF171719), RoundedCornerShape(5.dp))
+                                                    .fillMaxHeight()
                                                     .pointerInput(sc, slot) {
                                                         detectTapGestures(
                                                             onTap = {
@@ -1225,22 +1231,18 @@ fun LightOSApp() {
                                                             }
                                                         )
                                                     },
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.Center
+                                                contentAlignment = Alignment.Center
                                             ) {
                                                 Text(
-                                                    text = Shortcuts.glyph(sc),
-                                                    color = if (sc == null) LpColors.Dim else LpColors.White,
-                                                    fontSize = 13.sp
-                                                )
-                                                Text(
-                                                    text = Shortcuts.label(sc, foldersDef, installedApps, customLabels),
-                                                    color = LpColors.Dim,
-                                                    fontSize = 8.sp,
+                                                    text = Shortcuts.shortLabel(
+                                                        sc, foldersDef, installedApps, customLabels
+                                                    ),
+                                                    color = if (sc == null) LpColors.Dim else LpColors.Gray,
+                                                    fontSize = 9.sp,
                                                     fontFamily = FontFamily.Monospace,
+                                                    letterSpacing = 0.4.sp,
                                                     maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.padding(horizontal = 2.dp)
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
                                             }
                                         }

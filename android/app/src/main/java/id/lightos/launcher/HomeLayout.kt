@@ -42,6 +42,35 @@ object Shortcuts {
     fun actionLabel(value: String): String =
         actions.firstOrNull { it.first == value }?.second ?: value
 
+    /** Label ringkas untuk baris pintasan di beranda (teks, bukan ikon). */
+    fun shortLabel(
+        s: ShortcutDef?,
+        folders: List<FolderDef>,
+        installed: List<AppEntry>,
+        customLabels: Map<String, String>
+    ): String = when {
+        s == null -> "+"
+        s.kind == "action" -> when (s.value) {
+            "lock" -> "Kunci"
+            "all" -> "Semua"
+            "night" -> "Malam"
+            "jeda" -> "Jeda"
+            "focus" -> "Fokus"
+            else -> "Setelan"
+        }
+        s.kind == "folder" -> folders.firstOrNull { it.id == s.value }?.name?.take(9) ?: "Folder"
+        s.kind == "app" -> (installed.firstOrNull { it.packageName == s.value }
+            ?.let { customLabels[it.packageName] ?: it.name } ?: s.value).take(9)
+        else -> when (s.value) {
+            "tool:calc" -> "Kalk"
+            "tool:timer" -> "Timer"
+            "tool:notes" -> "Catatan"
+            "tool:settings" -> "Setelan"
+            else -> HomeLayout.builtInTokens.firstOrNull { it.first == s.value }
+                ?.second?.name?.take(9) ?: "Bawaan"
+        }
+    }
+
     fun glyph(s: ShortcutDef?): String = when {
         s == null -> "+"
         s.kind == "action" -> when (s.value) {
