@@ -1199,7 +1199,9 @@
       • Klik <strong>folder</strong> di layar untuk membuka isinya.<br />
       • <strong>Seret / scroll mouse</strong> pada knob kiri untuk menggulir menu, mengatur cahaya, atau volume.<br />
       • Buka <strong>Media → Instagram</strong> untuk mencoba fitur <strong>Jeda Sadar</strong>.<br />
-      • <strong>Klik 2× grill speaker</strong> untuk pulang ke Beranda, atau <strong>tekan lama</strong> untuk Senter.
+      • <strong>Klik 2× grill speaker</strong> untuk pulang ke Beranda, atau <strong>tekan lama</strong> untuk Senter.<br />
+      • <strong>Klik 2× jam</strong> untuk mengunci perangkat, <strong>geser ke atas</strong> pada jam/Fokus untuk membuka Semua Aplikasi.<br />
+      • <strong>Tekan lama ⚙</strong> di bawah knob untuk membuka <strong>Mode Tata Letak</strong> (urutan, nama, tambah folder).
     </div>
   </aside>
 
@@ -1275,7 +1277,10 @@
       pauseRemaining: 5,
       pauseInterval: null,
       launchedApp: '',
-      nightMode: false
+      nightMode: false,
+      gestureSwipeAll: true,
+      gestureDoubleTapLock: true,
+      swipeHintSeen: 0
     };
 
     // Elements
@@ -1394,6 +1399,51 @@
             render();
           };
           list.appendChild(btn);
+        });
+        // Zona geser ke atas -> Semua Aplikasi (sama seperti Android)
+        if (state.gestureSwipeAll) {
+          const hint = document.createElement('div');
+          hint.style.cssText = 'height:26px;display:flex;align-items:center;justify-content:center;font-family:var(--mono,monospace);font-size:9px;letter-spacing:.08em;color:#4f4f4d;cursor:ns-resize;user-select:none;';
+          hint.textContent = state.swipeHintSeen < 3 ? '↑ SEMUA APLIKASI' : '';
+          attachSwipeUp(hint);
+          viewArea.appendChild(hint);
+        }
+      }
+
+      else if (state.view === 'layout') {
+        leftActionBtn.textContent = '+ Folder';
+        rightActionBtn.textContent = 'Selesai';
+
+        const header = document.createElement('div');
+        header.className = 'section-header';
+        header.innerHTML = `<span class="section-title">Mode Tata Letak</span><span class="section-title">${folders.length}</span>`;
+        viewArea.appendChild(header);
+
+        const list = document.createElement('div');
+        list.className = 'text-list';
+        folders.forEach((f, idx) => {
+          const row = document.createElement('div');
+          row.className = 'list-item';
+          row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;';
+          row.innerHTML = `<span>${f.name}</span><span class="sub" style="display:flex;align-items:center;gap:4px;">${f.apps.length}
+            <button class="mini-btn" data-up="1" style="width:24px;height:22px;border:1px solid #2a2a2d;border-radius:5px;background:transparent;color:#9a9a98;font-size:11px;">↑</button>
+            <button class="mini-btn" data-down="1" style="width:24px;height:22px;border:1px solid #2a2a2d;border-radius:5px;background:transparent;color:#9a9a98;font-size:11px;">↓</button></span>`;
+          row.querySelector('[data-up]').onclick = (e) => {
+            e.stopPropagation();
+            moveFolder(idx, -1);
+          };
+          row.querySelector('[data-down]').onclick = (e) => {
+            e.stopPropagation();
+            moveFolder(idx, 1);
+          };
+          row.onclick = () => {
+            const next = prompt('Nama folder (maks 14 huruf):', f.name);
+            if (next !== null && next.trim()) {
+              f.name = next.trim().slice(0, 14);
+              render();
+            }
+          };
+          list.appendChild(row);
         });
         viewArea.appendChild(list);
       }
@@ -1602,6 +1652,7 @@
         viewArea.appendChild(header);
 
         const groups = [
+          { id: 'gesture', label: 'Gestur & Tata Letak', meta: 'Ketuk 2× · geser' },
           { id: 'display', label: 'Tampilan & Ergonomi', meta: 'Grill, knob, malam' },
           { id: 'folders', label: 'Folder & Aplikasi', meta: 'Urutan, sembunyikan' },
           { id: 'focus', label: 'Fokus & Jeda Sadar', meta: state.nightMode ? '10d' : '5d' },
@@ -1633,6 +1684,16 @@
         rightActionBtn.textContent = '';
 
         const data = {
+          gesture: {
+            title: 'Gestur & Tata Letak',
+            rows: [
+              ['Tata Letak Layar Utama', `${folders.length} folder`],
+              ['Ketuk 2× Jam → Kunci', state.gestureDoubleTapLock ? 'Aktif' : 'Mati'],
+              ['Geser ke Atas → Semua', state.gestureSwipeAll ? 'Aktif' : 'Mati'],
+              ['Aksesibilitas Kunci', 'AKTIF'],
+              ['Admin Perangkat', 'Cadangan']
+            ]
+          },
           display: {
             title: 'Tampilan & Ergonomi',
             rows: [
@@ -1709,6 +1770,13 @@
           d.style.padding = '8px 8px';
           d.style.cursor = 'default';
           d.innerHTML = `<span>${k}</span><span class="sub">${v}</span>`;
+          if (k === 'Tata Letak Layar Utama') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => {
+              state.view = 'layout';
+              render();
+            };
+          }
           list.appendChild(d);
         });
         viewArea.appendChild(list);
@@ -1720,8 +1788,23 @@
     }
 
     // Bottom navigation buttons
+    function moveFolder(index, delta) {
+      const target = index + delta;
+      if (target < 0 || target >= folders.length) return;
+      const [item] = folders.splice(index, 1);
+      folders.splice(target, 0, item);
+      render();
+    }
+
     leftActionBtn.onclick = () => {
-      if (state.view === 'home') {
+      if (state.view === 'layout') {
+        folders.push({
+          id: 'f' + Date.now().toString().slice(-6),
+          name: 'Folder ' + (folders.length + 1),
+          apps: []
+        });
+        render();
+      } else if (state.view === 'home') {
         openItem({ type: 'tool-notes' });
       } else if (state.view === 'settings-sub') {
         state.view = 'settings';
@@ -1731,7 +1814,10 @@
       }
     };
     rightActionBtn.onclick = () => {
-      if (state.view === 'calc') {
+      if (state.view === 'layout') {
+        state.view = 'home';
+        render();
+      } else if (state.view === 'calc') {
         state.calcVal = '0';
         render();
       } else if (state.view === 'timer') {
@@ -1994,10 +2080,86 @@
         setKnobMode(btn.dataset.mode);
       };
     });
+    // ---- Gestur beranda ----
+    function attachSwipeUp(el) {
+      let startY = 0;
+      let startT = 0;
+      el.addEventListener('pointerdown', (e) => {
+        startY = e.clientY;
+        startT = Date.now();
+      });
+      el.addEventListener('pointerup', (e) => {
+        const dy = e.clientY - startY;
+        const dt = Date.now() - startT;
+        if (state.gestureSwipeAll && dy < -30 && dt < 700) {
+          state.swipeHintSeen = Math.min(3, state.swipeHintSeen + 1);
+          state.view = 'all';
+          state.selectedIndex = 0;
+          render();
+        }
+      });
+    }
+
+    function onDoubleTap(el, fn) {
+      let last = 0;
+      el.addEventListener('pointerup', () => {
+        const now = Date.now();
+        if (now - last < 320) {
+          last = 0;
+          fn();
+        } else {
+          last = now;
+        }
+      });
+    }
+
+    function lockDevice() {
+      if (!state.gestureDoubleTapLock) return;
+      let overlay = document.getElementById('lockOverlay');
+      if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'lockOverlay';
+        overlay.style.cssText = 'position:absolute;inset:0;background:#000;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;opacity:0;transition:opacity .35s ease;';
+        overlay.innerHTML = '<div style="width:26px;height:26px;border:1px solid #2a2a2d;border-radius:50%;"></div><div style="font-family:monospace;font-size:9px;letter-spacing:.2em;color:#4f4f4d;">TERKUNCI</div><div style="font-family:monospace;font-size:9px;color:#3a3a38;">ketuk untuk membuka</div>';
+        document.getElementById('screen').appendChild(overlay);
+        overlay.onclick = () => {
+          overlay.style.opacity = '0';
+          setTimeout(() => overlay.remove(), 320);
+        };
+      }
+      requestAnimationFrame(() => {
+        overlay.style.opacity = '1';
+      });
+    }
+
+    const clockTextEl = document.getElementById('clockText');
+    const focusLineEl = document.getElementById('focusLine');
+    [clockTextEl, focusLineEl].forEach((el) => {
+      attachSwipeUp(el);
+      onDoubleTap(el, lockDevice);
+    });
+
     const knobSettingsBtn = document.getElementById('knobSettingsBtn');
-    knobSettingsBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+    let settingsPressTimer = null;
+    let settingsLongPressed = false;
+    knobSettingsBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      settingsLongPressed = false;
+      settingsPressTimer = setTimeout(() => {
+        settingsLongPressed = true;
+        state.view = 'layout';
+        render();
+      }, 520);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) =>
+      knobSettingsBtn.addEventListener(ev, () => clearTimeout(settingsPressTimer))
+    );
     knobSettingsBtn.onclick = (e) => {
       e.stopPropagation();
+      if (settingsLongPressed) {
+        settingsLongPressed = false;
+        return;
+      }
       state.view = state.view === 'settings' ? 'home' : 'settings';
       render();
     };
