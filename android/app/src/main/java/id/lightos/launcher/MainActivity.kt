@@ -773,6 +773,12 @@ fun LightOSApp() {
         if (profile != null) applyLook(profile, id)
     }
 
+    // Sorot baris yang baru diubah supaya jelas mana yang barusan dipakai
+    fun markChanged(title: String) {
+        lastChanged = title
+        lastChangedTick++
+    }
+
     // Simpan nilai desain sekarang sebagai profil buatan sendiri
     fun saveProfileAsNew() {
         val n = customProfiles.size + 1
@@ -783,12 +789,6 @@ fun LightOSApp() {
         appearanceProfile = p.id
         scope.launch { store.saveAppearanceProfile(p.id) }
         markChanged("Profil Tampilan")
-    }
-
-    // Sorot baris yang baru diubah supaya jelas mana yang barusan dipakai
-    fun markChanged(title: String) {
-        lastChanged = title
-        lastChangedTick++
     }
 
     // Daftar opsi per baris: pilih langsung, tidak lagi menekan berulang
