@@ -1202,6 +1202,7 @@ fun LightOSApp() {
                                 Column(modifier = Modifier.fillMaxSize()) {
                                     LazyColumn(
                                         state = rememberLazyListState(),
+                                        verticalArrangement = Arrangement.Bottom,
                                         modifier = Modifier
                                             .weight(1f)
                                             .fillMaxWidth()
@@ -2563,8 +2564,8 @@ fun LightOSApp() {
                         style = hudStyle,
                         alignStart = knobOnLeft,
                         modifier = Modifier
-                            .align(if (knobOnLeft) Alignment.BottomStart else Alignment.BottomEnd)
-                            .padding(bottom = 100.dp, start = 6.dp, end = 6.dp)
+                            .align(if (knobOnLeft) Alignment.CenterStart else Alignment.CenterEnd)
+                            .padding(start = 6.dp, end = 6.dp)
                     )
                 }
             }
@@ -2706,27 +2707,43 @@ private fun KnobStrip(
     onScrollDelta: (Float) -> Unit,
     onTap: () -> Unit
 ) {
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .width(30.dp)
             .fillMaxHeight()
             .background(Color(0xFF050505))
-            .padding(vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Bottom
     ) {
-        // Moon icon (Mode Tidur / Malam)
-        KnobIconButton(active = nightMode, onClick = onToggleNight) {
-            Icon(Icons.Rounded.DarkMode, contentDescription = "Mode Tidur", modifier = Modifier.size(12.dp))
-        }
-        // Thin vertical scroll track
+        val wheelHeight = 170.dp
+        // Roda knob diletakkan tepat di tengah vertikal; ikon mode mengikuti di bawahnya
+        val wheelTop = ((maxHeight - wheelHeight) / 2).coerceAtLeast(30.dp)
+        val trackHeight = (wheelTop - 44.dp).coerceAtLeast(0.dp)
+
+        // Ikon bulan di ujung atas
         Box(
             modifier = Modifier
-                .weight(1f)
-                .padding(vertical = 10.dp)
+                .align(Alignment.TopCenter)
+                .padding(top = 12.dp)
+        ) {
+            KnobIconButton(active = nightMode, onClick = onToggleNight) {
+                Icon(Icons.Rounded.DarkMode, contentDescription = "Mode Tidur", modifier = Modifier.size(12.dp))
+            }
+        }
+        // Garis track tipis dari ikon bulan sampai atas roda
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 40.dp)
                 .width(1.dp)
+                .height(trackHeight)
                 .background(Color(0xFF222226))
         )
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = wheelTop),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
         // Knurled wheel (drag = scroll, tap = action)
         var totalDrag by remember { mutableFloatStateOf(0f) }
         var accum by remember { mutableFloatStateOf(0f) }
@@ -2796,6 +2813,8 @@ private fun KnobStrip(
         // Settings Icon below mode icons (tahan = Mode Tata Letak)
         KnobIconButton(active = false, onClick = onOpenSettings, onLongClick = onSettingsLongPress) {
             Icon(Icons.Rounded.Settings, contentDescription = "Pengaturan", modifier = Modifier.size(12.dp))
+        }
+        Spacer(Modifier.height(8.dp))
         }
     }
 }
