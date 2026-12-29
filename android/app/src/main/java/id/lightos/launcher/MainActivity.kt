@@ -511,6 +511,7 @@ fun LightOSApp() {
             screenTimeText = readScreenTimeToday(context)
         }
     }
+    val chatMessages = remember { mutableStateListOf<ChatMsg>() }
     var calcVal by remember { mutableStateOf("0") }
     var calcHistory by remember { mutableStateOf<List<String>>(emptyList()) }
     var timerSeconds by remember { mutableIntStateOf(300) }
@@ -567,7 +568,6 @@ fun LightOSApp() {
     }
 
     // AI Voice & compact chat log
-    val chatMessages = remember { mutableStateListOf<ChatMsg>() }
     var listening by remember { mutableStateOf(false) }
     var showTextInput by remember { mutableStateOf(false) }
     var aiInput by remember { mutableStateOf("") }
