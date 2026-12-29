@@ -199,6 +199,13 @@ fun LightOSApp() {
     // Dua pintasan bar bawah (bisa diganti)
     var bottomLeft by remember { mutableStateOf(ShortcutDef("builtin", "tool:notes")) }
     var bottomRight by remember { mutableStateOf(ShortcutDef("action", "all")) }
+    var shortcutTarget by remember { mutableStateOf("left") }
+    // Tampilan (bisa diatur langsung)
+    var knobCenter by remember { mutableStateOf(true) }
+    var foldersBottom by remember { mutableStateOf(true) }
+    var clockSizeSp by remember { mutableIntStateOf(38) }
+    var rowPadDp by remember { mutableIntStateOf(13) }
+    var compactDock by remember { mutableStateOf(false) }
     var shortcutSlot by remember { mutableIntStateOf(0) }
     var undoFolder by remember { mutableStateOf<FolderDef?>(null) }
     var undoFolderIndex by remember { mutableIntStateOf(0) }
@@ -325,6 +332,11 @@ fun LightOSApp() {
         focusSchedule = saved.focusSchedule
         Shortcuts.decodeOne(saved.bottomLeft)?.let { bottomLeft = it }
         Shortcuts.decodeOne(saved.bottomRight)?.let { bottomRight = it }
+        knobCenter = saved.knobCenter
+        foldersBottom = saved.foldersBottom
+        clockSizeSp = saved.clockSizeSp
+        rowPadDp = saved.rowPadDp
+        compactDock = saved.compactDock
         setupDone = saved.setupDone
         if (!saved.setupDone) view = "setup"
         notifAccessOn = NotificationManagerCompat
@@ -530,6 +542,18 @@ fun LightOSApp() {
         scope.launch { store.saveShortcuts(Shortcuts.encode(next)) }
     }
 
+    fun applyBottomShortcut(def: ShortcutDef) {
+        if (shortcutTarget == "left") bottomLeft = def else bottomRight = def
+        scope.launch {
+            store.saveBottomShortcuts(
+                Shortcuts.encodeOne(bottomLeft),
+                Shortcuts.encodeOne(bottomRight)
+            )
+        }
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        view = "home"
+    }
+
     fun setShortcut(slot: Int, value: ShortcutDef?) {
         val next = shortcuts.toMutableList()
         while (next.size < 5) next.add(null)
@@ -629,6 +653,10 @@ fun LightOSApp() {
         ShortcutDef("action", "lock"),
         ShortcutDef("action", "settings")
     )
+
+    fun saveAppearance() {
+        scope.launch { store.saveAppearance(knobCenter, foldersBottom, clockSizeSp, rowPadDp) }
+    }
 
     fun cycleBottom(target: String) {
         val options = bottomOptions()
@@ -1058,6 +1086,7 @@ fun LightOSApp() {
         ) {
             if (knobOnLeft) {
                 KnobStrip(
+                    centerWheel = knobCenter,
                     knobMode = knobMode,
                     knobOffset = knobOffset,
                     nightMode = nightMode,
@@ -1081,32 +1110,8 @@ fun LightOSApp() {
                         .fillMaxSize()
                         .padding(horizontal = 20.dp, vertical = 14.dp)
                 ) {
-                    // Gestur zona atas: ketuk 2x = kunci perangkat, geser ke atas = semua aplikasi
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .pointerInput(gestureDoubleTapLock, view) {
-                                detectTapGestures(
-                                    onDoubleTap = {
-                                        if (gestureDoubleTapLock && view == "home") lockDevice()
-                                    }
-                                )
-                            }
-                            .pointerInput(gestureSwipeAll, view) {
-                                val threshold = 52.dp.toPx()
-                                var dragY = 0f
-                                detectVerticalDragGestures(
-                                    onDragStart = { dragY = 0f },
-                                    onVerticalDrag = { _, amount ->
-                                        dragY += amount
-                                        if (gestureSwipeAll && view == "home" && dragY < -threshold) {
-                                            dragY = 0f
-                                            openAllApps()
-                                        }
-                                    }
-                                )
-                            }
-                    ) {
+                    // Area atas hanya untuk dibaca (tanpa gestur) — gestur dipindah ke bawah
+                    Box(modifier = Modifier.fillMaxWidth()) {
                         Column {
                     // Status row: Clock vertically centered against Date + Battery/Screen Time
                     Row(
@@ -1119,9 +1124,9 @@ fun LightOSApp() {
                         Text(
                             text = clockText,
                             color = LpColors.White,
-                            fontSize = 38.sp,
+                            fontSize = clockSizeSp.sp,
                             fontWeight = FontWeight.Light,
-                            letterSpacing = (-1.6).sp
+                            letterSpacing = (-(clockSizeSp * 0.042f)).sp
                         )
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
@@ -1202,7 +1207,7 @@ fun LightOSApp() {
                                 Column(modifier = Modifier.fillMaxSize()) {
                                     LazyColumn(
                                         state = rememberLazyListState(),
-                                        verticalArrangement = Arrangement.Bottom,
+                                        verticalArrangement = if (foldersBottom) Arrangement.Bottom else Arrangement.Top,
                                         modifier = Modifier
                                             .weight(1f)
                                             .fillMaxWidth()
@@ -1228,6 +1233,7 @@ fun LightOSApp() {
                                                         (NotifBus.counts[app.packageName] ?: 0) > 0
                                                 },
                                                 selected = idx == selectedIndex,
+                                                verticalPad = rowPadDp.dp,
                                                 onClick = {
                                                     currentFolder = folder
                                                     view = "folder"
@@ -1946,17 +1952,23 @@ fun LightOSApp() {
                                 }
                             }
                             "shortcut-pick" -> {
-                                val current = shortcuts.getOrNull(shortcutSlot)
+                                val current = if (shortcutTarget == "left") bottomLeft else bottomRight
                                 val isPick = { kind: String, value: String ->
                                     current != null && current.kind == kind && current.value == value
                                 }
                                 LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                    item {
+                                        MonoSectionLabel(
+                                            if (shortcutTarget == "left") "PINTASAN KIRI — PILIH SUMBER"
+                                            else "PINTASAN KANAN — PILIH SUMBER"
+                                        )
+                                    }
                                     item { MonoSectionLabel("AKSI") }
                                     itemsIndexed(Shortcuts.actions) { _, a ->
                                         ToggleRow(
                                             label = a.second,
                                             on = isPick("action", a.first),
-                                            onClick = { setShortcut(shortcutSlot, ShortcutDef("action", a.first)) }
+                                            onClick = { applyBottomShortcut(ShortcutDef("action", a.first)) }
                                         )
                                     }
                                     item { MonoSectionLabel("BAWAAN LIGHTOS") }
@@ -1964,7 +1976,7 @@ fun LightOSApp() {
                                         ToggleRow(
                                             label = tok.second.name,
                                             on = isPick("builtin", tok.first),
-                                            onClick = { setShortcut(shortcutSlot, ShortcutDef("builtin", tok.first)) }
+                                            onClick = { applyBottomShortcut(ShortcutDef("builtin", tok.first)) }
                                         )
                                     }
                                     item { MonoSectionLabel("FOLDER") }
@@ -1972,7 +1984,7 @@ fun LightOSApp() {
                                         ToggleRow(
                                             label = f.name,
                                             on = isPick("folder", f.id),
-                                            onClick = { setShortcut(shortcutSlot, ShortcutDef("folder", f.id)) }
+                                            onClick = { applyBottomShortcut(ShortcutDef("folder", f.id)) }
                                         )
                                     }
                                     item { MonoSectionLabel("APLIKASI TERPASANG") }
@@ -1980,16 +1992,10 @@ fun LightOSApp() {
                                         ToggleRow(
                                             label = customLabels[app.packageName] ?: app.name,
                                             on = isPick("app", app.packageName),
-                                            onClick = { setShortcut(shortcutSlot, ShortcutDef("app", app.packageName)) }
+                                            onClick = { applyBottomShortcut(ShortcutDef("app", app.packageName)) }
                                         )
                                     }
-                                    item {
-                                        Spacer(Modifier.height(10.dp))
-                                        MonoButton("Kosongkan Slot", filled = false) {
-                                            setShortcut(shortcutSlot, null)
-                                        }
-                                        Spacer(Modifier.height(12.dp))
-                                    }
+                                    item { Spacer(Modifier.height(12.dp)) }
                                 }
                             }
                             "distract-list" -> {
@@ -2280,7 +2286,11 @@ fun LightOSApp() {
                                     "display" -> listOf(
                                         "Tinggi Grill Atas" to "${grillHeight.value.toInt()}dp",
                                         "Posisi Knob" to if (knobOnLeft) "Kiri" else "Kanan",
+                                        "Posisi Knob Vertikal" to if (knobCenter) "Tengah" else "Bawah",
                                         "Bar Baterai & Hari" to if (showBars) "Aktif" else "Mati",
+                                        "Ukuran Jam" to "${clockSizeSp}sp",
+                                        "Posisi Daftar Folder" to if (foldersBottom) "Bawah" else "Atas",
+                                        "Jarak Baris Folder" to "${rowPadDp}dp",
                                         "Mode Tidur / Malam" to if (nightMode) "Aktif" else "Mati",
                                         "Mode Malam Otomatis" to if (autoNight) "22:00–06:00" else "Mati"
                                     )
@@ -2302,6 +2312,7 @@ fun LightOSApp() {
                                         "App Terjeda" to "${distractPackages.size} app"
                                     )
                                     "ai" -> listOf(
+                                        "AI Dock Ringkas" to if (compactDock) "Aktif" else "Mati",
                                         "Perintah Suara" to if (voiceAi) "Aktif · id-ID" else "Mati",
                                         "Bahasa" to "Indonesia",
                                         "Model AI Offline" to "Fase 2"
@@ -2329,8 +2340,14 @@ fun LightOSApp() {
                                     itemsIndexed(rows) { _, r ->
                                         ListRow(label = r.first, sub = r.second, fontSize = 14, onClick = {
                                             when (r.first) {
-                                                "Pintasan Kiri (bawah)" -> cycleBottom("left")
-                                                "Pintasan Kanan (bawah)" -> cycleBottom("right")
+                                                "Pintasan Kiri (bawah)" -> {
+                                                    shortcutTarget = "left"
+                                                    view = "shortcut-pick"
+                                                }
+                                                "Pintasan Kanan (bawah)" -> {
+                                                    shortcutTarget = "right"
+                                                    view = "shortcut-pick"
+                                                }
                                                 "Tata Letak Layar Utama", "Tata Letak & Urutan" -> openLayoutEditor()
                                                 "Ketuk 2× Jam → Kunci" -> {
                                                     gestureDoubleTapLock = !gestureDoubleTapLock
@@ -2359,6 +2376,35 @@ fun LightOSApp() {
                                                 "Posisi Knob" -> {
                                                     knobOnLeft = !knobOnLeft
                                                     scope.launch { store.saveKnobOnLeft(knobOnLeft) }
+                                                }
+                                                "Posisi Knob Vertikal" -> {
+                                                    knobCenter = !knobCenter
+                                                    saveAppearance()
+                                                }
+                                                "Ukuran Jam" -> {
+                                                    clockSizeSp = when (clockSizeSp) {
+                                                        34 -> 38
+                                                        38 -> 42
+                                                        42 -> 46
+                                                        else -> 34
+                                                    }
+                                                    saveAppearance()
+                                                }
+                                                "Posisi Daftar Folder" -> {
+                                                    foldersBottom = !foldersBottom
+                                                    saveAppearance()
+                                                }
+                                                "Jarak Baris Folder" -> {
+                                                    rowPadDp = when (rowPadDp) {
+                                                        10 -> 13
+                                                        13 -> 16
+                                                        else -> 10
+                                                    }
+                                                    saveAppearance()
+                                                }
+                                                "AI Dock Ringkas" -> {
+                                                    compactDock = !compactDock
+                                                    scope.launch { store.saveCompactDock(compactDock) }
                                                 }
                                                 "Bar Baterai & Hari" -> {
                                                     showBars = !showBars
@@ -2472,8 +2518,11 @@ fun LightOSApp() {
                             .background(Color(0xFF141414))
                     )
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp, bottom = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = when (view) {
@@ -2498,6 +2547,33 @@ fun LightOSApp() {
                                     else -> goHome()
                                 }
                             }
+                        )
+                        // Zona gestur bawah: geser ke atas = Semua Aplikasi, ketuk 2× = kunci
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(26.dp)
+                                .pointerInput(gestureDoubleTapLock, view) {
+                                    detectTapGestures(
+                                        onDoubleTap = {
+                                            if (gestureDoubleTapLock && view == "home") lockDevice()
+                                        }
+                                    )
+                                }
+                                .pointerInput(gestureSwipeAll, view) {
+                                    val threshold = 26.dp.toPx()
+                                    var dragY = 0f
+                                    detectVerticalDragGestures(
+                                        onDragStart = { dragY = 0f },
+                                        onVerticalDrag = { _, amount ->
+                                            dragY += amount
+                                            if (gestureSwipeAll && view == "home" && dragY < -threshold) {
+                                                dragY = 0f
+                                                openAllApps()
+                                            }
+                                        }
+                                    )
+                                }
                         )
                         Text(
                             text = when (view) {
@@ -2572,6 +2648,7 @@ fun LightOSApp() {
 
             if (!knobOnLeft) {
                 KnobStrip(
+                    centerWheel = knobCenter,
                     knobMode = knobMode,
                     knobOffset = knobOffset,
                     nightMode = nightMode,
@@ -2588,6 +2665,7 @@ fun LightOSApp() {
         // 3. BOTTOM AI VOICE & COMPACT CONVERSATION LOG (no "Light AI:" label, no chips)
         AiVoiceDock(
             messages = chatMessages,
+            compact = compactDock,
             listening = listening,
             showTextInput = showTextInput,
             input = aiInput,
@@ -2697,6 +2775,7 @@ private fun TopSpeakerGrill(
 
 @Composable
 private fun KnobStrip(
+    centerWheel: Boolean,
     knobMode: KnobMode,
     knobOffset: Float,
     nightMode: Boolean,
@@ -2714,8 +2793,12 @@ private fun KnobStrip(
             .background(Color(0xFF050505))
     ) {
         val wheelHeight = 170.dp
-        // Roda knob diletakkan tepat di tengah vertikal; ikon mode mengikuti di bawahnya
-        val wheelTop = ((maxHeight - wheelHeight) / 2).coerceAtLeast(30.dp)
+        // Tengah vertikal (default) atau menempel bawah, ikon mode selalu mengikuti di bawahnya
+        val wheelTop = if (centerWheel) {
+            ((maxHeight - wheelHeight) / 2).coerceAtLeast(30.dp)
+        } else {
+            (maxHeight - wheelHeight - 128.dp).coerceAtLeast(30.dp)
+        }
         val trackHeight = (wheelTop - 44.dp).coerceAtLeast(0.dp)
 
         // Ikon bulan di ujung atas
@@ -2887,6 +2970,7 @@ private fun VerticalKnobHud(
 @Composable
 private fun AiVoiceDock(
     messages: List<ChatMsg>,
+    compact: Boolean = false,
     listening: Boolean,
     showTextInput: Boolean,
     input: String,
@@ -2912,7 +2996,7 @@ private fun AiVoiceDock(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(min = 38.dp, max = 56.dp)) {
+        if (!compact) LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(min = 38.dp, max = 56.dp)) {
             itemsIndexed(messages.takeLast(4)) { _, msg ->
                 Text(
                     text = msg.text,
@@ -3056,6 +3140,7 @@ private fun FolderRow(
     count: Int,
     hasDot: Boolean,
     selected: Boolean,
+    verticalPad: Dp = 13.dp,
     onClick: () -> Unit
 ) {
     Row(
@@ -3064,7 +3149,7 @@ private fun FolderRow(
             .clip(RoundedCornerShape(6.dp))
             .background(if (selected) Color(0xFF171717) else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 13.dp),
+            .padding(horizontal = 10.dp, vertical = verticalPad),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(

@@ -49,7 +49,12 @@ data class LightOsPrefs(
     val focusUntil: Long = 0L,
     val focusSchedule: Boolean = false,
     val bottomLeft: String = "builtin|tool:notes",
-    val bottomRight: String = "action|all"
+    val bottomRight: String = "action|all",
+    val knobCenter: Boolean = true,
+    val foldersBottom: Boolean = true,
+    val clockSizeSp: Int = 38,
+    val rowPadDp: Int = 13,
+    val compactDock: Boolean = false
 )
 
 class LightOsStore(private val context: Context) {
@@ -85,6 +90,11 @@ class LightOsStore(private val context: Context) {
         val FOCUS_SCHEDULE = booleanPreferencesKey("focus_schedule")
         val BOTTOM_LEFT = stringPreferencesKey("bottom_left")
         val BOTTOM_RIGHT = stringPreferencesKey("bottom_right")
+        val KNOB_CENTER = booleanPreferencesKey("knob_center")
+        val FOLDERS_BOTTOM = booleanPreferencesKey("folders_bottom")
+        val CLOCK_SIZE_SP = intPreferencesKey("clock_size_sp")
+        val ROW_PAD_DP = intPreferencesKey("row_pad_dp")
+        val COMPACT_DOCK = booleanPreferencesKey("compact_dock")
     }
 
     val prefsFlow: Flow<LightOsPrefs> = context.lightOsDataStore.data.map { p ->
@@ -123,7 +133,12 @@ class LightOsStore(private val context: Context) {
             focusUntil = p[Keys.FOCUS_UNTIL] ?: 0L,
             focusSchedule = p[Keys.FOCUS_SCHEDULE] ?: false,
             bottomLeft = p[Keys.BOTTOM_LEFT] ?: "builtin|tool:notes",
-            bottomRight = p[Keys.BOTTOM_RIGHT] ?: "action|all"
+            bottomRight = p[Keys.BOTTOM_RIGHT] ?: "action|all",
+            knobCenter = p[Keys.KNOB_CENTER] ?: true,
+            foldersBottom = p[Keys.FOLDERS_BOTTOM] ?: true,
+            clockSizeSp = p[Keys.CLOCK_SIZE_SP] ?: 38,
+            rowPadDp = p[Keys.ROW_PAD_DP] ?: 13,
+            compactDock = p[Keys.COMPACT_DOCK] ?: false
         )
     }
 
@@ -211,6 +226,24 @@ class LightOsStore(private val context: Context) {
 
     suspend fun saveFocusUntil(until: Long) {
         context.lightOsDataStore.edit { it[Keys.FOCUS_UNTIL] = until }
+    }
+
+    suspend fun saveAppearance(
+        knobCenter: Boolean,
+        foldersBottom: Boolean,
+        clockSizeSp: Int,
+        rowPadDp: Int
+    ) {
+        context.lightOsDataStore.edit {
+            it[Keys.KNOB_CENTER] = knobCenter
+            it[Keys.FOLDERS_BOTTOM] = foldersBottom
+            it[Keys.CLOCK_SIZE_SP] = clockSizeSp
+            it[Keys.ROW_PAD_DP] = rowPadDp
+        }
+    }
+
+    suspend fun saveCompactDock(compact: Boolean) {
+        context.lightOsDataStore.edit { it[Keys.COMPACT_DOCK] = compact }
     }
 
     suspend fun saveBottomShortcuts(left: String, right: String) {
