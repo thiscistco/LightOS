@@ -207,6 +207,8 @@ fun LightOSApp() {
     var rowPadDp by remember { mutableIntStateOf(13) }
     var compactDock by remember { mutableStateOf(false) }
     var folderRows by remember { mutableIntStateOf(5) }
+    var expandedSetting by remember { mutableStateOf<String?>(null) }
+    var settingsTab by remember { mutableStateOf("all") } // all | display | function
     var shortcutSlot by remember { mutableIntStateOf(0) }
     var undoFolder by remember { mutableStateOf<FolderDef?>(null) }
     var undoFolderIndex by remember { mutableIntStateOf(0) }
@@ -655,6 +657,62 @@ fun LightOSApp() {
         ShortcutDef("action", "lock"),
         ShortcutDef("action", "settings")
     )
+
+    // Daftar opsi per baris: pilih langsung, tidak lagi menekan berulang
+    fun choiceOptions(title: String): List<String> = when (title) {
+        "Tinggi Grill Atas" -> listOf("140dp", "155dp", "165dp", "180dp")
+        "Posisi Knob" -> listOf("Kiri", "Kanan")
+        "Posisi Knob Vertikal" -> listOf("Tengah", "Bawah")
+        "Ukuran Jam" -> listOf("34sp", "38sp", "42sp", "46sp")
+        "Posisi Daftar Folder" -> listOf("Bawah", "Atas")
+        "Jarak Baris Folder" -> listOf("10dp", "13dp", "16dp")
+        "Jumlah Folder per Layar" -> listOf("4", "5", "6")
+        "Jeda Normal" -> listOf("3 detik", "5 detik", "10 detik")
+        "Jeda Mode Malam" -> listOf("5 detik", "10 detik", "15 detik")
+        else -> emptyList()
+    }
+
+    fun applyChoice(title: String, value: String) {
+        when (title) {
+            "Tinggi Grill Atas" -> {
+                val dp = value.removeSuffix("dp").toFloat()
+                grillHeight = dp.dp
+                scope.launch { store.saveGrillHeight(dp) }
+            }
+            "Posisi Knob" -> {
+                knobOnLeft = value == "Kiri"
+                scope.launch { store.saveKnobOnLeft(knobOnLeft) }
+            }
+            "Posisi Knob Vertikal" -> {
+                knobCenter = value == "Tengah"
+                saveAppearance()
+            }
+            "Ukuran Jam" -> {
+                clockSizeSp = value.removeSuffix("sp").toInt()
+                saveAppearance()
+            }
+            "Posisi Daftar Folder" -> {
+                foldersBottom = value == "Bawah"
+                saveAppearance()
+            }
+            "Jarak Baris Folder" -> {
+                rowPadDp = value.removeSuffix("dp").toInt()
+                saveAppearance()
+            }
+            "Jumlah Folder per Layar" -> {
+                folderRows = value.toInt()
+                scope.launch { store.saveFolderRows(folderRows) }
+            }
+            "Jeda Normal" -> {
+                pauseNormal = value.substringBefore(' ').toInt()
+                scope.launch { store.savePauseDurations(pauseNormal, pauseNight) }
+            }
+            "Jeda Mode Malam" -> {
+                pauseNight = value.substringBefore(' ').toInt()
+                scope.launch { store.savePauseDurations(pauseNormal, pauseNight) }
+            }
+        }
+    }
 
     fun saveAppearance() {
         scope.launch { store.saveAppearance(knobCenter, foldersBottom, clockSizeSp, rowPadDp) }
@@ -2258,26 +2316,82 @@ fun LightOSApp() {
                                 }
                             }
                             "settings" -> {
-                                val groups = listOf(
-                                    Triple("gesture", "Gestur & Tata Letak", "Ketuk 2× · geser"),
-                                    Triple("display", "Tampilan & Ergonomi", "Grill, knob"),
+                                val lookGroups = listOf(
+                                    Triple("display", "Tampilan & Ergonomi", "Grill, knob, jam"),
+                                    Triple("gesture", "Gestur & Tata Letak", "Ketuk 2× · geser")
+                                )
+                                val functionGroups = listOf(
                                     Triple("folders", "Folder & Aplikasi", "Urutan, sembunyikan"),
                                     Triple("focus", "Fokus & Jeda Sadar", "${if (nightMode) pauseNight else pauseNormal}d"),
                                     Triple("ai", "AI, Suara & Bahasa", if (voiceAi) "Suara" else "Mati"),
                                     Triple("defaults", "Launcher & Bawaan", if (isDefaultLauncher(context)) "Default" else "Belum"),
                                     Triple("perms", "Perizinan Sistem", "Izin & XOS")
                                 )
-                                LazyColumn {
-                                    itemsIndexed(groups) { _, g ->
-                                        ListRow(
-                                            label = g.second,
-                                            sub = g.third,
-                                            fontSize = 15,
-                                            onClick = {
-                                                settingsGroup = g.first
-                                                view = "settings-sub"
+                                fun openGroup(id: String) {
+                                    settingsGroup = id
+                                    expandedSetting = null
+                                    view = "settings-sub"
+                                }
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    // Pilih dulu mau mengatur tampilan atau fungsi
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 2.dp, vertical = 2.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        listOf(
+                                            "all" to "SEMUA",
+                                            "display" to "TAMPILAN",
+                                            "function" to "FUNGSI"
+                                        ).forEach { tab ->
+                                            val on = settingsTab == tab.first
+                                            Text(
+                                                text = tab.second,
+                                                color = if (on) LpColors.White else LpColors.Dim,
+                                                fontSize = 10.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                letterSpacing = 0.6.sp,
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(99.dp))
+                                                    .background(if (on) Color(0xFF171717) else Color.Transparent)
+                                                    .border(
+                                                        1.dp,
+                                                        if (on) Color(0xFF3A3A3D) else Color(0xFF1E1E20),
+                                                        RoundedCornerShape(99.dp)
+                                                    )
+                                                    .clickable {
+                                                        settingsTab = tab.first
+                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    }
+                                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    LazyColumn(modifier = Modifier.weight(1f)) {
+                                        if (settingsTab != "function") {
+                                            item { MonoSectionLabel("DESAIN & TAMPILAN") }
+                                            itemsIndexed(lookGroups) { _, g ->
+                                                ListRow(
+                                                    label = g.second,
+                                                    sub = g.third,
+                                                    fontSize = 15,
+                                                    onClick = { openGroup(g.first) }
+                                                )
                                             }
-                                        )
+                                        }
+                                        if (settingsTab != "display") {
+                                            item { MonoSectionLabel("FUNGSI LAUNCHER") }
+                                            itemsIndexed(functionGroups) { _, g ->
+                                                ListRow(
+                                                    label = g.second,
+                                                    sub = g.third,
+                                                    fontSize = 15,
+                                                    onClick = { openGroup(g.first) }
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -2310,7 +2424,8 @@ fun LightOSApp() {
                                         "Jarak Baris Folder" to "${rowPadDp}dp",
                                         "Jumlah Folder per Layar" to "$folderRows",
                                         "Mode Tidur / Malam" to if (nightMode) "Aktif" else "Mati",
-                                        "Mode Malam Otomatis" to if (autoNight) "22:00–06:00" else "Mati"
+                                        "Mode Malam Otomatis" to if (autoNight) "22:00–06:00" else "Mati",
+                                        "Kembalikan Tampilan Awal" to "Reset"
                                     )
                                     "folders" -> listOf(
                                         "Tata Letak & Urutan" to "Ubah",
@@ -2355,6 +2470,22 @@ fun LightOSApp() {
                                     )
                                 }
                                 Column(modifier = Modifier.fillMaxSize()) {
+                                Text(
+                                    text = when (settingsGroup) {
+                                        "gesture" -> "GESTUR & TATA LETAK"
+                                        "display" -> "TAMPILAN & ERGONOMI"
+                                        "folders" -> "FOLDER & APLIKASI"
+                                        "focus" -> "FOKUS & JEDA SADAR"
+                                        "ai" -> "AI, SUARA & BAHASA"
+                                        "defaults" -> "LAUNCHER & BAWAAN"
+                                        else -> "PERIZINAN SISTEM"
+                                    },
+                                    color = LpColors.White,
+                                    fontSize = 10.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    letterSpacing = 0.8.sp,
+                                    modifier = Modifier.padding(start = 10.dp, bottom = 6.dp)
+                                )
                                 if (settingsGroup == "display") {
                                     LivePreviewPanel(
                                         clockSizeSp = clockSizeSp,
@@ -2364,14 +2495,33 @@ fun LightOSApp() {
                                         knobCenter = knobCenter,
                                         knobOnLeft = knobOnLeft,
                                         compactDock = compactDock,
-                                        showBars = showBars
+                                        showBars = showBars,
+                                        compact = expandedSetting != null
                                     )
-                                    Spacer(Modifier.height(8.dp))
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        text = "KETUK BARIS ▾ LALU PILIH LANGSUNG",
+                                        color = LpColors.Dim,
+                                        fontSize = 8.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        letterSpacing = 0.5.sp,
+                                        modifier = Modifier.padding(start = 10.dp, bottom = 6.dp)
+                                    )
                                 }
                                 LazyColumn(modifier = Modifier.weight(1f)) {
                                     itemsIndexed(rows) { _, r ->
-                                        ListRow(label = r.first, sub = r.second, fontSize = 14, onClick = {
-                                            when (r.first) {
+                                        val opts = choiceOptions(r.first)
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                        ListRow(
+                                            label = r.first,
+                                            sub = if (opts.isEmpty()) r.second else "${r.second}  ▾",
+                                            fontSize = 14,
+                                            onClick = {
+                                            if (opts.isNotEmpty()) {
+                                                expandedSetting = if (expandedSetting == r.first) null else r.first
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            } else {
+                                              when (r.first) {
                                                 "Pintasan Kiri (bawah)" -> {
                                                     shortcutTarget = "left"
                                                     view = "shortcut-pick"
@@ -2433,6 +2583,24 @@ fun LightOSApp() {
                                                         else -> 10
                                                     }
                                                     saveAppearance()
+                                                }
+                                                "Kembalikan Tampilan Awal" -> {
+                                                    grillHeight = 165.dp
+                                                    knobOnLeft = true
+                                                    knobCenter = true
+                                                    foldersBottom = true
+                                                    clockSizeSp = 38
+                                                    rowPadDp = 13
+                                                    folderRows = 5
+                                                    compactDock = false
+                                                    expandedSetting = null
+                                                    saveAppearance()
+                                                    scope.launch {
+                                                        store.saveGrillHeight(165f)
+                                                        store.saveKnobOnLeft(true)
+                                                        store.saveFolderRows(5)
+                                                        store.saveCompactDock(false)
+                                                    }
                                                 }
                                                 "Jumlah Folder per Layar" -> {
                                                     folderRows = when (folderRows) {
@@ -2543,7 +2711,46 @@ fun LightOSApp() {
                                                 }
                                                 "Diagnostik" -> view = "diagnostics"
                                             }
-                                        })
+                                            }
+                                            }
+                                        )
+                                        // Opsi tampil tepat di bawah baris: satu ketuk langsung dipakai
+                                        if (opts.isNotEmpty() && expandedSetting == r.first) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(start = 14.dp, end = 8.dp, bottom = 8.dp)
+                                            ) {
+                                                opts.forEach { opt ->
+                                                    val active = opt == r.second
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .clip(RoundedCornerShape(5.dp))
+                                                            .background(if (active) Color(0xFF141416) else Color.Transparent)
+                                                            .clickable {
+                                                                applyChoice(r.first, opt)
+                                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                            }
+                                                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Text(
+                                                            text = opt,
+                                                            color = if (active) LpColors.White else LpColors.Gray,
+                                                            fontSize = 13.sp
+                                                        )
+                                                        Text(
+                                                            text = if (active) "●" else "",
+                                                            color = LpColors.White,
+                                                            fontSize = 8.sp
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        }
                                     }
                                 }
                                 }
@@ -3471,6 +3678,7 @@ private fun LivePreviewPanel(
     knobOnLeft: Boolean,
     compactDock: Boolean,
     showBars: Boolean,
+    compact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -3502,7 +3710,7 @@ private fun LivePreviewPanel(
             )
         }
         Spacer(Modifier.height(6.dp))
-        Row(modifier = Modifier.fillMaxWidth().height(102.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().height(if (compact) 82.dp else 102.dp)) {
             if (knobOnLeft) MiniKnobRail(knobCenter = knobCenter)
             MiniHomeCanvas(
                 clockSizeSp = clockSizeSp,

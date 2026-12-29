@@ -1,5 +1,12 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Progres Terbaru (Pilih manual, tab Tampilan/Fungsi, reset tampilan)
+- **Tanpa siklus lagi:** baris pengaturan yang punya beberapa nilai kini menampilkan `▾`; sekali ketuk langsung membuka daftar opsinya tepat di bawah baris (`140dp / 155dp / 165dp / 180dp`, `34sp / 38sp / 42sp / 46sp`, `10 / 13 / 16dp`, `4 / 5 / 6 folder`, `3 / 5 / 10 detik`, dan seterusnya). Nilai aktif ditandai `●`, satu ketuk langsung dipakai — tidak perlu menekan berulang sampai nilai yang diinginkan lewat.
+- **Semua penerapan langsung (`applyChoice`)** menulis ke DataStore saat itu juga, jadi hasilnya bertahan setelah reboot. Pratinjau langsung di grup Tampilan tetap terlihat sambil memilih (tingginya mengecil otomatis supaya daftar opsi muat).
+- **Dua kategori pengaturan:** chip `SEMUA · TAMPILAN · FUNGSI` di puncak Pengaturan dengan judul bagian **DESAIN & TAMPILAN** (Tampilan & Ergonomi, Gestur & Tata Letak) dan **FUNGSI LAUNCHER** (Folder, Fokus, AI, Launcher & Bawaan, Perizinan). Sekali ketuk untuk fokus ke bagian yang sedang diatur.
+- **Judul grup + petunjuk** di setiap sub-pengaturan (`TAMPILAN & ERGONOMI`, `FOKUS & JEDA SADAR`, …) dan petunjuk `KETUK BARIS ▾ LALU PILIH LANGSUNG`.
+- **`Kembalikan Tampilan Awal`:** satu baris untuk mengembalikan grill 165dp, knob kiri–tengah, daftar folder rata bawah, jam 38sp, jarak baris 13dp, 5 folder/layar, dan AI dock penuh.
+
 ## Progres Terbaru (Pratinjau langsung, folder per layar, HUD ikut knob, zona gestur 36dp)
 - **Pratinjau Langsung:** grup `Pengaturan → Tampilan & Ergonomi` kini punya kartu **PRATINJAU / LANGSUNG** di atas daftar. Miniatur beranda (±30% skala) langsung berubah saat `Posisi Knob Vertikal`, `Ukuran Jam`, `Posisi Daftar Folder`, `Jarak Baris Folder`, `Jumlah Folder per Layar`, `AI Dock Ringkas`, dan `Bar Baterai & Hari` diubah — tidak perlu kembali ke beranda untuk mengecek.
 - **`Jumlah Folder per Layar` (4/5/6):** tinggi tiap baris folder = `tinggi area / jumlah` (dibatasi 44–96dp), jadi 4 folder tampil lega dan 6 folder tampil padat. Karena daftar bisa melebihi satu layar, pemilihan lewat knob **otomatis menggeser daftar** hanya bila folder terpilih tidak terlihat.
