@@ -1,5 +1,12 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Progres Terbaru (Impor JSON, Voice+, Wizard Izin, Level Blokir, Diagnostik)
+- **Pulihkan dari JSON:** `Pengaturan → Perizinan Sistem → Pulihkan dari JSON` — tempel teks atau pilih file (`ACTION_OPEN_DOCUMENT`), lalu seluruh konfigurasi (catatan, folder, pintasan, label, hidden, app terjeda, preferensi) dipulihkan dan disimpan ke DataStore.
+- **Perintah suara lebih luas:** `buka <app>`, `cari <kata>`, `volume <0-100>`, `kunci`, `senter`, `mode malam` (selain catat/timer/catatan/kalkulator/beranda).
+- **Wizard izin sekali jalan:** layar `SIAPKAN LIGHTOS` saat pertama dibuka (Launcher Default, Aksesibilitas, Admin, Notifikasi, Usage Access, Kalender, Mikrofon, Baterai XOS) + bisa dibuka ulang lewat `Panduan Izin`.
+- **Level App Terjeda:** tiap aplikasi kini 3 tingkat — `BEBAS → JEDA → BLOKIR`. Aplikasi BLOKIR menampilkan layar blokir dengan opsi "Buka (jeda)".
+- **Diagnostik:** halaman baru berisi status semua subsistem (launcher default, A11y service hidup, admin, notifikasi masuk, usage, screen time, kalender, agenda, mikrofon, speech engine, keyboard, baterai XOS).
+
 ## Progres Terbaru (Kalender, Voice AI, Pengaturan fungsional)
 - **Fokus Hari Ini dari Kalender:** `readNextCalendarEvent()` (`CalendarContract.Instances`, izin `READ_CALENDAR` runtime). Tanpa izin → "Kalender belum diizinkan".
 - **AI Voice nyata:** `VoiceInput.kt` (`SpeechRecognizer`, `id-ID`, partial results) memakai pola tahan-untuk-bicara; hasil ucapan langsung dijalankan lewat `runAiCommand` (catat / timer / catatan / kalkulator / beranda).

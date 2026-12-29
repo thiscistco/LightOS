@@ -1796,7 +1796,7 @@
             rows: [
               ['Jeda Normal', '5 detik'],
               ['Jeda Mode Malam', '10 detik'],
-              ['App Terjeda', 'WA, IG, YT'],
+              ['App Terjeda', '3 level'],
               ['Batas Harian', 'Nonaktif']
             ]
           },
@@ -1820,14 +1820,17 @@
           perms: {
             title: 'Perizinan Sistem',
             rows: [
-              ['Ubah Cahaya', 'Aktif'],
-              ['Volume / DND', 'Aktif'],
-              ['Akses Notifikasi', 'Perlu izin'],
-              ['Usage Access', 'Perlu izin'],
-              ['Mikrofon (AI)', 'Aktif'],
-              ['Senter / Kamera', 'Aktif'],
-              ['Baterai XOS', 'Pengecualian'],
-              ['Cadangkan (JSON)', 'Ekspor/Impor']
+              ['Ubah Cahaya', 'AKTIF'],
+              ['Volume / DND', 'AKTIF'],
+              ['Akses Notifikasi', 'AKTIF'],
+              ['Usage Access', 'AKTIF'],
+              ['Kalender (Fokus)', 'Belum'],
+              ['Mikrofon (AI)', 'AKTIF'],
+              ['Baterai XOS', 'Belum'],
+              ['Panduan Izin', 'Buka ulang'],
+              ['Diagnostik', 'Cek sistem'],
+              ['Cadangkan (JSON)', 'Bagikan'],
+              ['Pulihkan dari JSON', 'Impor']
             ]
           }
         }[state.settingsGroup] || { title: 'Pengaturan', rows: [] };
