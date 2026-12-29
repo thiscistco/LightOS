@@ -1201,152 +1201,9 @@ fun LightOSApp() {
 
     val contentAlpha = if (nightMode) 0.72f else 1f
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(LpColors.Black)
-    ) {
-        // 1. TOP SPEAKER GRILL (no text labels; double-tap = Home, long-press = Torch)
-        TopSpeakerGrill(
-            height = grillHeight,
-            showBars = showBars,
-            notifActive = !focusActive && NotifBus.counts.isNotEmpty(),
-            batteryPct = batteryPct,
-            dayProgress = dayProgress,
-            onDoubleTap = { goHome() },
-            onLongPress = {
-                torchOn = !torchOn
-                toggleTorch(context, torchOn)
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            }
-        )
-
-        // 2. MIDDLE ACTIVE ZONE + LEFT/RIGHT KNOB STRIP
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .background(LpColors.Black)
-        ) {
-            if (knobOnLeft) {
-                KnobStrip(
-                    centerWheel = knobCenter,
-                    knobMode = knobMode,
-                    knobOffset = knobOffset,
-                    nightMode = nightMode,
-                    onToggleNight = { nightMode = !nightMode },
-                    onSelectMode = { knobMode = it },
-                    onOpenSettings = { view = if (view == "settings") "home" else "settings" },
-                    onSettingsLongPress = { openLayoutEditor() },
-                    onScrollDelta = ::handleKnobDelta,
-                    onTap = ::handleKnobTap
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .alpha(contentAlpha)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 20.dp, vertical = 14.dp)
-                ) {
-                    // Area atas hanya untuk dibaca (tanpa gestur) — gestur dipindah ke bawah
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        Column {
-                    // Status row: Clock vertically centered against Date + Battery/Screen Time
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = clockText,
-                            color = LpColors.White,
-                            fontSize = clockSizeSp.sp,
-                            fontWeight = FontWeight.Light,
-                            letterSpacing = (-(clockSizeSp * 0.042f)).sp
-                        )
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                text = dateText,
-                                color = LpColors.Gray,
-                                fontSize = 11.sp
-                            )
-                            Text(
-                                text = if (screenTimeText.isEmpty()) "$batteryPct% · —" else "$batteryPct% · $screenTimeText",
-                                color = LpColors.Dim,
-                                fontSize = 10.sp,
-                                fontFamily = FontFamily.Monospace
-                            )
-                        }
-                    }
-
-                    // 1-line Fokus Hari Ini (dari Kalender)
-                    Text(
-                        text = when {
-                            !calendarAccess -> "Kalender belum diizinkan"
-                            focusLine.isEmpty() -> "Tidak ada agenda hari ini"
-                            else -> focusLine
-                        },
-                        color = LpColors.Dim,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        letterSpacing = 0.3.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(bottom = if (focusActive) 6.dp else 10.dp)
-                    )
-
-                    if (focusActive) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = when {
-                                    focusRemainingMin > 0 -> "● FOKUS $focusRemainingMin mnt"
-                                    else -> "● FOKUS MALAM"
-                                },
-                                color = LpColors.White,
-                                fontSize = 10.sp,
-                                fontFamily = FontFamily.Monospace,
-                                letterSpacing = 0.5.sp
-                            )
-                            Text(
-                                text = "AKHIRI",
-                                color = LpColors.Dim,
-                                fontSize = 9.sp,
-                                fontFamily = FontFamily.Monospace,
-                                letterSpacing = 0.5.sp,
-                                modifier = Modifier
-                                    .clickable { stopFocus() }
-                                    .padding(start = 10.dp)
-                            )
-                        }
-                    }
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(Color(0xFF141414))
-                    )
-                    Spacer(Modifier.height(10.dp))
-
-                    // Main view area
-                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        when (view) {
+    // Layar-layar simple dipisah ke lambda komposit sendiri (batas 64 KB per method)
+    val contentSimple: @Composable () -> Unit = {
+        when (view) {
                             "home" -> {
                                 val folderListState = rememberLazyListState()
                                 // Knob bisa memilih folder di luar layar → geser hanya bila perlu
@@ -1402,6 +1259,369 @@ fun LightOSApp() {
                                   }
                                 }
                             }
+                            "folder-pick" -> {
+                                val def = foldersDef.firstOrNull { it.id == editFolderId }
+                                if (def == null) {
+                                    LaunchedEffect(Unit) { view = "layout" }
+                                } else {
+                                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                        item { MonoSectionLabel("BAWAAN LIGHTOS") }
+                                        itemsIndexed(HomeLayout.builtInTokens) { _, pair ->
+                                            val on = def.items.contains(pair.first)
+                                            ToggleRow(
+                                                label = pair.second.name,
+                                                on = on,
+                                                onClick = { toggleToken(def, pair.first) }
+                                            )
+                                        }
+                                        item { MonoSectionLabel("APLIKASI TERPASANG") }
+                                        itemsIndexed(installedApps) { _, app ->
+                                            ToggleRow(
+                                                label = customLabels[app.packageName] ?: app.name,
+                                                on = folderMap[app.packageName] == def.id,
+                                                onClick = { togglePackage(def, app.packageName) }
+                                            )
+                                        }
+                                        item { Spacer(Modifier.height(12.dp)) }
+                                    }
+                                }
+                            }
+                            "folder" -> {
+                                val apps = currentFolder?.apps ?: emptyList()
+                                LazyColumn {
+                                    itemsIndexed(apps) { idx, app ->
+                                        ListRow(
+                                            label = app.name,
+                                            sub = app.note,
+                                            hasDot = showNotifDots && !focusActive && app.packageName.isNotEmpty() &&
+                                                (NotifBus.counts[app.packageName] ?: 0) > 0,
+                                            selected = idx == selectedIndex,
+                                            onClick = { openEntry(app) },
+                                            onLongClick = if (app.packageName.isNotEmpty()) {
+                                                {
+                                                    previousView = "folder"
+                                                    selectedAppForMenu = app
+                                                    renameDraft = app.name
+                                                    showRenameInput = false
+                                                    showFolderPicker = false
+                                                    view = "app-menu"
+                                                }
+                                            } else null
+                                        )
+                                    }
+                                }
+                            }
+                            "all" -> {
+                                val filtered = installedApps
+                                    .filter { !hiddenPackages.contains(it.packageName) }
+                                    .map { decorateApp(it) }
+                                    .filter { it.name.contains(searchQuery, ignoreCase = true) }
+                                Column {
+                                    BasicTextField(
+                                        value = searchQuery,
+                                        onValueChange = {
+                                            searchQuery = it
+                                            selectedIndex = 0
+                                        },
+                                        textStyle = TextStyle(color = LpColors.White, fontSize = 14.sp),
+                                        cursorBrush = SolidColor(LpColors.White),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(Color(0xFF0D0D0D), RoundedCornerShape(6.dp))
+                                            .border(1.dp, LpColors.Border, RoundedCornerShape(6.dp))
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        decorationBox = { inner ->
+                                            if (searchQuery.isEmpty()) {
+                                                Text("Cari aplikasi...", color = LpColors.Dim, fontSize = 14.sp)
+                                            }
+                                            inner()
+                                        }
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    LazyColumn {
+                                        itemsIndexed(filtered) { idx, app ->
+                                            ListRow(
+                                                label = app.name,
+                                                sub = app.note,
+                                                selected = idx == selectedIndex,
+                                                fontSize = 17,
+                                                onClick = { openEntry(app) },
+                                                onLongClick = {
+                                                    selectedAppForMenu = app
+                                                    renameDraft = app.name
+                                                    showRenameInput = false
+                                                    showFolderPicker = false
+                                                    view = "app-menu"
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            "app-menu" -> {
+                                val app = selectedAppForMenu
+                                if (app != null) {
+                                    val isHidden = hiddenPackages.contains(app.packageName)
+                                    val isDistract = distractPackages.contains(app.packageName)
+                                    Column(modifier = Modifier.fillMaxSize()) {
+                                        Text(
+                                            app.name.uppercase(Locale("id", "ID")),
+                                            color = LpColors.Dim,
+                                            fontSize = 10.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            modifier = Modifier.padding(bottom = 8.dp)
+                                        )
+                                        if (showFolderPicker) {
+                                            listOf(
+                                                "komunikasi" to "Komunikasi",
+                                                "alat" to "Alat",
+                                                "media" to "Media",
+                                                "lainnya" to "Lainnya",
+                                                "" to "Hapus dari Folder"
+                                            ).forEach { (fid, fname) ->
+                                                ListRow(label = fname, sub = "", fontSize = 16, onClick = {
+                                                    val next = folderMap.toMutableMap()
+                                                    if (fid.isEmpty()) next.remove(app.packageName)
+                                                    else next[app.packageName] = fid
+                                                    folderMap = next
+                                                    scope.launch { store.saveFolderMap(next) }
+                                                    showFolderPicker = false
+                                                    view = "home"
+                                                })
+                                            }
+                                        } else if (showRenameInput) {
+                                            BasicTextField(
+                                                value = renameDraft,
+                                                onValueChange = { renameDraft = it },
+                                                textStyle = TextStyle(color = LpColors.White, fontSize = 15.sp),
+                                                cursorBrush = SolidColor(LpColors.White),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .background(Color(0xFF0D0D0D), RoundedCornerShape(6.dp))
+                                                    .border(1.dp, LpColors.Border, RoundedCornerShape(6.dp))
+                                                    .padding(10.dp)
+                                            )
+                                            Spacer(Modifier.height(10.dp))
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                MonoButton("Simpan", filled = true) {
+                                                    val next = customLabels.toMutableMap()
+                                                    if (renameDraft.isBlank()) next.remove(app.packageName)
+                                                    else next[app.packageName] = renameDraft.trim()
+                                                    customLabels = next
+                                                    scope.launch { store.saveCustomLabels(next) }
+                                                    showRenameInput = false
+                                                    view = "all"
+                                                }
+                                                MonoButton("Batal", filled = false) { showRenameInput = false }
+                                            }
+                                        } else {
+                                            LazyColumn {
+                                                item {
+                                                    ListRow(label = "Tambah / Pindah ke Folder", sub = "", fontSize = 16) {
+                                                        showFolderPicker = true
+                                                    }
+                                                    ListRow(label = "Ubah Nama", sub = "", fontSize = 16) {
+                                                        showRenameInput = true
+                                                    }
+                                                    ListRow(
+                                                        label = if (isHidden) "Tampilkan Kembali" else "Sembunyikan (PIN)",
+                                                        sub = "",
+                                                        fontSize = 16
+                                                    ) {
+                                                        val next = hiddenPackages.toMutableSet()
+                                                        if (isHidden) next.remove(app.packageName) else next.add(app.packageName)
+                                                        hiddenPackages = next
+                                                        scope.launch { store.saveHiddenPackages(next) }
+                                                        view = "all"
+                                                    }
+                                                    ListRow(
+                                                        label = if (isDistract) "Matikan Jeda Sadar" else "Aktifkan Jeda Sadar",
+                                                        sub = "",
+                                                        fontSize = 16
+                                                    ) {
+                                                        val next = distractPackages.toMutableSet()
+                                                        if (isDistract) next.remove(app.packageName) else next.add(app.packageName)
+                                                        distractPackages = next
+                                                        scope.launch { store.saveDistractPackages(next) }
+                                                        view = "all"
+                                                    }
+                                                    ListRow(label = "Info Aplikasi", sub = "", fontSize = 16) {
+                                                        openAppInfo(context, app.packageName)
+                                                    }
+                                                    ListRow(label = "Hapus Aplikasi", sub = "Uninstall", fontSize = 16) {
+                                                        uninstallApp(context, app.packageName)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            "pause" -> {
+                                Column(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        "JEDA SADAR",
+                                        color = LpColors.Dim,
+                                        fontSize = 10.sp,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    Text(
+                                        if (pauseRemaining > 0) "$pauseRemaining" else "•",
+                                        color = LpColors.White,
+                                        fontSize = 48.sp,
+                                        fontWeight = FontWeight.Light,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    Text(
+                                        if (pauseApp == null) "Tarik napas sejenak."
+                                        else "Tarik napas sejenak. Ingin membuka ${pauseApp?.name}?",
+                                        color = LpColors.Gray,
+                                        fontSize = 13.sp,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(Modifier.height(14.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        MonoButton("Kembali", filled = true) { goHome() }
+                                        MonoButton("Lanjut", filled = false, enabled = pauseRemaining == 0) {
+                                            pauseApp?.packageName?.let {
+                                                if (it.isNotEmpty()) launchApp(context, it)
+                                            }
+                                            goHome()
+                                        }
+                                    }
+                                }
+                            }
+                            "notes" -> {
+                                BasicTextField(
+                                    value = noteText,
+                                    onValueChange = {
+                                        noteText = it
+                                        scope.launch { store.saveNote(it) }
+                                    },
+                                    textStyle = TextStyle(color = LpColors.White, fontSize = 14.sp, lineHeight = 20.sp),
+                                    cursorBrush = SolidColor(LpColors.White),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color(0xFF080808), RoundedCornerShape(6.dp))
+                                        .border(1.dp, LpColors.Border, RoundedCornerShape(6.dp))
+                                        .padding(10.dp)
+                                )
+                            }
+                            "calc" -> {
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    Text(
+                                        calcVal,
+                                        color = LpColors.White,
+                                        fontSize = 30.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        textAlign = TextAlign.End,
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                                    )
+                                    val rows = listOf(
+                                        listOf("7", "8", "9", "÷"),
+                                        listOf("4", "5", "6", "×"),
+                                        listOf("1", "2", "3", "−"),
+                                        listOf("0", ".", "=", "+")
+                                    )
+                                    rows.forEach { row ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            row.forEach { key ->
+                                                Box(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .padding(vertical = 3.dp)
+                                                        .background(Color(0xFF101010), RoundedCornerShape(6.dp))
+                                                        .border(1.dp, LpColors.Border, RoundedCornerShape(6.dp))
+                                                        .clickable {
+                                                            calcVal = if (key == "=") evalSimple(calcVal)
+                                                            else if (calcVal == "0" || calcVal == "Error") key
+                                                            else calcVal + key
+                                                        }
+                                                        .padding(vertical = 12.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(key, color = LpColors.White, fontFamily = FontFamily.Monospace)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            "timer" -> {
+                                val mm = (timerSeconds / 60).toString().padStart(2, '0')
+                                val ss = (timerSeconds % 60).toString().padStart(2, '0')
+                                Column(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        "$mm:$ss",
+                                        color = LpColors.White,
+                                        fontSize = 46.sp,
+                                        fontWeight = FontWeight.Light,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                    Spacer(Modifier.height(14.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        MonoButton(if (timerRunning) "Jeda" else "Mulai", filled = true) {
+                                            timerRunning = !timerRunning
+                                        }
+                                        MonoButton("+1 mnt", filled = false) { timerSeconds += 60 }
+                                    }
+                                }
+                            }
+                            "blocked" -> {
+                                Column(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        "DIBLOKIR",
+                                        color = LpColors.Dim,
+                                        fontSize = 10.sp,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        blockedApp?.name ?: "Aplikasi",
+                                        color = LpColors.White,
+                                        fontSize = 22.sp,
+                                        letterSpacing = (-0.4).sp
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        "Aplikasi ini kamu blokir lewat Jeda Sadar.",
+                                        color = LpColors.Gray,
+                                        fontSize = 12.sp,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(Modifier.height(14.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        MonoButton("Kembali", filled = true) { goHome() }
+                                        MonoButton("Buka (jeda)", filled = false) {
+                                            pauseApp = blockedApp
+                                            view = "pause"
+                                        }
+                                    }
+                                }
+                            }
+        }
+    }
+
+    // Layar-layar editor dipisah ke lambda komposit sendiri (batas 64 KB per method)
+    val contentEditor: @Composable () -> Unit = {
+        when (view) {
                             "layout" -> {
                                 LazyColumn(modifier = Modifier.fillMaxSize()) {
                                     item {
@@ -1658,58 +1878,6 @@ fun LightOSApp() {
                                     }
                                 }
                             }
-                            "folder-pick" -> {
-                                val def = foldersDef.firstOrNull { it.id == editFolderId }
-                                if (def == null) {
-                                    LaunchedEffect(Unit) { view = "layout" }
-                                } else {
-                                    LazyColumn(modifier = Modifier.fillMaxSize()) {
-                                        item { MonoSectionLabel("BAWAAN LIGHTOS") }
-                                        itemsIndexed(HomeLayout.builtInTokens) { _, pair ->
-                                            val on = def.items.contains(pair.first)
-                                            ToggleRow(
-                                                label = pair.second.name,
-                                                on = on,
-                                                onClick = { toggleToken(def, pair.first) }
-                                            )
-                                        }
-                                        item { MonoSectionLabel("APLIKASI TERPASANG") }
-                                        itemsIndexed(installedApps) { _, app ->
-                                            ToggleRow(
-                                                label = customLabels[app.packageName] ?: app.name,
-                                                on = folderMap[app.packageName] == def.id,
-                                                onClick = { togglePackage(def, app.packageName) }
-                                            )
-                                        }
-                                        item { Spacer(Modifier.height(12.dp)) }
-                                    }
-                                }
-                            }
-                            "folder" -> {
-                                val apps = currentFolder?.apps ?: emptyList()
-                                LazyColumn {
-                                    itemsIndexed(apps) { idx, app ->
-                                        ListRow(
-                                            label = app.name,
-                                            sub = app.note,
-                                            hasDot = showNotifDots && !focusActive && app.packageName.isNotEmpty() &&
-                                                (NotifBus.counts[app.packageName] ?: 0) > 0,
-                                            selected = idx == selectedIndex,
-                                            onClick = { openEntry(app) },
-                                            onLongClick = if (app.packageName.isNotEmpty()) {
-                                                {
-                                                    previousView = "folder"
-                                                    selectedAppForMenu = app
-                                                    renameDraft = app.name
-                                                    showRenameInput = false
-                                                    showFolderPicker = false
-                                                    view = "app-menu"
-                                                }
-                                            } else null
-                                        )
-                                    }
-                                }
-                            }
                             "folder-add" -> {
                                 val targetFolder = currentFolder
                                 if (targetFolder != null) {
@@ -1735,670 +1903,12 @@ fun LightOSApp() {
                                     }
                                 }
                             }
-                            "all" -> {
-                                val filtered = installedApps
-                                    .filter { !hiddenPackages.contains(it.packageName) }
-                                    .map { decorateApp(it) }
-                                    .filter { it.name.contains(searchQuery, ignoreCase = true) }
-                                Column {
-                                    BasicTextField(
-                                        value = searchQuery,
-                                        onValueChange = {
-                                            searchQuery = it
-                                            selectedIndex = 0
-                                        },
-                                        textStyle = TextStyle(color = LpColors.White, fontSize = 14.sp),
-                                        cursorBrush = SolidColor(LpColors.White),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(Color(0xFF0D0D0D), RoundedCornerShape(6.dp))
-                                            .border(1.dp, LpColors.Border, RoundedCornerShape(6.dp))
-                                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                                        decorationBox = { inner ->
-                                            if (searchQuery.isEmpty()) {
-                                                Text("Cari aplikasi...", color = LpColors.Dim, fontSize = 14.sp)
-                                            }
-                                            inner()
-                                        }
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                    LazyColumn {
-                                        itemsIndexed(filtered) { idx, app ->
-                                            ListRow(
-                                                label = app.name,
-                                                sub = app.note,
-                                                selected = idx == selectedIndex,
-                                                fontSize = 17,
-                                                onClick = { openEntry(app) },
-                                                onLongClick = {
-                                                    selectedAppForMenu = app
-                                                    renameDraft = app.name
-                                                    showRenameInput = false
-                                                    showFolderPicker = false
-                                                    view = "app-menu"
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            "app-menu" -> {
-                                val app = selectedAppForMenu
-                                if (app != null) {
-                                    val isHidden = hiddenPackages.contains(app.packageName)
-                                    val isDistract = distractPackages.contains(app.packageName)
-                                    Column(modifier = Modifier.fillMaxSize()) {
-                                        Text(
-                                            app.name.uppercase(Locale("id", "ID")),
-                                            color = LpColors.Dim,
-                                            fontSize = 10.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            modifier = Modifier.padding(bottom = 8.dp)
-                                        )
-                                        if (showFolderPicker) {
-                                            listOf(
-                                                "komunikasi" to "Komunikasi",
-                                                "alat" to "Alat",
-                                                "media" to "Media",
-                                                "lainnya" to "Lainnya",
-                                                "" to "Hapus dari Folder"
-                                            ).forEach { (fid, fname) ->
-                                                ListRow(label = fname, sub = "", fontSize = 16, onClick = {
-                                                    val next = folderMap.toMutableMap()
-                                                    if (fid.isEmpty()) next.remove(app.packageName)
-                                                    else next[app.packageName] = fid
-                                                    folderMap = next
-                                                    scope.launch { store.saveFolderMap(next) }
-                                                    showFolderPicker = false
-                                                    view = "home"
-                                                })
-                                            }
-                                        } else if (showRenameInput) {
-                                            BasicTextField(
-                                                value = renameDraft,
-                                                onValueChange = { renameDraft = it },
-                                                textStyle = TextStyle(color = LpColors.White, fontSize = 15.sp),
-                                                cursorBrush = SolidColor(LpColors.White),
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .background(Color(0xFF0D0D0D), RoundedCornerShape(6.dp))
-                                                    .border(1.dp, LpColors.Border, RoundedCornerShape(6.dp))
-                                                    .padding(10.dp)
-                                            )
-                                            Spacer(Modifier.height(10.dp))
-                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                MonoButton("Simpan", filled = true) {
-                                                    val next = customLabels.toMutableMap()
-                                                    if (renameDraft.isBlank()) next.remove(app.packageName)
-                                                    else next[app.packageName] = renameDraft.trim()
-                                                    customLabels = next
-                                                    scope.launch { store.saveCustomLabels(next) }
-                                                    showRenameInput = false
-                                                    view = "all"
-                                                }
-                                                MonoButton("Batal", filled = false) { showRenameInput = false }
-                                            }
-                                        } else {
-                                            LazyColumn {
-                                                item {
-                                                    ListRow(label = "Tambah / Pindah ke Folder", sub = "", fontSize = 16) {
-                                                        showFolderPicker = true
-                                                    }
-                                                    ListRow(label = "Ubah Nama", sub = "", fontSize = 16) {
-                                                        showRenameInput = true
-                                                    }
-                                                    ListRow(
-                                                        label = if (isHidden) "Tampilkan Kembali" else "Sembunyikan (PIN)",
-                                                        sub = "",
-                                                        fontSize = 16
-                                                    ) {
-                                                        val next = hiddenPackages.toMutableSet()
-                                                        if (isHidden) next.remove(app.packageName) else next.add(app.packageName)
-                                                        hiddenPackages = next
-                                                        scope.launch { store.saveHiddenPackages(next) }
-                                                        view = "all"
-                                                    }
-                                                    ListRow(
-                                                        label = if (isDistract) "Matikan Jeda Sadar" else "Aktifkan Jeda Sadar",
-                                                        sub = "",
-                                                        fontSize = 16
-                                                    ) {
-                                                        val next = distractPackages.toMutableSet()
-                                                        if (isDistract) next.remove(app.packageName) else next.add(app.packageName)
-                                                        distractPackages = next
-                                                        scope.launch { store.saveDistractPackages(next) }
-                                                        view = "all"
-                                                    }
-                                                    ListRow(label = "Info Aplikasi", sub = "", fontSize = 16) {
-                                                        openAppInfo(context, app.packageName)
-                                                    }
-                                                    ListRow(label = "Hapus Aplikasi", sub = "Uninstall", fontSize = 16) {
-                                                        uninstallApp(context, app.packageName)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            "hidden-pin" -> {
-                                Column(
-                                    modifier = Modifier.fillMaxSize(),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Text(
-                                        if (pinPurpose == "change") "PIN BARU (4 ANGKA)" else "MASUKKAN PIN",
-                                        color = LpColors.Dim,
-                                        fontSize = 10.sp,
-                                        fontFamily = FontFamily.Monospace
-                                    )
-                                    Spacer(Modifier.height(10.dp))
-                                    Text(
-                                        "●".repeat(pinInput.length) + "○".repeat((4 - pinInput.length).coerceAtLeast(0)),
-                                        color = LpColors.White,
-                                        fontSize = 24.sp,
-                                        letterSpacing = 8.sp
-                                    )
-                                    if (pinError.isNotEmpty()) {
-                                        Spacer(Modifier.height(6.dp))
-                                        Text(pinError, color = LpColors.Gray, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
-                                    }
-                                    Spacer(Modifier.height(14.dp))
-                                    val pad = listOf(
-                                        listOf("1", "2", "3"),
-                                        listOf("4", "5", "6"),
-                                        listOf("7", "8", "9"),
-                                        listOf("⌫", "0", "OK")
-                                    )
-                                    pad.forEach { row ->
-                                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            row.forEach { key ->
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(48.dp)
-                                                        .padding(vertical = 2.dp)
-                                                        .clip(RoundedCornerShape(8.dp))
-                                                        .background(Color(0xFF101010))
-                                                        .border(1.dp, LpColors.Border, RoundedCornerShape(8.dp))
-                                                        .clickable {
-                                                            pinError = ""
-                                                            when (key) {
-                                                                "⌫" -> if (pinInput.isNotEmpty()) pinInput = pinInput.dropLast(1)
-                                                                "OK" -> {
-                                                                    if (pinInput.length == 4) {
-                                                                        if (pinPurpose == "change") {
-                                                                            hiddenPin = pinInput
-                                                                            scope.launch { store.saveHiddenPin(pinInput) }
-                                                                            pinInput = ""
-                                                                            view = "settings-sub"
-                                                                        } else if (pinInput == hiddenPin) {
-                                                                            pinInput = ""
-                                                                            view = "hidden-apps"
-                                                                        } else {
-                                                                            pinError = "PIN salah"
-                                                                            pinInput = ""
-                                                                        }
-                                                                    }
-                                                                }
-                                                                else -> if (pinInput.length < 4) pinInput += key
-                                                            }
-                                                        },
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Text(key, color = LpColors.White, fontFamily = FontFamily.Monospace, fontSize = 14.sp)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            "hidden-apps" -> {
-                                val hiddenList = installedApps
-                                    .filter { hiddenPackages.contains(it.packageName) }
-                                    .map { decorateApp(it) }
-                                if (hiddenList.isEmpty()) {
-                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        Text(
-                                            "Belum ada aplikasi tersembunyi.\nTahan aplikasi di Semua untuk menyembunyikan.",
-                                            color = LpColors.Dim,
-                                            fontSize = 12.sp,
-                                            textAlign = TextAlign.Center
-                                        )
-                                    }
-                                } else {
-                                    LazyColumn {
-                                        itemsIndexed(hiddenList) { _, app ->
-                                            ListRow(
-                                                label = app.name,
-                                                sub = "Tahan: opsi",
-                                                fontSize = 17,
-                                                onClick = { launchApp(context, app.packageName) },
-                                                onLongClick = {
-                                                    selectedAppForMenu = app
-                                                    renameDraft = app.name
-                                                    showRenameInput = false
-                                                    showFolderPicker = false
-                                                    view = "app-menu"
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            "pause" -> {
-                                Column(
-                                    modifier = Modifier.fillMaxSize(),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Text(
-                                        "JEDA SADAR",
-                                        color = LpColors.Dim,
-                                        fontSize = 10.sp,
-                                        fontFamily = FontFamily.Monospace
-                                    )
-                                    Spacer(Modifier.height(10.dp))
-                                    Text(
-                                        if (pauseRemaining > 0) "$pauseRemaining" else "•",
-                                        color = LpColors.White,
-                                        fontSize = 48.sp,
-                                        fontWeight = FontWeight.Light,
-                                        fontFamily = FontFamily.Monospace
-                                    )
-                                    Spacer(Modifier.height(10.dp))
-                                    Text(
-                                        if (pauseApp == null) "Tarik napas sejenak."
-                                        else "Tarik napas sejenak. Ingin membuka ${pauseApp?.name}?",
-                                        color = LpColors.Gray,
-                                        fontSize = 13.sp,
-                                        textAlign = TextAlign.Center
-                                    )
-                                    Spacer(Modifier.height(14.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        MonoButton("Kembali", filled = true) { goHome() }
-                                        MonoButton("Lanjut", filled = false, enabled = pauseRemaining == 0) {
-                                            pauseApp?.packageName?.let {
-                                                if (it.isNotEmpty()) launchApp(context, it)
-                                            }
-                                            goHome()
-                                        }
-                                    }
-                                }
-                            }
-                            "notes" -> {
-                                BasicTextField(
-                                    value = noteText,
-                                    onValueChange = {
-                                        noteText = it
-                                        scope.launch { store.saveNote(it) }
-                                    },
-                                    textStyle = TextStyle(color = LpColors.White, fontSize = 14.sp, lineHeight = 20.sp),
-                                    cursorBrush = SolidColor(LpColors.White),
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(Color(0xFF080808), RoundedCornerShape(6.dp))
-                                        .border(1.dp, LpColors.Border, RoundedCornerShape(6.dp))
-                                        .padding(10.dp)
-                                )
-                            }
-                            "calc" -> {
-                                Column(modifier = Modifier.fillMaxSize()) {
-                                    Text(
-                                        calcVal,
-                                        color = LpColors.White,
-                                        fontSize = 30.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        textAlign = TextAlign.End,
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
-                                    )
-                                    val rows = listOf(
-                                        listOf("7", "8", "9", "÷"),
-                                        listOf("4", "5", "6", "×"),
-                                        listOf("1", "2", "3", "−"),
-                                        listOf("0", ".", "=", "+")
-                                    )
-                                    rows.forEach { row ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            row.forEach { key ->
-                                                Box(
-                                                    modifier = Modifier
-                                                        .weight(1f)
-                                                        .padding(vertical = 3.dp)
-                                                        .background(Color(0xFF101010), RoundedCornerShape(6.dp))
-                                                        .border(1.dp, LpColors.Border, RoundedCornerShape(6.dp))
-                                                        .clickable {
-                                                            calcVal = if (key == "=") evalSimple(calcVal)
-                                                            else if (calcVal == "0" || calcVal == "Error") key
-                                                            else calcVal + key
-                                                        }
-                                                        .padding(vertical = 12.dp),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Text(key, color = LpColors.White, fontFamily = FontFamily.Monospace)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            "timer" -> {
-                                val mm = (timerSeconds / 60).toString().padStart(2, '0')
-                                val ss = (timerSeconds % 60).toString().padStart(2, '0')
-                                Column(
-                                    modifier = Modifier.fillMaxSize(),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Text(
-                                        "$mm:$ss",
-                                        color = LpColors.White,
-                                        fontSize = 46.sp,
-                                        fontWeight = FontWeight.Light,
-                                        fontFamily = FontFamily.Monospace
-                                    )
-                                    Spacer(Modifier.height(14.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        MonoButton(if (timerRunning) "Jeda" else "Mulai", filled = true) {
-                                            timerRunning = !timerRunning
-                                        }
-                                        MonoButton("+1 mnt", filled = false) { timerSeconds += 60 }
-                                    }
-                                }
-                            }
-                            "shortcut-pick" -> {
-                                val current = if (shortcutTarget == "left") bottomLeft else bottomRight
-                                val isPick = { kind: String, value: String ->
-                                    current != null && current.kind == kind && current.value == value
-                                }
-                                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                                    item {
-                                        MonoSectionLabel(
-                                            if (shortcutTarget == "left") "PINTASAN KIRI — PILIH SUMBER"
-                                            else "PINTASAN KANAN — PILIH SUMBER"
-                                        )
-                                    }
-                                    item { MonoSectionLabel("AKSI") }
-                                    itemsIndexed(Shortcuts.actions) { _, a ->
-                                        ToggleRow(
-                                            label = a.second,
-                                            on = isPick("action", a.first),
-                                            onClick = { applyBottomShortcut(ShortcutDef("action", a.first)) }
-                                        )
-                                    }
-                                    item { MonoSectionLabel("BAWAAN LIGHTOS") }
-                                    itemsIndexed(HomeLayout.builtInTokens) { _, tok ->
-                                        ToggleRow(
-                                            label = tok.second.name,
-                                            on = isPick("builtin", tok.first),
-                                            onClick = { applyBottomShortcut(ShortcutDef("builtin", tok.first)) }
-                                        )
-                                    }
-                                    item { MonoSectionLabel("FOLDER") }
-                                    itemsIndexed(foldersDef) { _, f ->
-                                        ToggleRow(
-                                            label = f.name,
-                                            on = isPick("folder", f.id),
-                                            onClick = { applyBottomShortcut(ShortcutDef("folder", f.id)) }
-                                        )
-                                    }
-                                    item { MonoSectionLabel("APLIKASI TERPASANG") }
-                                    itemsIndexed(installedApps) { _, app ->
-                                        ToggleRow(
-                                            label = customLabels[app.packageName] ?: app.name,
-                                            on = isPick("app", app.packageName),
-                                            onClick = { applyBottomShortcut(ShortcutDef("app", app.packageName)) }
-                                        )
-                                    }
-                                    item { Spacer(Modifier.height(12.dp)) }
-                                }
-                            }
-                            "distract-list" -> {
-                                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                                    item { MonoSectionLabel("KETUK UNTUK GANTI: BEBAS → JEDA → BLOKIR") }
-                                    itemsIndexed(installedApps) { _, app ->
-                                        val level = when {
-                                            blockedPackages.contains(app.packageName) -> 2
-                                            distractPackages.contains(app.packageName) -> 1
-                                            else -> 0
-                                        }
-                                        LevelRow(
-                                            label = customLabels[app.packageName] ?: app.name,
-                                            level = level,
-                                            onClick = { setAppLevel(app.packageName, (level + 1) % 3) }
-                                        )
-                                    }
-                                    item { Spacer(Modifier.height(12.dp)) }
-                                }
-                            }
-                            "blocked" -> {
-                                Column(
-                                    modifier = Modifier.fillMaxSize(),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Text(
-                                        "DIBLOKIR",
-                                        color = LpColors.Dim,
-                                        fontSize = 10.sp,
-                                        fontFamily = FontFamily.Monospace
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(
-                                        blockedApp?.name ?: "Aplikasi",
-                                        color = LpColors.White,
-                                        fontSize = 22.sp,
-                                        letterSpacing = (-0.4).sp
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(
-                                        "Aplikasi ini kamu blokir lewat Jeda Sadar.",
-                                        color = LpColors.Gray,
-                                        fontSize = 12.sp,
-                                        textAlign = TextAlign.Center
-                                    )
-                                    Spacer(Modifier.height(14.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        MonoButton("Kembali", filled = true) { goHome() }
-                                        MonoButton("Buka (jeda)", filled = false) {
-                                            pauseApp = blockedApp
-                                            view = "pause"
-                                        }
-                                    }
-                                }
-                            }
-                            "setup" -> {
-                                val micOk = ContextCompat.checkSelfPermission(
-                                    context, Manifest.permission.RECORD_AUDIO
-                                ) == PackageManager.PERMISSION_GRANTED
-                                val steps = listOf(
-                                    Triple(
-                                        "Jadikan Launcher Default",
-                                        if (isDefaultLauncher(context)) "SUDAH" else "Ketuk",
-                                        "launcher"
-                                    ),
-                                    Triple(
-                                        "Aksesibilitas (kunci layar)",
-                                        if (a11yOn) "AKTIF" else "Belum",
-                                        "a11y"
-                                    ),
-                                    Triple("Admin Perangkat", if (adminOn) "AKTIF" else "Belum", "admin"),
-                                    Triple("Akses Notifikasi", if (notifAccessOn) "AKTIF" else "Belum", "notif"),
-                                    Triple(
-                                        "Usage Access (screen time)",
-                                        if (hasUsageAccess(context)) "AKTIF" else "Belum",
-                                        "usage"
-                                    ),
-                                    Triple(
-                                        "Kalender (Fokus Hari Ini)",
-                                        if (calendarAccess) "AKTIF" else "Belum",
-                                        "cal"
-                                    ),
-                                    Triple("Mikrofon (AI Voice)", if (micOk) "AKTIF" else "Belum", "mic"),
-                                    Triple(
-                                        "Baterai XOS (pengecualian)",
-                                        if (isIgnoringBatteryOptimizations(context)) "AKTIF" else "Belum",
-                                        "battery"
-                                    )
-                                )
-                                Column(modifier = Modifier.fillMaxSize()) {
-                                    Text(
-                                        "SIAPKAN LIGHTOS",
-                                        color = LpColors.Dim,
-                                        fontSize = 10.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        modifier = Modifier.padding(vertical = 8.dp)
-                                    )
-                                    LazyColumn(modifier = Modifier.weight(1f)) {
-                                        itemsIndexed(steps) { _, step ->
-                                            ListRow(
-                                                label = step.first,
-                                                sub = step.second,
-                                                fontSize = 14,
-                                                onClick = {
-                                                    when (step.third) {
-                                                        "launcher" -> requestDefaultLauncher(context)
-                                                        "a11y" -> LockHelper.openAccessibilitySettings(context)
-                                                        "admin" -> if (adminOn) {
-                                                            LockHelper.removeDeviceAdmin(context)
-                                                        } else {
-                                                            LockHelper.requestDeviceAdmin(context)
-                                                        }
-                                                        "notif" -> openSystemSettings(
-                                                            context, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS
-                                                        )
-                                                        "usage" -> openSystemSettings(
-                                                            context, Settings.ACTION_USAGE_ACCESS_SETTINGS
-                                                        )
-                                                        "cal" -> calendarLauncher.launch(
-                                                            Manifest.permission.READ_CALENDAR
-                                                        )
-                                                        "mic" -> micLauncher.launch(
-                                                            Manifest.permission.RECORD_AUDIO
-                                                        )
-                                                        "battery" -> openSystemSettings(
-                                                            context,
-                                                            Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
-                                                        )
-                                                    }
-                                                }
-                                            )
-                                        }
-                                    }
-                                    Spacer(Modifier.height(8.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        MonoButton("SELESAI", filled = true) {
-                                            setupDone = true
-                                            scope.launch { store.saveSetupDone(true) }
-                                            goHome()
-                                        }
-                                        MonoButton("Nanti", filled = false) { goHome() }
-                                    }
-                                }
-                            }
-                            "diagnostics" -> {
-                                val micOk = ContextCompat.checkSelfPermission(
-                                    context, Manifest.permission.RECORD_AUDIO
-                                ) == PackageManager.PERMISSION_GRANTED
-                                val rows = listOf(
-                                    "Launcher Default" to if (isDefaultLauncher(context)) "OK" else "Belum",
-                                    "Skala Font" to "${context.resources.configuration.fontScale}",
-                                    "Tampilan" to "knob ${if (knobCenter) "tengah" else "bawah"} · ${clockSizeSp}sp · ${rowPadDp}dp · ${folderRows}/layar",
-                                    "Folder" to "${foldersDef.size}: " + foldersDef.joinToString(", ") {
-                                        it.name.ifBlank { "∅" }
-                                    }.take(60),
-                                    "Aksesibilitas" to if (a11yOn) "AKTIF" else "Belum",
-                                    "Service A11y Hidup" to if (LockHelper.isAccessibilityEnabled(context)) "Terdaftar" else "Mati",
-                                    "Admin Perangkat" to if (adminOn) "AKTIF" else "Belum",
-                                    "Notifikasi" to if (notifAccessOn) "AKTIF" else "Belum",
-                                    "Notif Masuk" to "${NotifBus.counts.values.sum()} aktif",
-                                    "Usage Access" to if (hasUsageAccess(context)) "AKTIF" else "Belum",
-                                    "Screen Time" to screenTimeText.ifEmpty { "—" },
-                                    "Kalender" to if (calendarAccess) "AKTIF" else "Belum",
-                                    "Agenda" to focusLine.ifEmpty { "—" },
-                                    "Mikrofon" to if (micOk) "AKTIF" else "Belum",
-                                    "Speech Engine" to if (SpeechRecognizer.isRecognitionAvailable(context)) "Ada" else "Tidak ada",
-                                    "Keyboard LightOS" to if (isKeyboardEnabled(context)) "AKTIF" else "Belum",
-                                    "Baterai XOS" to if (isIgnoringBatteryOptimizations(context)) "Dikecualikan" else "Belum"
-                                )
-                                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                                    item {
-                                        MonoSectionLabel("DIAGNOSTIK SISTEM")
-                                        Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
-                                            MonoButton("Bagikan Diagnostik", filled = true) {
-                                                shareDiagnostics(
-                                                    rows.joinToString("\n") { "${it.first}: ${it.second}" }
-                                                )
-                                            }
-                                        }
-                                    }
-                                    itemsIndexed(rows) { _, r ->
-                                        ListRow(label = r.first, sub = r.second, fontSize = 13, onClick = {})
-                                    }
-                                }
-                            }
-                            "restore" -> {
-                                Column(modifier = Modifier.fillMaxSize()) {
-                                    Text(
-                                        "TEMPEL TEKS JSON CADANGAN",
-                                        color = LpColors.Dim,
-                                        fontSize = 9.sp,
-                                        fontFamily = FontFamily.Monospace
-                                    )
-                                    Spacer(Modifier.height(6.dp))
-                                    BasicTextField(
-                                        value = restoreDraft,
-                                        onValueChange = {
-                                            restoreDraft = it
-                                            restoreNote = ""
-                                        },
-                                        textStyle = TextStyle(
-                                            color = LpColors.Gray,
-                                            fontSize = 10.sp,
-                                            fontFamily = FontFamily.Monospace
-                                        ),
-                                        cursorBrush = SolidColor(LpColors.White),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(130.dp)
-                                            .background(Color(0xFF080808), RoundedCornerShape(6.dp))
-                                            .border(1.dp, LpColors.Border, RoundedCornerShape(6.dp))
-                                            .padding(8.dp),
-                                        decorationBox = { inner ->
-                                            if (restoreDraft.isEmpty()) {
-                                                Text(
-                                                    text = "Tempel JSON cadangan di sini",
-                                                    color = LpColors.Dim,
-                                                    fontSize = 10.sp,
-                                                    fontFamily = FontFamily.Monospace
-                                                )
-                                            }
-                                            inner()
-                                        }
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        MonoButton("Pulihkan", filled = true) {
-                                            restoreNote = applyBackup(restoreDraft)
-                                        }
-                                        MonoButton("Pilih File", filled = false) {
-                                            restoreFileLauncher.launch(arrayOf("*/*"))
-                                        }
-                                    }
-                                    if (restoreNote.isNotEmpty()) {
-                                        Spacer(Modifier.height(8.dp))
-                                        Text(
-                                            restoreNote,
-                                            color = LpColors.White,
-                                            fontSize = 11.sp,
-                                            fontFamily = FontFamily.Monospace
-                                        )
-                                    }
-                                }
-                            }
+        }
+    }
+
+    // Layar-layar settings dipisah ke lambda komposit sendiri (batas 64 KB per method)
+    val contentSettings: @Composable () -> Unit = {
+        when (view) {
                             "settings" -> {
                                 val lookGroups = listOf(
                                     Triple("display", "Tampilan & Ergonomi", "Grill, knob, jam"),
@@ -2838,6 +2348,525 @@ fun LightOSApp() {
                                 }
                                 }
                             }
+        }
+    }
+
+    // Layar-layar system dipisah ke lambda komposit sendiri (batas 64 KB per method)
+    val contentSystem: @Composable () -> Unit = {
+        when (view) {
+                            "hidden-pin" -> {
+                                Column(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        if (pinPurpose == "change") "PIN BARU (4 ANGKA)" else "MASUKKAN PIN",
+                                        color = LpColors.Dim,
+                                        fontSize = 10.sp,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    Text(
+                                        "●".repeat(pinInput.length) + "○".repeat((4 - pinInput.length).coerceAtLeast(0)),
+                                        color = LpColors.White,
+                                        fontSize = 24.sp,
+                                        letterSpacing = 8.sp
+                                    )
+                                    if (pinError.isNotEmpty()) {
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(pinError, color = LpColors.Gray, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                                    }
+                                    Spacer(Modifier.height(14.dp))
+                                    val pad = listOf(
+                                        listOf("1", "2", "3"),
+                                        listOf("4", "5", "6"),
+                                        listOf("7", "8", "9"),
+                                        listOf("⌫", "0", "OK")
+                                    )
+                                    pad.forEach { row ->
+                                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            row.forEach { key ->
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(48.dp)
+                                                        .padding(vertical = 2.dp)
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .background(Color(0xFF101010))
+                                                        .border(1.dp, LpColors.Border, RoundedCornerShape(8.dp))
+                                                        .clickable {
+                                                            pinError = ""
+                                                            when (key) {
+                                                                "⌫" -> if (pinInput.isNotEmpty()) pinInput = pinInput.dropLast(1)
+                                                                "OK" -> {
+                                                                    if (pinInput.length == 4) {
+                                                                        if (pinPurpose == "change") {
+                                                                            hiddenPin = pinInput
+                                                                            scope.launch { store.saveHiddenPin(pinInput) }
+                                                                            pinInput = ""
+                                                                            view = "settings-sub"
+                                                                        } else if (pinInput == hiddenPin) {
+                                                                            pinInput = ""
+                                                                            view = "hidden-apps"
+                                                                        } else {
+                                                                            pinError = "PIN salah"
+                                                                            pinInput = ""
+                                                                        }
+                                                                    }
+                                                                }
+                                                                else -> if (pinInput.length < 4) pinInput += key
+                                                            }
+                                                        },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(key, color = LpColors.White, fontFamily = FontFamily.Monospace, fontSize = 14.sp)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            "hidden-apps" -> {
+                                val hiddenList = installedApps
+                                    .filter { hiddenPackages.contains(it.packageName) }
+                                    .map { decorateApp(it) }
+                                if (hiddenList.isEmpty()) {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Text(
+                                            "Belum ada aplikasi tersembunyi.\nTahan aplikasi di Semua untuk menyembunyikan.",
+                                            color = LpColors.Dim,
+                                            fontSize = 12.sp,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                } else {
+                                    LazyColumn {
+                                        itemsIndexed(hiddenList) { _, app ->
+                                            ListRow(
+                                                label = app.name,
+                                                sub = "Tahan: opsi",
+                                                fontSize = 17,
+                                                onClick = { launchApp(context, app.packageName) },
+                                                onLongClick = {
+                                                    selectedAppForMenu = app
+                                                    renameDraft = app.name
+                                                    showRenameInput = false
+                                                    showFolderPicker = false
+                                                    view = "app-menu"
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            "shortcut-pick" -> {
+                                val current = if (shortcutTarget == "left") bottomLeft else bottomRight
+                                val isPick = { kind: String, value: String ->
+                                    current != null && current.kind == kind && current.value == value
+                                }
+                                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                    item {
+                                        MonoSectionLabel(
+                                            if (shortcutTarget == "left") "PINTASAN KIRI — PILIH SUMBER"
+                                            else "PINTASAN KANAN — PILIH SUMBER"
+                                        )
+                                    }
+                                    item { MonoSectionLabel("AKSI") }
+                                    itemsIndexed(Shortcuts.actions) { _, a ->
+                                        ToggleRow(
+                                            label = a.second,
+                                            on = isPick("action", a.first),
+                                            onClick = { applyBottomShortcut(ShortcutDef("action", a.first)) }
+                                        )
+                                    }
+                                    item { MonoSectionLabel("BAWAAN LIGHTOS") }
+                                    itemsIndexed(HomeLayout.builtInTokens) { _, tok ->
+                                        ToggleRow(
+                                            label = tok.second.name,
+                                            on = isPick("builtin", tok.first),
+                                            onClick = { applyBottomShortcut(ShortcutDef("builtin", tok.first)) }
+                                        )
+                                    }
+                                    item { MonoSectionLabel("FOLDER") }
+                                    itemsIndexed(foldersDef) { _, f ->
+                                        ToggleRow(
+                                            label = f.name,
+                                            on = isPick("folder", f.id),
+                                            onClick = { applyBottomShortcut(ShortcutDef("folder", f.id)) }
+                                        )
+                                    }
+                                    item { MonoSectionLabel("APLIKASI TERPASANG") }
+                                    itemsIndexed(installedApps) { _, app ->
+                                        ToggleRow(
+                                            label = customLabels[app.packageName] ?: app.name,
+                                            on = isPick("app", app.packageName),
+                                            onClick = { applyBottomShortcut(ShortcutDef("app", app.packageName)) }
+                                        )
+                                    }
+                                    item { Spacer(Modifier.height(12.dp)) }
+                                }
+                            }
+                            "distract-list" -> {
+                                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                    item { MonoSectionLabel("KETUK UNTUK GANTI: BEBAS → JEDA → BLOKIR") }
+                                    itemsIndexed(installedApps) { _, app ->
+                                        val level = when {
+                                            blockedPackages.contains(app.packageName) -> 2
+                                            distractPackages.contains(app.packageName) -> 1
+                                            else -> 0
+                                        }
+                                        LevelRow(
+                                            label = customLabels[app.packageName] ?: app.name,
+                                            level = level,
+                                            onClick = { setAppLevel(app.packageName, (level + 1) % 3) }
+                                        )
+                                    }
+                                    item { Spacer(Modifier.height(12.dp)) }
+                                }
+                            }
+                            "setup" -> {
+                                val micOk = ContextCompat.checkSelfPermission(
+                                    context, Manifest.permission.RECORD_AUDIO
+                                ) == PackageManager.PERMISSION_GRANTED
+                                val steps = listOf(
+                                    Triple(
+                                        "Jadikan Launcher Default",
+                                        if (isDefaultLauncher(context)) "SUDAH" else "Ketuk",
+                                        "launcher"
+                                    ),
+                                    Triple(
+                                        "Aksesibilitas (kunci layar)",
+                                        if (a11yOn) "AKTIF" else "Belum",
+                                        "a11y"
+                                    ),
+                                    Triple("Admin Perangkat", if (adminOn) "AKTIF" else "Belum", "admin"),
+                                    Triple("Akses Notifikasi", if (notifAccessOn) "AKTIF" else "Belum", "notif"),
+                                    Triple(
+                                        "Usage Access (screen time)",
+                                        if (hasUsageAccess(context)) "AKTIF" else "Belum",
+                                        "usage"
+                                    ),
+                                    Triple(
+                                        "Kalender (Fokus Hari Ini)",
+                                        if (calendarAccess) "AKTIF" else "Belum",
+                                        "cal"
+                                    ),
+                                    Triple("Mikrofon (AI Voice)", if (micOk) "AKTIF" else "Belum", "mic"),
+                                    Triple(
+                                        "Baterai XOS (pengecualian)",
+                                        if (isIgnoringBatteryOptimizations(context)) "AKTIF" else "Belum",
+                                        "battery"
+                                    )
+                                )
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    Text(
+                                        "SIAPKAN LIGHTOS",
+                                        color = LpColors.Dim,
+                                        fontSize = 10.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        modifier = Modifier.padding(vertical = 8.dp)
+                                    )
+                                    LazyColumn(modifier = Modifier.weight(1f)) {
+                                        itemsIndexed(steps) { _, step ->
+                                            ListRow(
+                                                label = step.first,
+                                                sub = step.second,
+                                                fontSize = 14,
+                                                onClick = {
+                                                    when (step.third) {
+                                                        "launcher" -> requestDefaultLauncher(context)
+                                                        "a11y" -> LockHelper.openAccessibilitySettings(context)
+                                                        "admin" -> if (adminOn) {
+                                                            LockHelper.removeDeviceAdmin(context)
+                                                        } else {
+                                                            LockHelper.requestDeviceAdmin(context)
+                                                        }
+                                                        "notif" -> openSystemSettings(
+                                                            context, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS
+                                                        )
+                                                        "usage" -> openSystemSettings(
+                                                            context, Settings.ACTION_USAGE_ACCESS_SETTINGS
+                                                        )
+                                                        "cal" -> calendarLauncher.launch(
+                                                            Manifest.permission.READ_CALENDAR
+                                                        )
+                                                        "mic" -> micLauncher.launch(
+                                                            Manifest.permission.RECORD_AUDIO
+                                                        )
+                                                        "battery" -> openSystemSettings(
+                                                            context,
+                                                            Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
+                                                        )
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        MonoButton("SELESAI", filled = true) {
+                                            setupDone = true
+                                            scope.launch { store.saveSetupDone(true) }
+                                            goHome()
+                                        }
+                                        MonoButton("Nanti", filled = false) { goHome() }
+                                    }
+                                }
+                            }
+                            "diagnostics" -> {
+                                val micOk = ContextCompat.checkSelfPermission(
+                                    context, Manifest.permission.RECORD_AUDIO
+                                ) == PackageManager.PERMISSION_GRANTED
+                                val rows = listOf(
+                                    "Launcher Default" to if (isDefaultLauncher(context)) "OK" else "Belum",
+                                    "Skala Font" to "${context.resources.configuration.fontScale}",
+                                    "Tampilan" to "knob ${if (knobCenter) "tengah" else "bawah"} · ${clockSizeSp}sp · ${rowPadDp}dp · ${folderRows}/layar",
+                                    "Folder" to "${foldersDef.size}: " + foldersDef.joinToString(", ") {
+                                        it.name.ifBlank { "∅" }
+                                    }.take(60),
+                                    "Aksesibilitas" to if (a11yOn) "AKTIF" else "Belum",
+                                    "Service A11y Hidup" to if (LockHelper.isAccessibilityEnabled(context)) "Terdaftar" else "Mati",
+                                    "Admin Perangkat" to if (adminOn) "AKTIF" else "Belum",
+                                    "Notifikasi" to if (notifAccessOn) "AKTIF" else "Belum",
+                                    "Notif Masuk" to "${NotifBus.counts.values.sum()} aktif",
+                                    "Usage Access" to if (hasUsageAccess(context)) "AKTIF" else "Belum",
+                                    "Screen Time" to screenTimeText.ifEmpty { "—" },
+                                    "Kalender" to if (calendarAccess) "AKTIF" else "Belum",
+                                    "Agenda" to focusLine.ifEmpty { "—" },
+                                    "Mikrofon" to if (micOk) "AKTIF" else "Belum",
+                                    "Speech Engine" to if (SpeechRecognizer.isRecognitionAvailable(context)) "Ada" else "Tidak ada",
+                                    "Keyboard LightOS" to if (isKeyboardEnabled(context)) "AKTIF" else "Belum",
+                                    "Baterai XOS" to if (isIgnoringBatteryOptimizations(context)) "Dikecualikan" else "Belum"
+                                )
+                                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                    item {
+                                        MonoSectionLabel("DIAGNOSTIK SISTEM")
+                                        Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                                            MonoButton("Bagikan Diagnostik", filled = true) {
+                                                shareDiagnostics(
+                                                    rows.joinToString("\n") { "${it.first}: ${it.second}" }
+                                                )
+                                            }
+                                        }
+                                    }
+                                    itemsIndexed(rows) { _, r ->
+                                        ListRow(label = r.first, sub = r.second, fontSize = 13, onClick = {})
+                                    }
+                                }
+                            }
+                            "restore" -> {
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    Text(
+                                        "TEMPEL TEKS JSON CADANGAN",
+                                        color = LpColors.Dim,
+                                        fontSize = 9.sp,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                    BasicTextField(
+                                        value = restoreDraft,
+                                        onValueChange = {
+                                            restoreDraft = it
+                                            restoreNote = ""
+                                        },
+                                        textStyle = TextStyle(
+                                            color = LpColors.Gray,
+                                            fontSize = 10.sp,
+                                            fontFamily = FontFamily.Monospace
+                                        ),
+                                        cursorBrush = SolidColor(LpColors.White),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(130.dp)
+                                            .background(Color(0xFF080808), RoundedCornerShape(6.dp))
+                                            .border(1.dp, LpColors.Border, RoundedCornerShape(6.dp))
+                                            .padding(8.dp),
+                                        decorationBox = { inner ->
+                                            if (restoreDraft.isEmpty()) {
+                                                Text(
+                                                    text = "Tempel JSON cadangan di sini",
+                                                    color = LpColors.Dim,
+                                                    fontSize = 10.sp,
+                                                    fontFamily = FontFamily.Monospace
+                                                )
+                                            }
+                                            inner()
+                                        }
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        MonoButton("Pulihkan", filled = true) {
+                                            restoreNote = applyBackup(restoreDraft)
+                                        }
+                                        MonoButton("Pilih File", filled = false) {
+                                            restoreFileLauncher.launch(arrayOf("*/*"))
+                                        }
+                                    }
+                                    if (restoreNote.isNotEmpty()) {
+                                        Spacer(Modifier.height(8.dp))
+                                        Text(
+                                            restoreNote,
+                                            color = LpColors.White,
+                                            fontSize = 11.sp,
+                                            fontFamily = FontFamily.Monospace
+                                        )
+                                    }
+                                }
+                            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(LpColors.Black)
+    ) {
+        // 1. TOP SPEAKER GRILL (no text labels; double-tap = Home, long-press = Torch)
+        TopSpeakerGrill(
+            height = grillHeight,
+            showBars = showBars,
+            notifActive = !focusActive && NotifBus.counts.isNotEmpty(),
+            batteryPct = batteryPct,
+            dayProgress = dayProgress,
+            onDoubleTap = { goHome() },
+            onLongPress = {
+                torchOn = !torchOn
+                toggleTorch(context, torchOn)
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            }
+        )
+
+        // 2. MIDDLE ACTIVE ZONE + LEFT/RIGHT KNOB STRIP
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .background(LpColors.Black)
+        ) {
+            if (knobOnLeft) {
+                KnobStrip(
+                    centerWheel = knobCenter,
+                    knobMode = knobMode,
+                    knobOffset = knobOffset,
+                    nightMode = nightMode,
+                    onToggleNight = { nightMode = !nightMode },
+                    onSelectMode = { knobMode = it },
+                    onOpenSettings = { view = if (view == "settings") "home" else "settings" },
+                    onSettingsLongPress = { openLayoutEditor() },
+                    onScrollDelta = ::handleKnobDelta,
+                    onTap = ::handleKnobTap
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .alpha(contentAlpha)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp, vertical = 14.dp)
+                ) {
+                    // Area atas hanya untuk dibaca (tanpa gestur) — gestur dipindah ke bawah
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Column {
+                    // Status row: Clock vertically centered against Date + Battery/Screen Time
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = clockText,
+                            color = LpColors.White,
+                            fontSize = clockSizeSp.sp,
+                            fontWeight = FontWeight.Light,
+                            letterSpacing = (-(clockSizeSp * 0.042f)).sp
+                        )
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = dateText,
+                                color = LpColors.Gray,
+                                fontSize = 11.sp
+                            )
+                            Text(
+                                text = if (screenTimeText.isEmpty()) "$batteryPct% · —" else "$batteryPct% · $screenTimeText",
+                                color = LpColors.Dim,
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+                    }
+
+                    // 1-line Fokus Hari Ini (dari Kalender)
+                    Text(
+                        text = when {
+                            !calendarAccess -> "Kalender belum diizinkan"
+                            focusLine.isEmpty() -> "Tidak ada agenda hari ini"
+                            else -> focusLine
+                        },
+                        color = LpColors.Dim,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 0.3.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(bottom = if (focusActive) 6.dp else 10.dp)
+                    )
+
+                    if (focusActive) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = when {
+                                    focusRemainingMin > 0 -> "● FOKUS $focusRemainingMin mnt"
+                                    else -> "● FOKUS MALAM"
+                                },
+                                color = LpColors.White,
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace,
+                                letterSpacing = 0.5.sp
+                            )
+                            Text(
+                                text = "AKHIRI",
+                                color = LpColors.Dim,
+                                fontSize = 9.sp,
+                                fontFamily = FontFamily.Monospace,
+                                letterSpacing = 0.5.sp,
+                                modifier = Modifier
+                                    .clickable { stopFocus() }
+                                    .padding(start = 10.dp)
+                            )
+                        }
+                    }
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(Color(0xFF141414))
+                    )
+                    Spacer(Modifier.height(10.dp))
+
+                    // Main view area
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        when (view) {
+                            "home", "folder", "folder-pick", "all", "app-menu", "pause",
+                            "notes", "calc", "timer", "blocked" -> contentSimple()
+                            "layout", "folder-edit", "folder-add" -> contentEditor()
+                            "settings", "settings-sub" -> contentSettings()
+                            else -> contentSystem()
                         }
                     }
                         }
