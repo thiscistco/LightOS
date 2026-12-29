@@ -1,6 +1,12 @@
 # LightOS — Log & Langkah Pembuatan
 
-## Progres Terbaru (Tahap A + B — Homescreen)
+## Progres Terbaru (Tahap A + B + C — Homescreen)
+- **Keystore tetap:** `android/keystore/lightos.jks` (dibuat sekali oleh workflow, di-commit otomatis) + `android/keystore.properties`. Sejak build ini, update APK berikutnya **tidak perlu uninstall** (sekali uninstall hanya untuk build ini).
+- **Pintasan 4 slot:** di bawah daftar folder. Ketuk = jalankan, tahan = atur. Sumber: Aksi (Kunci, Semua Aplikasi, Mode Malam, Pengaturan), Bawaan LightOS, Folder, atau aplikasi terpasang. Disimpan sebagai `shortcuts_v1`.
+- **Drag & drop folder:** tahan & seret di Mode Tata Letak (panah ↑ ↓ tetap ada).
+- **Undo hapus folder:** banner `URUNGKAN` 5 detik.
+- **Zona geser diperluas:** seluruh daftar folder bisa di-*overscroll* ke atas (nested scroll) untuk membuka Semua Aplikasi.
+
 - **Gestur beranda:** ketuk 2× jam → kunci perangkat (Aksesibilitas `GLOBAL_ACTION_LOCK_SCREEN` → cadangan Device Admin `lockNow()`), geser ke atas pada jam/Fokus → Semua Aplikasi.
 - **Mode Tata Letak:** tahan `⚙` di bawah knob atau buka `Pengaturan → Gestur & Tata Letak` → urutkan folder (`↑`/`↓`), tambah folder, ubah nama (maks 14 huruf), pilih glyph, pilih isi folder (Bawaan LightOS + aplikasi terpasang), hapus folder.
 - **Folder dinamis:** `HomeLayout.kt` (token `tool:*` / `sys:*` / `pkg:*`, JSON `folders_layout_v2` di DataStore) menggantikan daftar folder hardcode.
@@ -24,10 +30,9 @@
 
 ## Langkah Selanjutnya (Backlog)
 0. **Homescreen lanjutan:**
-   - Seret-lepas (drag & drop) folder di Mode Tata Letak, bukan hanya `↑`/`↓`.
-   - `URUNGKAN` (undo 5 detik) setelah menghapus folder.
-   - Pintasan yang bisa dipilih (4 slot: Bawaan LightOS / aplikasi / aksi / folder).
    - Dot notifikasi folder nyata (`NotificationListenerService`) & screen time nyata (`UsageStatsManager`).
+   - Aksi pintasan `Jeda Sadar` langsung dan `Senter`.
+   - Pilihan jumlah slot pintasan (3/4/5).
 1. **Fase 1 Lanjutan:**
    - Hubungkan `SpeechRecognizer` asli Bahasa Indonesia untuk tombol *Tahan untuk Bicara*.
    - Simpan folder, catatan, aplikasi tersembunyi, & pengaturan dengan `DataStore`.
