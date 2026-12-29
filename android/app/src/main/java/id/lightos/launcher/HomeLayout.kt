@@ -187,6 +187,12 @@ object HomeLayout {
         )
     )
 
+    /** Nama folder yang aman: kosong atau hanya-glyph tidak dibiarkan. */
+    fun safeName(raw: String, fallback: String): String {
+        val trimmed = raw.trim()
+        return if (trimmed.isEmpty() || glyphs.contains(trimmed) || trimmed.length == 1) fallback else trimmed
+    }
+
     fun newId(): String = "f" + System.currentTimeMillis().toString().takeLast(7)
 
     fun labelFor(token: String): String =
@@ -228,7 +234,7 @@ object HomeLayout {
                 out.add(
                     FolderDef(
                         id = o.optString("id", "f$i"),
-                        name = o.optString("name", "").ifBlank { "Folder" },
+                        name = safeName(o.optString("name", ""), "Folder"),
                         glyph = o.optString("glyph", "▤"),
                         items = items
                     )

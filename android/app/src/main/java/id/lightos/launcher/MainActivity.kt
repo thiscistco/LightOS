@@ -1220,7 +1220,7 @@ fun LightOSApp() {
                                         }
                                         itemsIndexed(folders) { idx, folder ->
                                             FolderRow(
-                                                name = folder.name.trim().ifBlank { "Folder ${idx + 1}" },
+                                                name = HomeLayout.safeName(folder.name, "Folder ${idx + 1}"),
                                                 count = folder.apps.size,
                                                 hasDot = showNotifDots && !focusActive && folder.apps.any { app ->
                                                     app.packageName.isNotEmpty() &&
