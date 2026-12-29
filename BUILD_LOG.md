@@ -1,5 +1,11 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Progres Terbaru (Layar Tidur, pintasan profil tertentu, cari isi catatan & SMS)
+- **Layar Tidur:** layar hitam penuh berisi jam 68sp, tanggal (`SEN 29`), baterai, dan petunjuk `KETUK UNTUK BANGUN` — ketuk di mana saja atau tekan Back untuk kembali. Dibuka dari `Pengaturan → Tampilan → Layar Tidur` atau aksi pintasan `Layar Tidur` (`TIDUR`).
+- **Pintasan bisa menyimpan profil tertentu:** pemilih pintasan bawah kini punya bagian `PROFIL TAMPILAN` (Siang, Malam, Fokus, dan profil buatan sendiri). Nilai disimpan sebagai `look|<id>`, label bar bawah mengikuti nama profil, dan sekali ketuk langsung menerapkan profil itu (plus HUD singkat). Aksi `Panel Profil` tetap ada untuk memilih dari panel.
+- **Cari universal makin dalam:** kotak cari kini juga membaca **isi catatan** (hasil `Catatan`) dan **isi/penghubung SMS** (`Pesan · <nomor>`), selain pengaturan, alat, aplikasi, folder, dan aksi.
+- **Pratinjau ikut:** layar tidur, opsi `PROFIL`/`TIDUR` pada pintasan bawah, dan hasil cari dari catatan + pesan.
+
 ## Progres Terbaru (Pesan belum dibaca, aksi Panel Profil, ekspor-impor profil)
 - **Pesan belum dibaca:** `SmsBox.unreadCount()` menghitung `content://sms/inbox` dengan `read = 0`; diperbarui tiap menit di latar (hanya bila izin `READ_SMS` sudah ada — tanpa izin tidak pernah meminta). Angkanya tampil di `Launcher & Bawaan → Pesan` (`3 belum dibaca`) dan di header layar Pesan (`12 · 3 baru`).
 - **Aksi `Panel Profil`:** aksi baru di pemilih pintasan bawah (label `PANEL PROFIL`, glyph `◧`) yang langsung membuka panel cepat setengah layar untuk ganti profil tanpa masuk Pengaturan.

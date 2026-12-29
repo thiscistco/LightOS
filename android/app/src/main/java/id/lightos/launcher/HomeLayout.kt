@@ -30,6 +30,7 @@ object Shortcuts {
         "focus" to "Fokus 30 Menit",
         "torch" to "Senter",
         "profile" to "Panel Profil",
+        "sleep" to "Layar Tidur",
         "settings" to "Pengaturan LightOS"
     )
 
@@ -57,6 +58,7 @@ object Shortcuts {
             "night" -> "Malam"
             "jeda" -> "Jeda"
             "focus" -> "Fokus"
+            "sleep" -> "Tidur"
             else -> "Setelan"
         }
         s.kind == "folder" -> folders.firstOrNull { it.id == s.value }?.name?.take(9) ?: "Folder"
@@ -84,6 +86,7 @@ object Shortcuts {
             "focus" -> "◍"
             "torch" -> "✦"
             "profile" -> "◧"
+            "sleep" -> "◯"
             else -> "⚙"
         }
         s.kind == "folder" -> "▤"

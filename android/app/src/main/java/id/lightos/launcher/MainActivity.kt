@@ -927,6 +927,7 @@ fun LightOSApp() {
 
     fun bottomLabel(target: String): String {
         val def = if (target == "left") bottomLeft else bottomRight
+        if (def?.kind == "look") return profileLabel(def.value).uppercase(Locale("id", "ID"))
         return Shortcuts.shortLabel(def, foldersDef, installedApps, customLabels).uppercase(Locale("id", "ID"))
     }
 
@@ -972,7 +973,14 @@ fun LightOSApp() {
                     sheetFraction = 0.58f
                     sheetOpen = true
                 }
+                "sleep" -> view = "sleep"
                 "settings" -> view = "settings"
+            }
+            "look" -> {
+                applyProfile(s.value)
+                hudLabel = profileLabel(s.value).uppercase(Locale("id", "ID"))
+                hudPercent = 0.9f
+                hudTrigger++
             }
             "folder" -> {
                 val target = folders.firstOrNull { it.id == s.value }
@@ -1753,6 +1761,11 @@ fun LightOSApp() {
                                     }
                                 }
                             }
+                            "sleep" -> SleepScreen(
+                                now = now,
+                                battery = batteryPct,
+                                onExit = { goHome() }
+                            )
                             "phone" -> {
                                 PhoneScreen(
                                     number = dialNumber,
@@ -2207,6 +2220,24 @@ fun LightOSApp() {
                                                     }
                                                 )
                                             }
+                                        if (noteText.contains(q, ignoreCase = true)) {
+                                            hits.add(
+                                                UniHit(noteText.trim().replace("\n", " ").take(40), "Catatan") {
+                                                    settingsQuery = ""
+                                                    view = "notes"
+                                                }
+                                            )
+                                        }
+                                        smsThreads.filter {
+                                            it.body.contains(q, ignoreCase = true) || it.address.contains(q, ignoreCase = true)
+                                        }.take(3).forEach { t ->
+                                            hits.add(
+                                                UniHit(t.body.take(36), "Pesan · ${t.address}") {
+                                                    settingsQuery = ""
+                                                    view = "sms"
+                                                }
+                                            )
+                                        }
                                         if (hits.isEmpty()) {
                                             Text(
                                                 text = "Tidak ada yang cocok: \"$q\"",
@@ -2274,6 +2305,7 @@ fun LightOSApp() {
                                         "Mode Tidur / Malam" to if (nightMode) "Aktif" else "Mati",
                                         "Mode Malam Otomatis" to if (autoNight) "22:00–06:00" else "Mati",
                                         "Jadwal Profil Otomatis" to if (autoProfile) "06:00 / 18:00" else "Mati",
+                                        "Layar Tidur" to "Jam besar",
                                         "Bagikan Profil" to "${customProfiles.size} profil",
                                         "Impor Profil" to importNote.ifBlank { "Dari papan klip" },
                                         "Buka Panel Cepat" to "Setengah layar",
@@ -2470,6 +2502,11 @@ fun LightOSApp() {
                                                 "Jadwal Profil Otomatis" -> {
                                                     autoProfile = !autoProfile
                                                     scope.launch { store.saveAutoProfile(autoProfile) }
+                                                }
+                                                "Layar Tidur" -> {
+                                                    settingsQuery = ""
+                                                    expandedSetting = null
+                                                    view = "sleep"
                                                 }
                                                 "Bagikan Profil" -> shareProfiles()
                                                 "Impor Profil" -> {
@@ -2769,6 +2806,14 @@ fun LightOSApp() {
                                         MonoSectionLabel(
                                             if (shortcutTarget == "left") "PINTASAN KIRI — PILIH SUMBER"
                                             else "PINTASAN KANAN — PILIH SUMBER"
+                                        )
+                                    }
+                                    item { MonoSectionLabel("PROFIL TAMPILAN") }
+                                    itemsIndexed(LookProfiles.defaultsOf().map { it.second } + customProfiles) { _, prof ->
+                                        ToggleRow(
+                                            label = prof.label,
+                                            on = isPick("look", prof.id),
+                                            onClick = { applyBottomShortcut(ShortcutDef("look", prof.id)) }
                                         )
                                     }
                                     item { MonoSectionLabel("AKSI") }
@@ -4369,6 +4414,7 @@ private val SettingsIndex: List<Pair<String, String>> = listOf(
     "Mode Malam Otomatis" to "display",
     "Buka Panel Cepat" to "display",
     "Jadwal Profil Otomatis" to "display",
+    "Layar Tidur" to "display",
     "Bagikan Profil" to "display",
     "Impor Profil" to "display",
     "Kembalikan Tampilan Awal" to "display",
@@ -4766,6 +4812,63 @@ private fun SettingsGroupList(
                     onClick = { onOpenGroup(g.first) }
                 )
             }
+        }
+    }
+}
+
+/** Layar tidur: hanya jam, tanggal, baterai. Ketuk di mana saja untuk bangun. */
+@Composable
+private fun SleepScreen(now: Calendar, battery: Int, onExit: () -> Unit) {
+    val hh = String.format(Locale.US, "%02d", now.get(Calendar.HOUR_OF_DAY))
+    val mm = String.format(Locale.US, "%02d", now.get(Calendar.MINUTE))
+    val hari = when (now.get(Calendar.DAY_OF_WEEK)) {
+        Calendar.MONDAY -> "SEN"
+        Calendar.TUESDAY -> "SEL"
+        Calendar.WEDNESDAY -> "RAB"
+        Calendar.THURSDAY -> "KAM"
+        Calendar.FRIDAY -> "JUM"
+        Calendar.SATURDAY -> "SAB"
+        else -> "MIN"
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .clickable { onExit() },
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                "$hh:$mm",
+                color = LpColors.White,
+                fontSize = 68.sp,
+                fontWeight = FontWeight.Light,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = (-2).sp
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "$hari ${now.get(Calendar.DAY_OF_MONTH)}",
+                color = LpColors.Dim,
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 2.sp
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "$battery%",
+                color = LpColors.Dim,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace
+            )
+            Spacer(Modifier.height(24.dp))
+            Text(
+                "KETUK UNTUK BANGUN",
+                color = Color(0xFF2E2E30),
+                fontSize = 9.sp,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 1.sp
+            )
         }
     }
 }
