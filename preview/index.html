@@ -1488,6 +1488,8 @@
       dndAuto: false,
       quiet: { Instagram: '21-06' },
       folderSort: 'self',
+      folderOrder: {},
+      reorderMode: false,
       quietEditing: null,
       blockedReason: '',
       week: [['SEN 23', 96], ['SEL 24', 74], ['RAB 25', 132], ['KAM 26', 88], ['JUM 27', 61], ['SAB 28', 45], ['MIN 29', 112]],
@@ -1589,6 +1591,7 @@
     applyBrightness();
 
     function goHome() {
+      state.reorderMode = false;
       clearInterval(state.pauseInterval);
       state.view = 'home';
       state.currentFolder = null;
@@ -2024,7 +2027,7 @@
 
       else if (state.view === 'folder') {
         leftActionBtn.textContent = '← Beranda';
-        rightActionBtn.textContent = 'Semua';
+        rightActionBtn.textContent = state.reorderMode ? 'Selesai' : 'Urutkan';
 
         const header = document.createElement('div');
         header.className = 'section-header';
@@ -2037,11 +2040,36 @@
         const apps = [...state.currentFolder.apps];
         if (state.folderSort === 'az') apps.sort((a, b) => a.name.localeCompare(b.name, 'id'));
         if (state.folderSort === 'za') apps.sort((a, b) => b.name.localeCompare(a.name, 'id'));
+        const customKeys = state.folderOrder[state.currentFolder.id];
+        if (customKeys && state.folderSort === 'self') {
+          apps.sort((x, y) => {
+            const ix = customKeys.indexOf(x.name);
+            const iy = customKeys.indexOf(y.name);
+            return (ix < 0 ? 999 : ix) - (iy < 0 ? 999 : iy);
+          });
+        }
         apps.forEach((a, idx) => {
           const btn = document.createElement('button');
           btn.className = 'list-item' + (idx === state.selectedIndex ? ' selected' : '');
-          btn.innerHTML = `<span>${a.name}</span><span class="sub">${a.note}</span>`;
-          btn.onclick = () => openItem(a);
+          if (state.reorderMode) {
+            btn.innerHTML = `<span>${a.name}</span><span style="display:flex;gap:12px;"><span data-move="-1" style="cursor:pointer;color:${idx === 0 ? '#2a2a2d' : '#8a8a88'}">▲</span><span data-move="1" style="cursor:pointer;color:${idx === apps.length - 1 ? '#2a2a2d' : '#8a8a88'}">▼</span></span>`;
+            btn.querySelectorAll('[data-move]').forEach(el => {
+              el.onclick = (e) => {
+                e.stopPropagation();
+                const delta = parseInt(el.dataset.move, 10);
+                const target = idx + delta;
+                if (target < 0 || target >= apps.length) return;
+                const keys = apps.map(x => x.name);
+                [keys[idx], keys[target]] = [keys[target], keys[idx]];
+                state.folderOrder = { ...state.folderOrder, [state.currentFolder.id]: keys };
+                render();
+              };
+            });
+            btn.onclick = null;
+          } else {
+            btn.innerHTML = `<span>${a.name}</span><span class="sub">${a.note}</span>`;
+            btn.onclick = () => openItem(a);
+          }
           list.appendChild(btn);
         });
         viewArea.appendChild(list);
@@ -3105,6 +3133,16 @@
       }
     };
     rightActionBtn.onclick = () => {
+      if (state.view === 'folder') {
+        if (state.reorderMode) {
+          state.reorderMode = false;
+        } else {
+          state.folderSort = 'self';
+          state.reorderMode = true;
+        }
+        render();
+        return;
+      }
       if (state.view === 'layout') {
         state.view = 'home';
         render();

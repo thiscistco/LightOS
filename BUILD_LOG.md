@@ -1,5 +1,11 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Fitur (geser app satu per satu di dalam folder)
+- **Mode `URUTKAN`:** di layar folder, tombol kanan bawah kini `URUTKAN` (dulu `+ TAMBAH`). Menekannya masuk mode geser: setiap baris menampilkan `▲ ▼`, satu ketukan memindahkan app satu langkah, getar halus tiap langkah. Tombol kanan berubah `SELESAI` untuk keluar. Mode ini otomatis menyalakan `Urutan Isi Folder = Urutan Sendiri`.
+- **Urutan disimpan per folder** di pref `folder_order` (`folderId=pkg1,pkg2,…`), memakai kunci stabil: nama paket, atau nama entri untuk alat bawaan (`Catatan`, `Kalkulator`, …). App yang belum ada di daftar tersimpan diletakkan di akhir, jadi menambah app baru tidak merusak urutan lama.
+- **Long-press tetap berfungsi** untuk menu app di luar mode geser; di dalam mode geser ketukan baris tidak membuka app agar tidak salah.
+- **Pratinjau ikut:** tombol `Urutkan/Selesai` dan geser `▲▼` pada isi folder.
+
 ## Perbaikan (isi folder menempel bawah + pengaturan urutan isi folder)
 - **Isi folder dimulai dari bawah:** `LazyColumn` di layar folder memakai `verticalArrangement = Arrangement.Bottom`, jadi aplikasi pertama menempel di atas bar bawah dan bertambah ke atas — sama seperti daftar folder di beranda.
 - **Pengaturan baru `Urutan Isi Folder`** (`Pengaturan → Folder & Aplikasi`): `Urutan Sendiri` (bawaan: alat bawaan LightOS lalu aplikasi terpasang sesuai urutan pemasangan/pilihan), `Abjad A–Z`, `Abjad Z–A`. Pilih lewat panel opsi (bukan ketuk berulang), tersimpan di pref `folder_sort`, dan langsung berlaku saat kembali ke folder. Urutan ini hanya mengatur tampilan — isi folder tidak diubah.

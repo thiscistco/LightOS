@@ -254,6 +254,8 @@ fun LightOSApp() {
     var quietEditing by remember { mutableStateOf<String?>(null) }
     var blockedReason by remember { mutableStateOf("") }
     var folderSort by remember { mutableStateOf("self") }
+    var folderOrder by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var reorderMode by remember { mutableStateOf(false) }
     var settingsTab by remember { mutableStateOf("all") } // all | display | function
     var shortcutSlot by remember { mutableIntStateOf(0) }
     var undoFolder by remember { mutableStateOf<FolderDef?>(null) }
@@ -403,6 +405,7 @@ fun LightOSApp() {
         dndSchedule = saved.dndSchedule
         quietHours = LightOsStore.decodeMap(saved.quietHoursRaw)
         folderSort = saved.folderSort
+        folderOrder = LightOsStore.decodeMap(saved.folderOrderRaw)
         setupDone = saved.setupDone
         if (!saved.setupDone) view = "setup"
         notifAccessOn = NotificationManagerCompat
@@ -505,6 +508,7 @@ fun LightOSApp() {
     var voiceSampleIdx by remember { mutableIntStateOf(0) }
 
     fun goHome() {
+        reorderMode = false
         view = "home"
         currentFolder = null
         selectedIndex = 0
@@ -828,6 +832,22 @@ fun LightOSApp() {
         val selesai = raw.substringAfter("-", "").toIntOrNull() ?: return false
         return if (mulai <= selesai) hour in mulai until selesai
         else hour >= mulai || hour < selesai
+    }
+
+    // Kunci stabil untuk urutan isi folder (paket, atau nama untuk alat bawaan)
+    fun appKey(entry: AppEntry): String = entry.packageName.ifBlank { entry.name }
+
+    // Geser satu app satu langkah lalu simpan urutan folder itu
+    fun moveFolderApp(folderId: String, apps: List<AppEntry>, index: Int, delta: Int) {
+        val keys = apps.map { appKey(it) }.toMutableList()
+        val target = index + delta
+        if (index !in keys.indices || target !in keys.indices) return
+        val tmp = keys[index]
+        keys[index] = keys[target]
+        keys[target] = tmp
+        folderOrder = folderOrder + (folderId to keys.joinToString(","))
+        scope.launch { store.saveFolderOrder(LightOsStore.encodeMap(folderOrder)) }
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
 
     fun openEntry(entry: AppEntry) {
@@ -1707,33 +1727,81 @@ fun LightOSApp() {
                                 }
                             }
                             "folder" -> {
-                                val apps = (currentFolder?.apps ?: emptyList()).let { list ->
-                                    when (folderSort) {
-                                        "az" -> list.sortedBy { it.name.lowercase() }
-                                        "za" -> list.sortedByDescending { it.name.lowercase() }
-                                        else -> list
+                                val folderId = currentFolder?.id ?: ""
+                                val base = currentFolder?.apps ?: emptyList()
+                                val customKeys = folderOrder[folderId]
+                                    ?.split(',')
+                                    ?.map { it.trim() }
+                                    ?.filter { it.isNotBlank() }
+                                val apps = when {
+                                    folderSort == "az" -> base.sortedBy { it.name.lowercase() }
+                                    folderSort == "za" -> base.sortedByDescending { it.name.lowercase() }
+                                    customKeys != null -> {
+                                        val byKey = base.associateBy { appKey(it) }
+                                        customKeys.mapNotNull { byKey[it] } +
+                                            base.filter { appKey(it) !in customKeys }
                                     }
+                                    else -> base
                                 }
                                 LazyColumn(verticalArrangement = Arrangement.Bottom) {
                                     itemsIndexed(apps) { idx, app ->
-                                        ListRow(
-                                            label = app.name,
-                                            sub = app.note,
-                                            hasDot = showNotifDots && !focusActive && app.packageName.isNotEmpty() &&
-                                                (NotifBus.counts[app.packageName] ?: 0) > 0,
-                                            selected = idx == selectedIndex,
-                                            onClick = { openEntry(app) },
-                                            onLongClick = if (app.packageName.isNotEmpty()) {
-                                                {
-                                                    previousView = "folder"
-                                                    selectedAppForMenu = app
-                                                    renameDraft = app.name
-                                                    showRenameInput = false
-                                                    showFolderPicker = false
-                                                    view = "app-menu"
-                                                }
-                                            } else null
-                                        )
+                                        if (reorderMode) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .background(if (idx == selectedIndex) Color(0xFF171717) else Color.Transparent)
+                                                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = app.name,
+                                                    color = LpColors.White,
+                                                    fontSize = 17.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Text(
+                                                    "▲",
+                                                    color = if (idx == 0) Color(0xFF2A2A2D) else LpColors.Gray,
+                                                    fontSize = 15.sp,
+                                                    modifier = Modifier
+                                                        .clickable(enabled = idx > 0) {
+                                                            moveFolderApp(folderId, apps, idx, -1)
+                                                        }
+                                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                                )
+                                                Text(
+                                                    "▼",
+                                                    color = if (idx == apps.lastIndex) Color(0xFF2A2A2D) else LpColors.Gray,
+                                                    fontSize = 15.sp,
+                                                    modifier = Modifier
+                                                        .clickable(enabled = idx < apps.lastIndex) {
+                                                            moveFolderApp(folderId, apps, idx, 1)
+                                                        }
+                                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                                )
+                                            }
+                                        } else {
+                                            ListRow(
+                                                label = app.name,
+                                                sub = app.note,
+                                                hasDot = showNotifDots && !focusActive && app.packageName.isNotEmpty() &&
+                                                    (NotifBus.counts[app.packageName] ?: 0) > 0,
+                                                selected = idx == selectedIndex,
+                                                onClick = { openEntry(app) },
+                                                onLongClick = if (app.packageName.isNotEmpty()) {
+                                                    {
+                                                        previousView = "folder"
+                                                        selectedAppForMenu = app
+                                                        renameDraft = app.name
+                                                        showRenameInput = false
+                                                        showFolderPicker = false
+                                                        view = "app-menu"
+                                                    }
+                                                } else null
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -3836,7 +3904,7 @@ fun LightOSApp() {
                                 "layout" -> "SELESAI"
                                 "folder-edit" -> "PILIH APP"
                                 "folder-pick" -> "SELESAI"
-                                "folder" -> "+ TAMBAH"
+                                "folder" -> if (reorderMode) "SELESAI" else "URUTKAN"
                                 "folder-add" -> "SELESAI"
                                 "calc" -> "HAPUS"
                                 "timer" -> "RESET"
@@ -3852,7 +3920,17 @@ fun LightOSApp() {
                                     "layout" -> goHome()
                                     "folder-edit" -> view = "folder-pick"
                                     "folder-pick" -> view = "folder-edit"
-                                    "folder" -> view = "folder-add"
+                                    "folder" -> {
+                                        if (reorderMode) {
+                                            reorderMode = false
+                                        } else {
+                                            if (folderSort != "self") {
+                                                folderSort = "self"
+                                                scope.launch { store.saveFolderSort("self") }
+                                            }
+                                            reorderMode = true
+                                        }
+                                    }
                                     "folder-add" -> view = "folder"
                                     "calc" -> calcVal = "0"
                                     "timer" -> {
