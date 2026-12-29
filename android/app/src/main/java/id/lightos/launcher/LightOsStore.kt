@@ -55,7 +55,9 @@ data class LightOsPrefs(
     val clockSizeSp: Int = 38,
     val rowPadDp: Int = 13,
     val compactDock: Boolean = false,
-    val folderRows: Int = 5
+    val folderRows: Int = 5,
+    val appearanceProfile: String = "siang",
+    val gesturePanel: Boolean = true
 )
 
 class LightOsStore(private val context: Context) {
@@ -97,6 +99,8 @@ class LightOsStore(private val context: Context) {
         val ROW_PAD_DP = intPreferencesKey("row_pad_dp")
         val COMPACT_DOCK = booleanPreferencesKey("compact_dock")
         val FOLDER_ROWS = intPreferencesKey("folder_rows")
+        val APPEARANCE_PROFILE = stringPreferencesKey("appearance_profile")
+        val GESTURE_PANEL = booleanPreferencesKey("gesture_panel")
     }
 
     val prefsFlow: Flow<LightOsPrefs> = context.lightOsDataStore.data.map { p ->
@@ -141,7 +145,9 @@ class LightOsStore(private val context: Context) {
             clockSizeSp = p[Keys.CLOCK_SIZE_SP] ?: 38,
             rowPadDp = p[Keys.ROW_PAD_DP] ?: 13,
             compactDock = p[Keys.COMPACT_DOCK] ?: false,
-            folderRows = p[Keys.FOLDER_ROWS] ?: 5
+            folderRows = p[Keys.FOLDER_ROWS] ?: 5,
+            appearanceProfile = p[Keys.APPEARANCE_PROFILE] ?: "siang",
+            gesturePanel = p[Keys.GESTURE_PANEL] ?: true
         )
     }
 
@@ -243,6 +249,14 @@ class LightOsStore(private val context: Context) {
             it[Keys.CLOCK_SIZE_SP] = clockSizeSp
             it[Keys.ROW_PAD_DP] = rowPadDp
         }
+    }
+
+    suspend fun saveAppearanceProfile(id: String) {
+        context.lightOsDataStore.edit { it[Keys.APPEARANCE_PROFILE] = id }
+    }
+
+    suspend fun saveGesturePanel(enabled: Boolean) {
+        context.lightOsDataStore.edit { it[Keys.GESTURE_PANEL] = enabled }
     }
 
     suspend fun saveFolderRows(rows: Int) {

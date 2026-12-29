@@ -1445,6 +1445,12 @@
       pauseNight: 10,
       settingsTab: 'all',
       expandedRow: null,
+      appearanceProfile: 'siang',
+      lastChanged: null,
+      settingsQuery: '',
+      sheetOpen: false,
+      sheetFrac: 0.58,
+      gesturePanel: true,
       compactDock: false,
       bottomLeft: 'catatan',
       bottomRight: 'semua',
@@ -1546,6 +1552,101 @@
       return 0;
     }
 
+    // Semua baris pengaturan (dipakai tampilan grup + pencarian)
+    function settingsData() {
+      return {
+          gesture: {
+            title: 'Gestur & Tata Letak',
+            rows: [
+              ['Pintasan Kiri (bawah)', (state.bottomLeft || 'catatan').toUpperCase()],
+              ['Pintasan Kanan (bawah)', (state.bottomRight || 'semua').toUpperCase()],
+              ['Tata Letak Layar Utama', `${folders.length} folder`],
+              ['Ketuk 2× Jam → Kunci', state.gestureDoubleTapLock ? 'Aktif' : 'Mati'],
+              ['Geser ke Atas → Semua', state.gestureSwipeAll ? 'Aktif' : 'Mati'],
+              ['Geser ke Bawah → Panel Cepat', state.gesturePanel ? 'Aktif' : 'Mati'],
+              ['Aksesibilitas Kunci', 'AKTIF'],
+              ['Admin Perangkat', 'Cadangan']
+            ]
+          },
+          display: {
+            title: 'Tampilan & Ergonomi',
+            rows: [
+              ['Profil Tampilan', profileLabel(state.appearanceProfile)],
+              ['Tinggi Grill Atas', `${speakerGrill.style.height}`],
+              ['Posisi Knob', document.getElementById('knobSideToggle').checked ? 'Kiri' : 'Kanan'],
+              ['Garis Earpiece', document.getElementById('earpieceToggle').checked ? 'Aktif' : 'Mati'],
+              ['Bar Baterai & Hari', document.getElementById('grillBatToggle').checked ? 'Aktif' : 'Mati'],
+              ['Jam Bangun–Tidur', '06:00–22:00'],
+              ['Posisi Knob Vertikal', state.knobCenter ? 'Tengah' : 'Bawah'],
+              ['Ukuran Jam', `${state.clockSize}sp`],
+              ['Posisi Daftar Folder', state.foldersBottom ? 'Bawah' : 'Atas'],
+              ['Jarak Baris Folder', `${state.rowPad}dp`],
+              ['Jumlah Folder per Layar', `${state.folderRows}`],
+              ['Mode Tidur / Malam', state.nightMode ? 'Aktif' : 'Mati'],
+              ['Mode Malam Otomatis', '22:00–06:00'],
+              ['Buka Panel Cepat', 'Setengah layar'],
+              ['Kembalikan Tampilan Awal', 'Reset']
+            ]
+          },
+          folders: {
+            title: 'Folder & Aplikasi',
+            rows: [
+              ['Tata Letak & Urutan', 'Ubah'],
+              ['Jumlah Folder', `${folders.length}`],
+              ['Urutan Daftar', 'Manual'],
+              ['Dot Notifikasi', 'Aktif'],
+              ['Aplikasi Tersembunyi', '2 app'],
+              ['Ubah PIN (4 angka)', '••••']
+            ]
+          },
+          focus: {
+            title: 'Fokus & Jeda Sadar',
+            rows: [
+              ['Fokus Sekarang', state.focusUntil > Date.now() ? 'Aktif' : 'Mulai 30 mnt'],
+              ['Jadwal Fokus Malam', '22:00–06:00'],
+              ['Jeda Normal', `${state.pauseNormal} detik`],
+              ['Jeda Mode Malam', `${state.pauseNight} detik`],
+              ['App Terjeda', '3 level'],
+              ['Batas Harian', 'Nonaktif']
+            ]
+          },
+          ai: {
+            title: 'AI, Suara & Bahasa',
+            rows: [
+              ['AI Dock Ringkas', state.compactDock ? 'Aktif' : 'Mati'],
+              ['Bahasa Antarmuka', 'Indonesia'],
+              ['Model AI Offline', 'Unduh (180 MB)'],
+              ['Paket Suara ID', 'Terpasang'],
+              ['Penyedia Cloud', 'Opsional']
+            ]
+          },
+          defaults: {
+            title: 'Launcher & Bawaan',
+            rows: [
+              ['Jadikan Launcher Default', 'Belum'],
+              ['LightOS Keyboard', 'AKTIF'],
+              ['Dialer & SMS', 'Fase 3']
+            ]
+          },
+          perms: {
+            title: 'Perizinan Sistem',
+            rows: [
+              ['Ubah Cahaya', 'AKTIF'],
+              ['Volume / DND', 'AKTIF'],
+              ['Akses Notifikasi', 'AKTIF'],
+              ['Usage Access', 'AKTIF'],
+              ['Kalender (Fokus)', 'Belum'],
+              ['Mikrofon (AI)', 'AKTIF'],
+              ['Baterai XOS', 'Belum'],
+              ['Panduan Izin', 'Buka ulang'],
+              ['Diagnostik', 'Cek sistem'],
+              ['Cadangkan (JSON)', 'Bagikan'],
+              ['Pulihkan dari JSON', 'Impor']
+            ]
+          }
+};
+    }
+
     // Miniatur beranda yang ikut berubah saat pengaturan tampilan diubah
     function buildLivePreview() {
       const wrap = document.createElement('div');
@@ -1599,6 +1700,95 @@
     }
 
     window.addEventListener('resize', layoutHud);
+
+    // Panel setengah layar di atas beranda (padanan QuickSettingRow di Android)
+    function openQuickSheet() {
+      state.sheetOpen = true;
+      state.sheetFrac = 0.58;
+      render();
+    }
+
+    function renderQuickSheet() {
+      const display = document.querySelector('.active-display');
+      if (!display) return;
+      let el = document.getElementById('quickSheet');
+      if (!state.sheetOpen) {
+        if (el) el.remove();
+        return;
+      }
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'quickSheet';
+        el.style.cssText = 'position:absolute;left:0;right:0;bottom:0;z-index:60;background:#0a0a0b;border-top:1px solid #1e1e20;border-radius:14px 14px 0 0;display:flex;flex-direction:column;overflow:auto;';
+        display.appendChild(el);
+      }
+      el.style.height = `${Math.round(display.clientHeight * state.sheetFrac)}px`;
+      el.innerHTML = '';
+
+      const handle = document.createElement('div');
+      handle.style.cssText = 'flex:0 0 auto;height:26px;display:flex;align-items:center;justify-content:center;cursor:ns-resize;touch-action:none;';
+      handle.innerHTML = '<div style="width:38px;height:4px;border-radius:99px;background:#3a3a3d;"></div>';
+      let startY = 0;
+      let startFrac = 0;
+      handle.addEventListener('pointerdown', (e) => {
+        startY = e.clientY;
+        startFrac = state.sheetFrac;
+        handle.setPointerCapture(e.pointerId);
+      });
+      handle.addEventListener('pointermove', (e) => {
+        if (!handle.hasPointerCapture(e.pointerId)) return;
+        const h = display.clientHeight || 1;
+        state.sheetFrac = Math.min(0.94, Math.max(0.32, startFrac - (e.clientY - startY) / h));
+        el.style.height = `${Math.round(h * state.sheetFrac)}px`;
+      });
+      el.appendChild(handle);
+
+      const head = document.createElement('div');
+      head.style.cssText = 'flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:2px 14px 4px;font-family:monospace;font-size:10px;letter-spacing:.08em;color:#ffffff;';
+      head.innerHTML = '<span>PENGATURAN CEPAT</span><span style="color:#6e6e6c;cursor:pointer;">TUTUP</span>';
+      head.lastChild.onclick = () => { state.sheetOpen = false; render(); };
+      el.appendChild(head);
+
+      const rows = [
+        ['Profil Tampilan', 'Profil', profileLabel(state.appearanceProfile), ['Siang', 'Malam', 'Fokus']],
+        ['Ukuran Jam', 'Jam', `${state.clockSize}sp`, ['34sp', '38sp', '42sp', '46sp']],
+        ['Jumlah Folder per Layar', 'Folder / layar', `${state.folderRows}`, ['4', '5', '6']],
+        ['Jarak Baris Folder', 'Jarak baris', `${state.rowPad}dp`, ['10dp', '13dp', '16dp']],
+        ['Posisi Knob Vertikal', 'Knob vertikal', state.knobCenter ? 'Tengah' : 'Bawah', ['Tengah', 'Bawah']],
+        ['Posisi Daftar Folder', 'Daftar folder', state.foldersBottom ? 'Bawah' : 'Atas', ['Bawah', 'Atas']]
+      ];
+      rows.forEach(([key, title, current, opts]) => {
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'padding:5px 14px;';
+        const head2 = document.createElement('div');
+        head2.style.cssText = 'display:flex;justify-content:space-between;font-family:monospace;font-size:10px;color:#8a8a88;';
+        head2.innerHTML = `<span>${title}</span><span style="color:#4f4f4d">${current}</span>`;
+        wrap.appendChild(head2);
+        const chips = document.createElement('div');
+        chips.style.cssText = 'display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;';
+        opts.forEach(opt => {
+          const on = opt === current;
+          const c = document.createElement('button');
+          c.textContent = opt;
+          c.style.cssText = `font-family:monospace;font-size:11px;padding:6px 10px;border-radius:99px;cursor:pointer;background:${on ? '#1c1c1e' : 'transparent'};color:${on ? '#ffffff' : '#4f4f4d'};border:1px solid ${on ? '#3a3a3d' : '#1e1e20'};`;
+          c.onclick = () => { applyHtmlChoice(key, opt); render(); };
+          chips.appendChild(c);
+        });
+        wrap.appendChild(chips);
+        el.appendChild(wrap);
+      });
+
+      const more = document.createElement('div');
+      more.textContent = 'BUKA PENGATURAN LENGKAP →';
+      more.style.cssText = 'padding:10px 14px 14px;font-family:monospace;font-size:11px;letter-spacing:.05em;color:#ffffff;cursor:pointer;';
+      more.onclick = () => {
+        state.sheetOpen = false;
+        state.settingsQuery = '';
+        state.view = 'settings';
+        render();
+      };
+      el.appendChild(more);
+    }
 
     function render() {
       viewArea.innerHTML = '';
@@ -1876,6 +2066,54 @@
         header.innerHTML = `<span class="section-title">Pengaturan</span><span class="section-title">LightOS</span>`;
         viewArea.appendChild(header);
 
+        // Kotak cari pengaturan
+        const search = document.createElement('input');
+        search.className = 'search-input';
+        search.id = 'settingsSearch';
+        search.placeholder = 'Cari pengaturan: jam, grill, pin, kalender…';
+        search.value = state.settingsQuery;
+        search.oninput = (e) => {
+          state.settingsQuery = e.target.value;
+          render();
+          const again = document.getElementById('settingsSearch');
+          if (again) {
+            again.focus();
+            again.setSelectionRange(again.value.length, again.value.length);
+          }
+        };
+        viewArea.appendChild(search);
+
+        const q = state.settingsQuery.trim().toLowerCase();
+        if (q) {
+          const all = settingsData();
+          const hits = [];
+          Object.keys(all).forEach(g => (all[g].rows || []).forEach(([k]) => {
+            if (k.toLowerCase().includes(q)) hits.push([k, g]);
+          }));
+          const list = document.createElement('div');
+          list.className = 'text-list';
+          if (!hits.length) {
+            const empty = document.createElement('div');
+            empty.textContent = 'Tidak ada pengaturan yang cocok.';
+            empty.style.cssText = 'padding:10px;font-family:monospace;font-size:11px;color:var(--lp-dim);';
+            list.appendChild(empty);
+          }
+          hits.forEach(([k, g]) => {
+            const btn = document.createElement('button');
+            btn.className = 'list-item';
+            btn.style.fontSize = '14px';
+            btn.style.padding = '8px';
+            btn.innerHTML = `<span>${k}</span><span class="sub">${all[g].title}</span>`;
+            btn.onclick = () => {
+              state.settingsGroup = g;
+              state.expandedRow = (choiceDefs[k] || []).length ? k : null;
+              state.view = 'settings-sub';
+              render();
+            };
+            list.appendChild(btn);
+          });
+          viewArea.appendChild(list);
+        } else {
         // Tab kategori: pilih dulu mau mengatur desain atau fungsi
         const tabs = document.createElement('div');
         tabs.style.cssText = 'display:flex;gap:6px;margin:2px 2px 8px;';
@@ -1935,100 +2173,19 @@
           });
           viewArea.appendChild(list);
         });
+        }
       }
 
       else if (state.view === 'settings-sub') {
         leftActionBtn.textContent = '← Pengaturan';
         rightActionBtn.textContent = '';
 
-        const data = {
-          gesture: {
-            title: 'Gestur & Tata Letak',
-            rows: [
-              ['Pintasan Kiri (bawah)', (state.bottomLeft || 'catatan').toUpperCase()],
-              ['Pintasan Kanan (bawah)', (state.bottomRight || 'semua').toUpperCase()],
-              ['Tata Letak Layar Utama', `${folders.length} folder`],
-              ['Ketuk 2× Jam → Kunci', state.gestureDoubleTapLock ? 'Aktif' : 'Mati'],
-              ['Geser ke Atas → Semua', state.gestureSwipeAll ? 'Aktif' : 'Mati'],
-              ['Aksesibilitas Kunci', 'AKTIF'],
-              ['Admin Perangkat', 'Cadangan']
-            ]
-          },
-          display: {
-            title: 'Tampilan & Ergonomi',
-            rows: [
-              ['Tinggi Grill Atas', `${speakerGrill.style.height}`],
-              ['Posisi Knob', document.getElementById('knobSideToggle').checked ? 'Kiri' : 'Kanan'],
-              ['Garis Earpiece', document.getElementById('earpieceToggle').checked ? 'Aktif' : 'Mati'],
-              ['Bar Baterai & Hari', document.getElementById('grillBatToggle').checked ? 'Aktif' : 'Mati'],
-              ['Jam Bangun–Tidur', '06:00–22:00'],
-              ['Posisi Knob Vertikal', state.knobCenter ? 'Tengah' : 'Bawah'],
-              ['Ukuran Jam', `${state.clockSize}sp`],
-              ['Posisi Daftar Folder', state.foldersBottom ? 'Bawah' : 'Atas'],
-              ['Jarak Baris Folder', `${state.rowPad}dp`],
-              ['Jumlah Folder per Layar', `${state.folderRows}`],
-              ['Mode Tidur / Malam', state.nightMode ? 'Aktif' : 'Mati'],
-              ['Mode Malam Otomatis', '22:00–06:00'],
-              ['Kembalikan Tampilan Awal', 'Reset']
-            ]
-          },
-          folders: {
-            title: 'Folder & Aplikasi',
-            rows: [
-              ['Tata Letak & Urutan', 'Ubah'],
-              ['Jumlah Folder', `${folders.length}`],
-              ['Urutan Daftar', 'Manual'],
-              ['Dot Notifikasi', 'Aktif'],
-              ['Aplikasi Tersembunyi', '2 app'],
-              ['Ubah PIN (4 angka)', '••••']
-            ]
-          },
-          focus: {
-            title: 'Fokus & Jeda Sadar',
-            rows: [
-              ['Fokus Sekarang', state.focusUntil > Date.now() ? 'Aktif' : 'Mulai 30 mnt'],
-              ['Jadwal Fokus Malam', '22:00–06:00'],
-              ['Jeda Normal', `${state.pauseNormal} detik`],
-              ['Jeda Mode Malam', `${state.pauseNight} detik`],
-              ['App Terjeda', '3 level'],
-              ['Batas Harian', 'Nonaktif']
-            ]
-          },
-          ai: {
-            title: 'AI, Suara & Bahasa',
-            rows: [
-              ['AI Dock Ringkas', state.compactDock ? 'Aktif' : 'Mati'],
-              ['Bahasa Antarmuka', 'Indonesia'],
-              ['Model AI Offline', 'Unduh (180 MB)'],
-              ['Paket Suara ID', 'Terpasang'],
-              ['Penyedia Cloud', 'Opsional']
-            ]
-          },
-          defaults: {
-            title: 'Launcher & Bawaan',
-            rows: [
-              ['Jadikan Launcher Default', 'Belum'],
-              ['LightOS Keyboard', 'AKTIF'],
-              ['Dialer & SMS', 'Fase 3']
-            ]
-          },
-          perms: {
-            title: 'Perizinan Sistem',
-            rows: [
-              ['Ubah Cahaya', 'AKTIF'],
-              ['Volume / DND', 'AKTIF'],
-              ['Akses Notifikasi', 'AKTIF'],
-              ['Usage Access', 'AKTIF'],
-              ['Kalender (Fokus)', 'Belum'],
-              ['Mikrofon (AI)', 'AKTIF'],
-              ['Baterai XOS', 'Belum'],
-              ['Panduan Izin', 'Buka ulang'],
-              ['Diagnostik', 'Cek sistem'],
-              ['Cadangkan (JSON)', 'Bagikan'],
-              ['Pulihkan dari JSON', 'Impor']
-            ]
-          }
-        }[state.settingsGroup] || { title: 'Pengaturan', rows: [] };
+        const allSettings = settingsData();
+        const data = allSettings[state.settingsGroup] || { title: 'Pengaturan', rows: [] };
+        const qSub = state.settingsQuery.trim().toLowerCase();
+        const visibleRows = qSub
+          ? data.rows.filter(([k]) => k.toLowerCase().includes(qSub))
+          : data.rows;
 
         const header = document.createElement('div');
         header.className = 'section-header';
@@ -2040,14 +2197,26 @@
           viewArea.appendChild(buildLivePreview());
         }
 
+        if (qSub) {
+          const chip = document.createElement('div');
+          chip.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:5px;background:#101012;margin-bottom:4px;cursor:pointer;font-family:monospace;font-size:10px;color:#8a8a88;';
+          chip.innerHTML = `<span>Filter: "${state.settingsQuery}"</span><span style="color:#fff">TAMPILKAN SEMUA</span>`;
+          chip.onclick = () => { state.settingsQuery = ''; render(); };
+          viewArea.appendChild(chip);
+        }
+
         const list = document.createElement('div');
         list.className = 'text-list';
-        data.rows.forEach(([k, v]) => {
+        visibleRows.forEach(([k, v]) => {
           const d = document.createElement('div');
           d.className = 'list-item';
           d.style.fontSize = '14px';
           d.style.padding = '8px 8px';
           d.style.cursor = 'default';
+          if (k === state.lastChanged) {
+            d.style.background = '#141416';
+            d.style.borderRadius = '6px';
+          }
           const rowOpts = choiceDefs[k] || [];
           d.innerHTML = `<span>${k}</span><span class="sub">${v}${rowOpts.length ? '  ▾' : ''}</span>`;
           if (rowOpts.length) {
@@ -2055,6 +2224,22 @@
             d.onclick = () => {
               state.expandedRow = state.expandedRow === k ? null : k;
               render();
+            };
+          }
+          if (k === 'Buka Panel Cepat') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => {
+              state.view = 'home';
+              state.sheetFrac = 0.58;
+              state.sheetOpen = true;
+              render();
+            };
+          }
+          if (k === 'Geser ke Bawah → Panel Cepat') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => {
+              state.gesturePanel = !state.gesturePanel;
+              flashChanged(k);
             };
           }
           if (k === 'Kembalikan Tampilan Awal') {
@@ -2137,6 +2322,7 @@
       if (sel) sel.scrollIntoView({ block: 'nearest' });
 
       layoutHud();
+      renderQuickSheet();
     }
 
     // Bottom navigation buttons
@@ -2443,11 +2629,66 @@
       'Jumlah Folder per Layar': ['4', '5', '6'],
       'Jeda Normal': ['3 detik', '5 detik', '10 detik'],
       'Jeda Mode Malam': ['5 detik', '10 detik', '15 detik'],
+      'Profil Tampilan': ['Siang', 'Malam', 'Fokus'],
       'Pintasan Kiri (bawah)': ['CATATAN', 'KALK', 'TIMER', 'SEMUA', 'FOKUS', 'KUNCI', 'SETELAN'],
       'Pintasan Kanan (bawah)': ['CATATAN', 'KALK', 'TIMER', 'SEMUA', 'FOKUS', 'KUNCI', 'SETELAN']
     };
 
+    function profileLabel(id) {
+      return id === 'siang' ? 'Siang' : id === 'malam' ? 'Malam' : id === 'fokus' ? 'Fokus' : 'Khusus';
+    }
+
+    const appearanceKeys = [
+      'Tinggi Grill Atas', 'Posisi Knob', 'Posisi Knob Vertikal', 'Ukuran Jam',
+      'Posisi Daftar Folder', 'Jarak Baris Folder', 'Jumlah Folder per Layar'
+    ];
+
+    function applyHtmlProfile(id) {
+      const presets = {
+        siang: { grill: 155, knobCenter: true, foldersBottom: true, clockSize: 38, rowPad: 13, folderRows: 5, compactDock: false, night: false },
+        malam: { grill: 165, knobCenter: true, foldersBottom: true, clockSize: 46, rowPad: 16, folderRows: 4, compactDock: true, night: true },
+        fokus: { grill: 140, knobCenter: false, foldersBottom: true, clockSize: 34, rowPad: 10, folderRows: 6, compactDock: true, night: false }
+      };
+      const p = presets[id];
+      if (!p) return;
+      state.appearanceProfile = id;
+      speakerGrill.style.height = `${p.grill}px`;
+      const gr = document.getElementById('grillRange');
+      if (gr) {
+        gr.value = p.grill;
+        const gv = document.getElementById('grillVal');
+        if (gv) gv.textContent = `${p.grill}px`;
+      }
+      state.knobCenter = p.knobCenter;
+      knobStrip.style.justifyContent = p.knobCenter ? 'center' : 'flex-end';
+      state.foldersBottom = p.foldersBottom;
+      state.clockSize = p.clockSize;
+      document.getElementById('clockText').style.fontSize = `${p.clockSize}px`;
+      state.rowPad = p.rowPad;
+      state.folderRows = p.folderRows;
+      state.compactDock = p.compactDock;
+      const chat = document.getElementById('aiChat');
+      if (chat) chat.style.display = p.compactDock ? 'none' : '';
+      setNightMode(p.night);
+    }
+
+    function flashChanged(key) {
+      state.lastChanged = key;
+      if (state.view === 'settings-sub') render();
+      clearTimeout(window._flashTimer);
+      window._flashTimer = setTimeout(() => {
+        state.lastChanged = null;
+        if (state.view === 'settings-sub') render();
+      }, 1600);
+    }
+
     function applyHtmlChoice(key, val) {
+      if (key === 'Profil Tampilan') {
+        applyHtmlProfile(val.toLowerCase());
+        flashChanged(key);
+        return;
+      }
+      if (appearanceKeys.includes(key)) state.appearanceProfile = 'custom';
       if (key === 'Tinggi Grill Atas') {
         speakerGrill.style.height = val;
         const gr = document.getElementById('grillRange');
@@ -2483,6 +2724,7 @@
         state.bottomRight = val.toLowerCase();
         rightActionBtn.textContent = val;
       }
+      flashChanged(key);
     }
 
     // Getaran halus saat gestur dikenali (padanan performHapticFeedback di Android)
@@ -2507,6 +2749,9 @@
           state.view = 'all';
           state.selectedIndex = 0;
           render();
+        } else if (state.gesturePanel && dy > 30 && dt < 700 && state.view === 'home') {
+          hapticPulse();
+          openQuickSheet();
         }
       });
     }

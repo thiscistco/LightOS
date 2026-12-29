@@ -1,5 +1,12 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Progres Terbaru (Profil tampilan, panel setengah layar, cari pengaturan, sorot perubahan)
+- **Profil Tampilan (Siang / Malam / Fokus):** satu ketukan mengubah seluruh nilai desain sekaligus — grill, posisi knob, jam, jarak baris, folder per layar, AI dock, dan mode malam. Tersimpan di `appearance_profile`; begitu ada nilai yang diubah manual, profil otomatis jadi **Khusus**.
+- **Panel setengah layar:** `Pengaturan → Tampilan & Ergonomi → Buka Panel Cepat`, atau **geser ke bawah** di zona gestur bawah. Beranda tetap hidup di atas; panel menempel di bawah dengan pegangan yang bisa ditarik (32%–94% tinggi), berisi chip langsung untuk Profil, Jam, Folder/layar, Jarak baris, Knob vertikal, Daftar folder, plus jalan pintas `BUKA PENGATURAN LENGKAP`. Back/ketuk latar = tutup.
+- **Cari pengaturan:** kotak cari di puncak Pengaturan membaca indeks ±50 baris (`jam`, `grill`, `pin`, `kalender`, …); hasil menampilkan nama baris + grupnya, dan mengetuk hasil langsung membuka grup itu dengan barisnya sudah terbuka. Di dalam grup, filter yang sama menyaring baris dan bisa dilepas lewat chip `TAMPILKAN SEMUA`.
+- **Sorot perubahan:** baris yang baru diubah menyala redup selama 1,6 detik, jadi jelas mana yang barusan dipakai saat mencoba-coba.
+- **`Geser ke Bawah → Panel Cepat`** (grup Gestur) bisa dimatikan; gestur atas tetap tidak aktif.
+
 ## Progres Terbaru (Pilih manual, tab Tampilan/Fungsi, reset tampilan)
 - **Tanpa siklus lagi:** baris pengaturan yang punya beberapa nilai kini menampilkan `▾`; sekali ketuk langsung membuka daftar opsinya tepat di bawah baris (`140dp / 155dp / 165dp / 180dp`, `34sp / 38sp / 42sp / 46sp`, `10 / 13 / 16dp`, `4 / 5 / 6 folder`, `3 / 5 / 10 detik`, dan seterusnya). Nilai aktif ditandai `●`, satu ketuk langsung dipakai — tidak perlu menekan berulang sampai nilai yang diinginkan lewat.
 - **Semua penerapan langsung (`applyChoice`)** menulis ke DataStore saat itu juga, jadi hasilnya bertahan setelah reboot. Pratinjau langsung di grup Tampilan tetap terlihat sambil memilih (tingginya mengecil otomatis supaya daftar opsi muat).
