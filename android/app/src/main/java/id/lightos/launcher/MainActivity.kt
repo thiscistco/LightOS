@@ -260,6 +260,9 @@ fun LightOSApp() {
     var shortcutSlot by remember { mutableIntStateOf(0) }
     var undoFolder by remember { mutableStateOf<FolderDef?>(null) }
     var undoFolderIndex by remember { mutableIntStateOf(0) }
+    var dragAppIdx by remember { mutableIntStateOf(-1) }
+    var dragAppTarget by remember { mutableIntStateOf(-1) }
+    var dragAppOffsetY by remember { mutableFloatStateOf(0f) }
     var dragFolderIdx by remember { mutableIntStateOf(-1) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
 
@@ -837,17 +840,21 @@ fun LightOSApp() {
     // Kunci stabil untuk urutan isi folder (paket, atau nama untuk alat bawaan)
     fun appKey(entry: AppEntry): String = entry.packageName.ifBlank { entry.name }
 
-    // Geser satu app satu langkah lalu simpan urutan folder itu
-    fun moveFolderApp(folderId: String, apps: List<AppEntry>, index: Int, delta: Int) {
+    // Pindahkan satu app ke posisi lain, lalu simpan urutan folder itu
+    fun moveFolderAppTo(folderId: String, apps: List<AppEntry>, from: Int, to: Int) {
+        if (apps.isEmpty()) return
         val keys = apps.map { appKey(it) }.toMutableList()
-        val target = index + delta
-        if (index !in keys.indices || target !in keys.indices) return
-        val tmp = keys[index]
-        keys[index] = keys[target]
-        keys[target] = tmp
+        if (from !in keys.indices || to !in keys.indices || from == to) return
+        val moved = keys.removeAt(from)
+        keys.add(to, moved)
         folderOrder = folderOrder + (folderId to keys.joinToString(","))
         scope.launch { store.saveFolderOrder(LightOsStore.encodeMap(folderOrder)) }
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
+    // Geser satu app satu langkah (tombol ▲ ▼)
+    fun moveFolderApp(folderId: String, apps: List<AppEntry>, index: Int, delta: Int) {
+        moveFolderAppTo(folderId, apps, index, index + delta)
     }
 
     fun openEntry(entry: AppEntry) {
@@ -1689,9 +1696,21 @@ fun LightOSApp() {
                                                 selected = idx == selectedIndex,
                                                 verticalPad = rowPadDp.dp,
                                                 onClick = {
+                                                    reorderMode = false
                                                     currentFolder = folder
                                                     view = "folder"
                                                     selectedIndex = 0
+                                                },
+                                                onLongClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    if (folderSort != "self") {
+                                                        folderSort = "self"
+                                                        scope.launch { store.saveFolderSort("self") }
+                                                    }
+                                                    currentFolder = folder
+                                                    selectedIndex = 0
+                                                    reorderMode = true
+                                                    view = "folder"
                                                 }
                                             )
                                         }
@@ -1744,12 +1763,82 @@ fun LightOSApp() {
                                     else -> base
                                 }
                                 LazyColumn(verticalArrangement = Arrangement.Bottom) {
-                                    itemsIndexed(apps) { idx, app ->
+                                    if (reorderMode) {
+                                        item {
+                                            Text(
+                                                text = "Tahan lalu seret untuk menggeser, atau pakai ▲ ▼",
+                                                color = LpColors.Dim,
+                                                fontSize = 9.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                    itemsIndexed(apps, key = { _, app -> appKey(app) }) { idx, app ->
                                         if (reorderMode) {
+                                            val dragging = dragAppIdx == idx
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .background(if (idx == selectedIndex) Color(0xFF171717) else Color.Transparent)
+                                                    .offset {
+                                                        IntOffset(
+                                                            0,
+                                                            if (dragging) dragAppOffsetY.roundToInt() else 0
+                                                        )
+                                                    }
+                                                    .zIndex(if (dragging) 2f else 0f)
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(
+                                                        if (dragging) Color(0xFF16161A)
+                                                        else if (idx == selectedIndex) Color(0xFF171717)
+                                                        else Color.Transparent
+                                                    )
+                                                    .drawBehind {
+                                                        if (dragAppIdx >= 0 && dragAppTarget == idx) {
+                                                            drawLine(
+                                                                color = Color(0xFFF5F5F3).copy(alpha = 0.9f),
+                                                                start = Offset(0f, 0f),
+                                                                end = Offset(size.width, 0f),
+                                                                strokeWidth = 1.dp.toPx()
+                                                            )
+                                                        }
+                                                    }
+                                                    .pointerInput(folderId, apps.map { appKey(it) }) {
+                                                        val rowPx = 44.dp.toPx()
+                                                        detectDragGesturesAfterLongPress(
+                                                            onDragStart = {
+                                                                dragAppIdx = idx
+                                                                dragAppTarget = idx
+                                                                dragAppOffsetY = 0f
+                                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                            },
+                                                            onDrag = { change, amount ->
+                                                                change.consume()
+                                                                dragAppOffsetY += amount.y
+                                                                val target = (idx + (dragAppOffsetY / rowPx).roundToInt())
+                                                                    .coerceIn(0, (apps.size - 1).coerceAtLeast(0))
+                                                                if (target != dragAppTarget) {
+                                                                    dragAppTarget = target
+                                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                }
+                                                            },
+                                                            onDragEnd = {
+                                                                val from = dragAppIdx
+                                                                val target = dragAppTarget
+                                                                dragAppIdx = -1
+                                                                dragAppTarget = -1
+                                                                dragAppOffsetY = 0f
+                                                                if (from >= 0 && target >= 0 && target != from) {
+                                                                    moveFolderAppTo(folderId, apps, from, target)
+                                                                }
+                                                            },
+                                                            onDragCancel = {
+                                                                dragAppIdx = -1
+                                                                dragAppTarget = -1
+                                                                dragAppOffsetY = 0f
+                                                            }
+                                                        )
+                                                    }
                                                     .padding(horizontal = 10.dp, vertical = 10.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
@@ -4534,14 +4623,15 @@ private fun FolderRow(
     hasDot: Boolean,
     selected: Boolean,
     verticalPad: Dp = 13.dp,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(6.dp))
             .background(if (selected) Color(0xFF171717) else Color.Transparent)
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 10.dp, vertical = verticalPad),
         verticalAlignment = Alignment.CenterVertically
     ) {

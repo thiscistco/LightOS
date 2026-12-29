@@ -1,5 +1,12 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Fitur (seret untuk menggeser app + jalan cepat dari beranda)
+- **Tahan & seret** baris app di mode `URUTKAN`: baris terangkat, garis putih menandai posisi tujuan, getar tiap kali melewati satu baris. Lepas jari → app pindah ke posisi itu dan urutan langsung tersimpan. Tombol `▲ ▼` tetap ada untuk geser satu langkah yang presisi.
+- **Jalan pintas dari beranda:** tahan (long-press) sebuah folder di beranda → folder itu langsung terbuka dalam mode `URUTKAN`. Ketukan biasa tetap membuka folder seperti biasa.
+- `moveFolderAppTo(from, to)` menggantikan logika geser lama; semua perubahan urutan ditulis ke pref `folder_order` dengan kunci stabil (nama paket / nama entri bawaan).
+- **Pratinjau ikut:** seret baris (drag & drop) + klik kanan pada folder beranda masuk mode urutkan, plus teks petunjuk di atas daftar.
+- **Izin dirapikan:** `android.permission.FLASHLIGHT` dihapus dari manifest — itu bukan izin Android yang sah; obor cukup memakai `CameraManager.setTorchMode` dengan izin `CAMERA`.
+
 ## Fitur (geser app satu per satu di dalam folder)
 - **Mode `URUTKAN`:** di layar folder, tombol kanan bawah kini `URUTKAN` (dulu `+ TAMBAH`). Menekannya masuk mode geser: setiap baris menampilkan `▲ ▼`, satu ketukan memindahkan app satu langkah, getar halus tiap langkah. Tombol kanan berubah `SELESAI` untuk keluar. Mode ini otomatis menyalakan `Urutan Isi Folder = Urutan Sendiri`.
 - **Urutan disimpan per folder** di pref `folder_order` (`folderId=pkg1,pkg2,…`), memakai kunci stabil: nama paket, atau nama entri untuk alat bawaan (`Catatan`, `Kalkulator`, …). App yang belum ada di daftar tersimpan diletakkan di akhir, jadi menambah app baru tidak merusak urutan lama.

@@ -1977,6 +1977,17 @@
           btn.style.padding = `${state.rowPad}px 10px`;
           btn.innerHTML = `<span>${f.name}${f.hasNotif ? '<span class="notif-dot" title="Ada notifikasi"></span>' : ''}</span><span class="sub">${f.apps.length}</span>`;
           btn.onclick = () => {
+            state.reorderMode = false;
+            state.currentFolder = f;
+            state.view = 'folder';
+            state.selectedIndex = 0;
+            render();
+          };
+          // tekan lama (di pratinjau: klik kanan) = langsung urutkan isi folder
+          btn.oncontextmenu = (e) => {
+            e.preventDefault();
+            state.folderSort = 'self';
+            state.reorderMode = true;
             state.currentFolder = f;
             state.view = 'folder';
             state.selectedIndex = 0;
@@ -2040,6 +2051,15 @@
         const apps = [...state.currentFolder.apps];
         if (state.folderSort === 'az') apps.sort((a, b) => a.name.localeCompare(b.name, 'id'));
         if (state.folderSort === 'za') apps.sort((a, b) => b.name.localeCompare(a.name, 'id'));
+        if (state.reorderMode) {
+          const hint = document.createElement('div');
+          hint.className = 'sub';
+          hint.style.padding = '2px 10px 6px';
+          hint.style.fontSize = '10px';
+          hint.style.color = '#4f4f4d';
+          hint.textContent = 'Seret baris (atau ▲ ▼) untuk menggeser';
+          list.appendChild(hint);
+        }
         const customKeys = state.folderOrder[state.currentFolder.id];
         if (customKeys && state.folderSort === 'self') {
           apps.sort((x, y) => {
@@ -2052,6 +2072,22 @@
           const btn = document.createElement('button');
           btn.className = 'list-item' + (idx === state.selectedIndex ? ' selected' : '');
           if (state.reorderMode) {
+            btn.draggable = true;
+            btn.dataset.idx = idx;
+            btn.onDragStart = (e) => { e.dataTransfer.setData('text/plain', String(idx)); };
+            btn.onDragOver = (e) => { e.preventDefault(); btn.style.borderTop = '1px solid #f5f5f3'; };
+            btn.onDragLeave = () => { btn.style.borderTop = ''; };
+            btn.onDrop = (e) => {
+              e.preventDefault();
+              btn.style.borderTop = '';
+              const from = parseInt(e.dataTransfer.getData('text/plain'), 10);
+              if (isNaN(from) || from === idx) return;
+              const keys = apps.map(x => x.name);
+              const moved = keys.splice(from, 1)[0];
+              keys.splice(idx, 0, moved);
+              state.folderOrder = { ...state.folderOrder, [state.currentFolder.id]: keys };
+              render();
+            };
             btn.innerHTML = `<span>${a.name}</span><span style="display:flex;gap:12px;"><span data-move="-1" style="cursor:pointer;color:${idx === 0 ? '#2a2a2d' : '#8a8a88'}">▲</span><span data-move="1" style="cursor:pointer;color:${idx === apps.length - 1 ? '#2a2a2d' : '#8a8a88'}">▼</span></span>`;
             btn.querySelectorAll('[data-move]').forEach(el => {
               el.onclick = (e) => {
