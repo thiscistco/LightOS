@@ -10,6 +10,7 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Bundle
+import android.provider.AlarmClock
 import android.provider.Settings
 import android.speech.SpeechRecognizer
 import androidx.activity.ComponentActivity
@@ -1231,6 +1232,87 @@ fun LightOSApp() {
                 view = "notes"
                 chatMessages.add(ChatMsg(false, "Dicatat: \"$note\""))
             }
+            lower.contains("bantuan") || lower.contains("perintah") || lower == "apa bisa" -> {
+                chatMessages.add(
+                    ChatMsg(
+                        false,
+                        "Aku jalan luring dengan aturan tetap. Contoh perintah:\n" +
+                            "· catat beli sabun\n" +
+                            "· timer 5 menit / berhenti\n" +
+                            "· buka kamera · cari catatan\n" +
+                            "· volume 40 · kecerahan 60\n" +
+                            "· senter · kunci · mode malam\n" +
+                            "· alarm 6 pagi\n" +
+                            "· jeda sadar · semua aplikasi\n" +
+                            "· baterai · jam berapa"
+                    )
+                )
+            }
+            lower.contains("baterai") -> {
+                chatMessages.add(ChatMsg(false, "Baterai ${readBatteryPct(context)}%."))
+            }
+            lower.contains("jam berapa") || lower == "jam" -> {
+                val now = SimpleDateFormat("HH:mm", Locale("id", "ID")).format(Date())
+                chatMessages.add(ChatMsg(false, "Sekarang $now."))
+            }
+            lower.contains("tanggal") -> {
+                val today = SimpleDateFormat("EEEE, d MMMM yyyy", Locale("id", "ID")).format(Date())
+                chatMessages.add(ChatMsg(false, "Hari ini $today."))
+            }
+            lower.contains("berhenti") || lower == "stop" || lower.contains("matikan timer") -> {
+                timerRunning = false
+                timerSeconds = 0
+                chatMessages.add(ChatMsg(false, "Timer dihentikan."))
+            }
+            lower.contains("alarm") -> {
+                val hours = Regex("(\\d{1,2})").find(lower)?.value?.toIntOrNull()
+                val minutes = Regex("\\d{1,2}[.:](\\d{2})").find(lower)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                    ?: 0
+                if (hours == null) {
+                    chatMessages.add(ChatMsg(false, "Sebut jamnya, misalnya \"alarm 6 pagi\"."))
+                } else {
+                    // "alarm 6 pagi" → 06.00, "alarm 18.30" → 18.30
+                    val hour = (if (lower.contains("pagi") && hours in 1..11) hours else hours % 24)
+                        .coerceIn(0, 23)
+                    val minute = minutes.coerceIn(0, 59)
+                    val intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
+                        putExtra(AlarmClock.EXTRA_HOUR, hour)
+                        putExtra(AlarmClock.EXTRA_MINUTES, minute)
+                        putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    runCatching { context.startActivity(intent) }
+                    chatMessages.add(
+                        ChatMsg(false, "Membuka alarm %02d.%02d.".format(hour, minute))
+                    )
+                }
+            }
+            lower.contains("jeda") -> {
+                pauseApp = null
+                pauseRemaining = pauseNormal
+                view = "pause"
+                chatMessages.add(ChatMsg(false, "Jeda sadar dimulai."))
+            }
+            lower.contains("kecerahan") || lower.contains("brightness") -> {
+                val value = Regex("(\\d{1,3})").find(lower)?.value?.toIntOrNull()
+                if (value == null) {
+                    chatMessages.add(ChatMsg(false, "Sebut angkanya, misalnya \"kecerahan 60\"."))
+                } else {
+                    brightnessPct = value.coerceIn(10, 100)
+                    setDeviceBrightness(context, brightnessPct, false)
+                    scope.launch { store.saveBrightness(brightnessPct, false) }
+                    chatMessages.add(ChatMsg(false, "Kecerahan $brightnessPct%."))
+                }
+            }
+            lower.contains("semua aplikasi") || lower == "semua app" -> {
+                view = "all"
+                selectedIndex = 0
+                chatMessages.add(ChatMsg(false, "Membuka Semua Aplikasi."))
+            }
+            lower.contains("pengaturan") || lower.contains("setelan") -> {
+                view = "settings"
+                chatMessages.add(ChatMsg(false, "Membuka Pengaturan."))
+            }
             lower.contains("timer") -> {
                 val mins = Regex("(\\d+)").find(lower)?.value?.toIntOrNull() ?: 5
                 timerSeconds = mins * 60
@@ -1293,7 +1375,13 @@ fun LightOSApp() {
                 }
             }
             else -> {
-                chatMessages.add(ChatMsg(false, "Siap terhubung ke model AI (Fase 2)."))
+                chatMessages.add(
+                    ChatMsg(
+                        false,
+                        "Belum paham \"$cmd\". Coba: bantuan, timer 5 menit, buka kamera, catat …, " +
+                            "volume 40, senter, kunci, atau alarm 6 pagi."
+                    )
+                )
             }
         }
     }
@@ -3134,6 +3222,11 @@ fun LightOSApp() {
                                                     "· senter — menyalakan/mematikan obor\n" +
                                                     "· kunci — mengunci layar\n" +
                                                     "· mode malam — mengubah tema\n" +
+                                                    "· alarm 6 pagi — membuka alarm\n" +
+                                                    "· jeda sadar — memulai jeda\n" +
+                                                    "· kecerahan 60 — mengatur kecerahan\n" +
+                                                    "· baterai · jam berapa — info cepat\n" +
+                                                    "· bantuan — daftar perintah\n" +
                                                     "AI masih bekerja luring dengan aturan tetap; belum ada model bahasa.",
                                                 color = LpColors.Dim,
                                                 fontSize = 10.sp,

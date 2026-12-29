@@ -1,5 +1,18 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Fitur (AI luring: kosakata perintah diperluas)
+- **Perintah baru di dock AI** (teks maupun suara, `runAiCommand`):
+  - `bantuan` / `perintah` — daftar contoh perintah langsung di percakapan.
+  - `baterai`, `jam berapa`, `tanggal` — info cepat.
+  - `berhenti` / `stop` / `matikan timer` — menghentikan timer.
+  - `alarm 6 pagi`, `alarm 18.30` — membuka aplikasi alarm bawaan HP lewat `AlarmClock.ACTION_SET_ALARM` (tanpa izin tambahan; tidak ada alarm yang berjalan di latar).
+  - `jeda sadar` — memulai Jeda Sadar sesuai profil malam/siang.
+  - `kecerahan 60` — mengatur kecerahan (izin `WRITE_SETTINGS` sudah ada).
+  - `semua aplikasi`, `pengaturan` — pindah layar.
+- **Tidak paham → tidak lagi membingungkan:** balasan ganti jadi `Belum paham "…"` disertai lima contoh perintah, bukan lagi janji "terhubung ke model AI".
+- **Daftar perintah di Pengaturan** (`AI, Suara & Bahasa`) ikut diperbarui, begitu juga dock AI di `preview/index.html`.
+- Tetap luring dan berbasis aturan: tidak ada model bahasa, tidak ada permintaan jaringan, APK tidak bertambah.
+
 ## Perbaikan (ikon knob kembali, tambah app ke folder, pengaturan disederhanakan)
 - **Ikon knob digambar ulang:** empat ikon yang tadi diganti huruf/emoji (`☀` cahaya, `♪` volume, `☾` tidur, `⚙` pengaturan, plus papan ketik) sekarang digambar sendiri dengan `Canvas` lewat `MonoGlyph(...)` — garis monokrom, tajam di semua kerapatan layar, tanpa menambah APK (tidak memakai pustaka ikon). Bentuknya mengikuti ikon garis di `preview/index.html`. Ikon `☀` sebelumnya bisa tampil sebagai emoji berwarna tergantung font HP; itu sebabnya terlihat berubah.
 - **`+ TAMBAH` kembali di layar folder:** tombol kanan bawah folder lagi-lagi `+ TAMBAH` (menampilkan daftar semua app, ketuk untuk masuk/keluar folder, `✓`/`+` sebagai penanda). `URUTKAN` pindah ke tombol tengah bar bawah, jadi ketiga aksi tetap terjangkau jempol: `← BERANDA` · `URUTKAN` · `+ TAMBAH`.

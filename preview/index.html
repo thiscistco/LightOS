@@ -3004,6 +3004,11 @@
             + '· senter — menyalakan/mematikan obor\n'
             + '· kunci — mengunci layar\n'
             + '· mode malam — mengubah tema\n'
+            + '· alarm 6 pagi — membuka alarm\n'
+            + '· jeda sadar — memulai jeda\n'
+            + '· kecerahan 60 — mengatur kecerahan\n'
+            + '· baterai · jam berapa — info cepat\n'
+            + '· bantuan — daftar perintah\n'
             + 'AI masih bekerja luring dengan aturan tetap; belum ada model bahasa.';
           viewArea.appendChild(aiHint);
         }
@@ -3474,6 +3479,69 @@
         render();
         return;
       }
+      if (lower.includes('bantuan') || lower.includes('perintah')) {
+        appendChat(cmd, 'Contoh: catat beli sabun · timer 5 menit · berhenti · buka kamera · cari catatan · volume 40 · kecerahan 60 · senter · kunci · mode malam · alarm 6 pagi · jeda sadar · semua aplikasi · baterai · jam berapa');
+        return;
+      }
+      if (lower.includes('baterai')) {
+        appendChat(cmd, `Baterai <strong>${state.batteryPct || 78}%</strong>.`);
+        return;
+      }
+      if (lower.includes('jam berapa')) {
+        const now = new Date();
+        appendChat(cmd, `Sekarang <strong>${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}</strong>.`);
+        return;
+      }
+      if (lower.includes('berhenti') || lower === 'stop' || lower.includes('matikan timer')) {
+        clearInterval(state.timerInterval);
+        state.timerSeconds = 0;
+        state.timerRunning = false;
+        appendChat(cmd, 'Timer dihentikan.');
+        render();
+        return;
+      }
+      if (lower.includes('alarm')) {
+        const m = lower.match(/(\d{1,2})(?:[.:](\d{2}))?/);
+        if (!m) {
+          appendChat(cmd, 'Sebut jamnya, misalnya "alarm 6 pagi".');
+        } else {
+          const hour = parseInt(m[1], 10) % 24;
+          const minute = m[2] ? parseInt(m[2], 10) % 60 : 0;
+          appendChat(cmd, `Membuka alarm <strong>${String(hour).padStart(2, '0')}.${String(minute).padStart(2, '0')}</strong>.`);
+        }
+        return;
+      }
+      if (lower.includes('jeda')) {
+        state.pauseApp = 'Jeda Sadar';
+        state.pauseRemaining = state.nightMode ? state.pauseNight : state.pauseNormal;
+        state.view = 'pause';
+        appendChat(cmd, 'Jeda sadar dimulai.');
+        render();
+        return;
+      }
+      if (lower.includes('kecerahan') || lower.includes('brightness')) {
+        const v = lower.match(/(\d{1,3})/);
+        if (!v) {
+          appendChat(cmd, 'Sebut angkanya, misalnya "kecerahan 60".');
+        } else {
+          state.brightnessPct = Math.min(100, Math.max(10, parseInt(v[1], 10)));
+          appendChat(cmd, `Kecerahan <strong>${state.brightnessPct}%</strong>.`);
+          render();
+        }
+        return;
+      }
+      if (lower.includes('semua aplikasi')) {
+        state.view = 'all';
+        appendChat(cmd, 'Membuka <strong>Semua Aplikasi</strong>.');
+        render();
+        return;
+      }
+      if (lower.includes('pengaturan') || lower.includes('setelan')) {
+        state.view = 'settings';
+        appendChat(cmd, 'Membuka <strong>Pengaturan</strong>.');
+        render();
+        return;
+      }
       if (lower.includes('timer')) {
         const match = lower.match(/(\d+)/);
         const mins = match ? parseInt(match[1], 10) : 5;
@@ -3516,7 +3584,7 @@
         appendChat(cmd, `Kembali ke <strong>Beranda</strong>.`);
         return;
       }
-      appendChat(cmd, `Siap dijalankan saat terhubung ke AI asli.`);
+      appendChat(cmd, `Belum paham "${cmd}". Coba: bantuan · timer 5 menit · buka kamera · catat … · volume 40 · senter · kunci · alarm 6 pagi.`);
     }
 
     function startListening() {
