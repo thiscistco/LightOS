@@ -90,8 +90,7 @@ jobs:
             --target "${{ github.sha }}" \
             --title "LightOS $TAG" \
             --notes "Build otomatis LightOS $VERSION — Fase 4 selesai (Infinix GT 30 Pro)."
-
-      # Rilis stabil: hanya saat commit memuat [stable]. Tag tetap v$VERSION (tanpa nomor run),
+      # Rilis stabil: hanya saat pesan commit memuat [stable]. Tag tetap v$VERSION (tanpa nomor run),
       # asetnya APK yang baru dibangun, dan ditandai sebagai rilis terbaru.
       - name: Tandai rilis stabil
         if: contains(github.event.head_commit.message, '[stable]')
@@ -100,16 +99,16 @@ jobs:
         run: |
           VERSION="0.2.0"
           TAG="v$VERSION"
-          gh release delete "$TAG" --yes --cleanup-tag || true
-          gh release create "$TAG" "LightOS-v$VERSION-release.apk" \
-            --target "${{ github.sha }}" \
-            --title "LightOS $TAG — stabil" \
-            --latest \
-            --notes "Rilis stabil LightOS $VERSION.
+          cat > /tmp/notes.md <<'EOF'
+          Rilis stabil LightOS 0.2.0.
 
-Isi utama:
-- Beranda dan isi folder menempel bawah, jarak baris rapat seperti versi awal.
-- Urutan isi folder: Sendiri / Abjad A-Z / Abjad Z-A (Pengaturan > Folder & Aplikasi).
-- Mode URUTKAN: tahan & seret app atau pakai panah atas/bawah satu per satu; tahan folder di beranda untuk langsung mengurutkan isinya.
-- Tata letak folder di beranda: tahan & seret di layar Tata Letak.
-- Izin dirapkan, ukuran APK turun sekitar setengah dari build sebelumnya."
+          Isi utama:
+          - Beranda dan isi folder menempel bawah, jarak baris rapat seperti versi awal.
+          - Urutan isi folder: Sendiri / Abjad A-Z / Abjad Z-A (Pengaturan - Folder & Aplikasi).
+          - Mode URUTKAN: tahan dan seret app, atau pakai panah atas/bawah untuk menggeser satu per satu.
+          - Tahan folder di beranda untuk langsung mengurutkan isinya.
+          - Tata letak folder di beranda: tahan dan seret di layar Tata Letak.
+          - Izin dirapikan, ukuran APK turun sekitar setengah dari build sebelumnya.
+          EOF
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" "LightOS-v$VERSION-release.apk" --target "${{ github.sha }}" --title "LightOS $TAG (stabil)" --latest --notes-file /tmp/notes.md
