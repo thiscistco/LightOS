@@ -1,5 +1,10 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Progres Terbaru (Beranda dikembalikan: tanpa baris 4 tombol)
+- **Baris 4–5 slot pintasan dihapus** dari beranda beserta baris pengaturannya. Beranda kembali: jam → Fokus Hari Ini → daftar folder → bar bawah `CATATAN` (kiri) & `SEMUA` (kanan).
+- Strip geser 26dp di bawah daftar juga dihapus; geser-ke-atas tetap bisa dari **area jam/Fokus** dan dari **overscroll daftar folder**.
+- Model data `shortcuts_v1` & layar `shortcut-pick` masih ada di kode (tidak dipakai) agar fitur bisa dihidupkan lagi tanpa menulis ulang.
+
 ## Progres Terbaru (Perbaikan: pintasan jadi label teks)
 - Baris 4–5 slot pintasan di beranda tidak lagi berupa kotak berikon (glyph `▤ = ◷ ▦` yang nyaris tak terbaca di OLED). Sekarang tampil sebagai **teks monospace 9sp** dipisah garis tipis: `Catatan · Kalk · Timer · Semua`.
 - Daftar folder sendiri tetap memakai label teks (`label = folder.name`), tidak pernah diubah menjadi ikon.
