@@ -840,6 +840,29 @@
       transition: height 0.2s ease;
     }
 
+    .grill-notif {
+      position: absolute;
+      left: 50%;
+      bottom: 32%;
+      width: 4px;
+      height: 4px;
+      margin-left: -2px;
+      border-radius: 50%;
+      background: #f5f5f3;
+      opacity: 0.9;
+      box-shadow: 0 0 6px rgba(245, 245, 243, 0.55);
+      animation: notifPulse 2.4s ease-in-out infinite;
+    }
+
+    .grill-notif.hidden {
+      display: none;
+    }
+
+    @keyframes notifPulse {
+      0%, 100% { opacity: 0.35; }
+      50% { opacity: 0.95; }
+    }
+
     .grill-pattern {
       width: 94%;
       height: 54%;
@@ -1045,6 +1068,7 @@
             </div>
           </div>
           <div class="grill-pattern"></div>
+          <div class="grill-notif" id="grillNotif" title="Indikator notifikasi (titik grill menyala halus)"></div>
         </div>
 
         <!-- Area Aktif Light Phone 3 + Knob Kiri -->
@@ -1752,16 +1776,19 @@
               ['Garis Earpiece', document.getElementById('earpieceToggle').checked ? 'Aktif' : 'Mati'],
               ['Bar Baterai & Hari', document.getElementById('grillBatToggle').checked ? 'Aktif' : 'Mati'],
               ['Jam Bangun–Tidur', '06:00–22:00'],
-              ['Mode Tidur / Malam', state.nightMode ? 'Aktif' : 'Mati']
+              ['Mode Tidur / Malam', state.nightMode ? 'Aktif' : 'Mati'],
+              ['Mode Malam Otomatis', '22:00–06:00']
             ]
           },
           folders: {
             title: 'Folder & Aplikasi',
             rows: [
+              ['Tata Letak & Urutan', 'Ubah'],
               ['Jumlah Folder', `${folders.length}`],
+              ['Urutan Daftar', 'Manual'],
+              ['Dot Notifikasi', 'Aktif'],
               ['Aplikasi Tersembunyi', '2 app'],
-              ['Urutan Daftar', 'Abjad A–Z'],
-              ['Dot Notifikasi', 'Halus (putih)']
+              ['Ubah PIN (4 angka)', '••••']
             ]
           },
           focus: {
@@ -1783,12 +1810,11 @@
             ]
           },
           defaults: {
-            title: 'Keyboard & Bawaan',
+            title: 'Launcher & Bawaan',
             rows: [
-              ['LightOS Keyboard', 'Fase 2'],
-              ['Dialer Default', 'Fase 3'],
-              ['SMS Default', 'Fase 3'],
-              ['Launcher Default', 'Siap (Fase 1)']
+              ['Jadikan Launcher Default', 'Belum'],
+              ['LightOS Keyboard', 'AKTIF'],
+              ['Dialer & SMS', 'Fase 3']
             ]
           },
           perms: {
@@ -1820,6 +1846,12 @@
           d.style.padding = '8px 8px';
           d.style.cursor = 'default';
           d.innerHTML = `<span>${k}</span><span class="sub">${v}</span>`;
+          if (k === 'Jadikan Launcher Default') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => {
+              d.innerHTML = '<span>Jadikan Launcher Default</span><span class="sub">SUDAH</span>';
+            };
+          }
           if (k === 'Tata Letak Layar Utama') {
             d.style.cursor = 'pointer';
             d.onclick = () => {

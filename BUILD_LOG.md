@@ -1,5 +1,14 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Progres Terbaru (Kalender, Voice AI, Pengaturan fungsional)
+- **Fokus Hari Ini dari Kalender:** `readNextCalendarEvent()` (`CalendarContract.Instances`, izin `READ_CALENDAR` runtime). Tanpa izin → "Kalender belum diizinkan".
+- **AI Voice nyata:** `VoiceInput.kt` (`SpeechRecognizer`, `id-ID`, partial results) memakai pola tahan-untuk-bicara; hasil ucapan langsung dijalankan lewat `runAiCommand` (catat / timer / catatan / kalkulator / beranda).
+- **Dot notifikasi per aplikasi** di dalam folder + toggle `Dot Notifikasi`.
+- **Titik grill menyala** halus saat ada notifikasi aktif.
+- **Jeda Sadar bisa diatur:** 3/5/10 detik (normal) dan 5/10/15 detik (mode malam), disimpan di DataStore.
+- **Launcher default:** baris `Jadikan Launcher Default` memakai `RoleManager.ROLE_HOME` (Android 10+) atau halaman Beranda sistem, dengan status SUDAH/Belum.
+- **Semua baris Pengaturan kini berfungsi:** tinggi grill (siklus 140/155/165/180dp), urutan daftar (Manual/A–Z), mode malam otomatis 22:00–06:00, dot notifikasi, durasi jeda, editor `App Terjeda`, status tiap izin, dan `Cadangkan (JSON)` yang membagikan seluruh konfigurasi sebagai teks JSON.
+
 ## Progres Terbaru (Tahap A + B + C + Notifikasi/Screen Time)
 - **Dot notifikasi nyata:** `LightNotifService` (`NotificationListenerService`) → `NotifBus` (Compose state). Dot folder muncul hanya bila ada notifikasi aktif milik aplikasi di folder itu.
 - **Screen time nyata:** `DeviceStats.kt` (`UsageStatsManager`, total `totalTimeInForeground` hari ini) menggantikan `1j 20m` statis; diperbarui tiap menit, tampil `—` bila izin Usage Access belum ada.
