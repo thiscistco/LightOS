@@ -1,5 +1,10 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Perbaikan (isi folder menempel bawah + pengaturan urutan isi folder)
+- **Isi folder dimulai dari bawah:** `LazyColumn` di layar folder memakai `verticalArrangement = Arrangement.Bottom`, jadi aplikasi pertama menempel di atas bar bawah dan bertambah ke atas — sama seperti daftar folder di beranda.
+- **Pengaturan baru `Urutan Isi Folder`** (`Pengaturan → Folder & Aplikasi`): `Urutan Sendiri` (bawaan: alat bawaan LightOS lalu aplikasi terpasang sesuai urutan pemasangan/pilihan), `Abjad A–Z`, `Abjad Z–A`. Pilih lewat panel opsi (bukan ketuk berulang), tersimpan di pref `folder_sort`, dan langsung berlaku saat kembali ke folder. Urutan ini hanya mengatur tampilan — isi folder tidak diubah.
+- **Pratinjau ikut:** isi folder rata bawah + baris & opsi `Urutan Isi Folder`.
+
 ## Perbaikan (jarak antar folder dikembalikan, daftar tetap menempel bawah)
 - **Jarak antar label folder kembali seperti versi awal:** `FolderRow` tidak lagi dipaksa tinggi `maxHeight / jumlah folder` (44–96dp). Tinggi baris sekarang murni dari isi: teks 19sp + `horizontal 10dp / vertical 13dp` (mengikuti `Jarak Baris Folder` 10/13/16dp).
 - **Daftar tetap dimulai dari bawah:** `LazyColumn` beranda tetap memakai `verticalArrangement = Arrangement.Bottom`, jadi folder pertama menempel di atas bar bawah dan bertambah ke atas — bukan turun dari atas layar.

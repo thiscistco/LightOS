@@ -1487,6 +1487,7 @@
       dndSchedule: false,
       dndAuto: false,
       quiet: { Instagram: '21-06' },
+      folderSort: 'self',
       quietEditing: null,
       blockedReason: '',
       week: [['SEN 23', 96], ['SEL 24', 74], ['RAB 25', 132], ['KAM 26', 88], ['JUM 27', 61], ['SAB 28', 45], ['MIN 29', 112]],
@@ -1689,6 +1690,7 @@
               ['Tata Letak & Urutan', 'Ubah'],
               ['Jumlah Folder', `${folders.length}`],
               ['Urutan Daftar', 'Manual'],
+              ['Urutan Isi Folder', state.folderSort === 'az' ? 'Abjad A–Z' : state.folderSort === 'za' ? 'Abjad Z–A' : 'Urutan Sendiri'],
               ['Dot Notifikasi', 'Aktif'],
               ['Aplikasi Tersembunyi', '2 app'],
               ['Ubah PIN (4 angka)', '••••']
@@ -2031,7 +2033,11 @@
 
         const list = document.createElement('div');
         list.className = 'text-list';
-        state.currentFolder.apps.forEach((a, idx) => {
+        list.style.cssText = 'flex:1;display:flex;flex-direction:column;justify-content:flex-end;';
+        const apps = [...state.currentFolder.apps];
+        if (state.folderSort === 'az') apps.sort((a, b) => a.name.localeCompare(b.name, 'id'));
+        if (state.folderSort === 'za') apps.sort((a, b) => b.name.localeCompare(a.name, 'id'));
+        apps.forEach((a, idx) => {
           const btn = document.createElement('button');
           btn.className = 'list-item' + (idx === state.selectedIndex ? ' selected' : '');
           btn.innerHTML = `<span>${a.name}</span><span class="sub">${a.note}</span>`;
@@ -3376,6 +3382,7 @@
       'Jeda Normal': ['3 detik', '5 detik', '10 detik'],
       'Jeda Mode Malam': ['5 detik', '10 detik', '15 detik'],
       'Tunda Alarm': ['5 menit', '10 menit', '15 menit'],
+      'Urutan Isi Folder': ['Urutan Sendiri', 'Abjad A–Z', 'Abjad Z–A'],
       'Profil Tampilan': ['Siang', 'Malam', 'Fokus'],
       'Pintasan Kiri (bawah)': ['CATATAN', 'KALK', 'TIMER', 'SEMUA', 'FOKUS', 'KUNCI', 'PROFIL', 'TIDUR', 'SETELAN'],
       'Pintasan Kanan (bawah)': ['CATATAN', 'KALK', 'TIMER', 'SEMUA', 'FOKUS', 'KUNCI', 'PROFIL', 'TIDUR', 'SETELAN']
@@ -3553,6 +3560,8 @@
         state.rowPad = parseInt(val, 10);
       } else if (key === 'Jeda Normal') {
         state.pauseNormal = parseInt(val, 10);
+      } else if (key === 'Urutan Isi Folder') {
+        state.folderSort = val === 'Abjad A–Z' ? 'az' : val === 'Abjad Z–A' ? 'za' : 'self';
       } else if (key === 'Tunda Alarm') {
         state.snoozeMinutes = parseInt(val, 10);
       } else if (key === 'Jeda Mode Malam') {

@@ -253,6 +253,7 @@ fun LightOSApp() {
     var quietHours by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var quietEditing by remember { mutableStateOf<String?>(null) }
     var blockedReason by remember { mutableStateOf("") }
+    var folderSort by remember { mutableStateOf("self") }
     var settingsTab by remember { mutableStateOf("all") } // all | display | function
     var shortcutSlot by remember { mutableIntStateOf(0) }
     var undoFolder by remember { mutableStateOf<FolderDef?>(null) }
@@ -401,6 +402,7 @@ fun LightOSApp() {
         usageLimits = LightOsStore.decodeMap(saved.usageLimitsRaw)
         dndSchedule = saved.dndSchedule
         quietHours = LightOsStore.decodeMap(saved.quietHoursRaw)
+        folderSort = saved.folderSort
         setupDone = saved.setupDone
         if (!saved.setupDone) view = "setup"
         notifAccessOn = NotificationManagerCompat
@@ -966,6 +968,7 @@ fun LightOSApp() {
         "Posisi Daftar Folder" -> listOf("Bawah", "Atas")
         "Jarak Baris Folder" -> listOf("10dp", "13dp", "16dp")
         "Jeda Normal" -> listOf("3 detik", "5 detik", "10 detik")
+        "Urutan Isi Folder" -> listOf("Urutan Sendiri", "Abjad A–Z", "Abjad Z–A")
         "Jeda Mode Malam" -> listOf("5 detik", "10 detik", "15 detik")
         "Tunda Alarm" -> listOf("5 menit", "10 menit", "15 menit")
         "Profil Tampilan" -> listOf("Siang", "Malam", "Fokus") +
@@ -1021,6 +1024,14 @@ fun LightOSApp() {
             "Jeda Mode Malam" -> {
                 pauseNight = value.substringBefore(' ').toInt()
                 scope.launch { store.savePauseDurations(pauseNormal, pauseNight) }
+            }
+            "Urutan Isi Folder" -> {
+                folderSort = when (value) {
+                    "Abjad A–Z" -> "az"
+                    "Abjad Z–A" -> "za"
+                    else -> "self"
+                }
+                scope.launch { store.saveFolderSort(folderSort) }
             }
             "Tunda Alarm" -> {
                 snoozeMinutes = value.substringBefore(' ').toInt()
@@ -1696,8 +1707,14 @@ fun LightOSApp() {
                                 }
                             }
                             "folder" -> {
-                                val apps = currentFolder?.apps ?: emptyList()
-                                LazyColumn {
+                                val apps = (currentFolder?.apps ?: emptyList()).let { list ->
+                                    when (folderSort) {
+                                        "az" -> list.sortedBy { it.name.lowercase() }
+                                        "za" -> list.sortedByDescending { it.name.lowercase() }
+                                        else -> list
+                                    }
+                                }
+                                LazyColumn(verticalArrangement = Arrangement.Bottom) {
                                     itemsIndexed(apps) { idx, app ->
                                         ListRow(
                                             label = app.name,
@@ -2695,6 +2712,11 @@ fun LightOSApp() {
                                         "Tata Letak & Urutan" to "Ubah",
                                         "Jumlah Folder" to "${folders.size}",
                                         "Urutan Daftar" to if (sortFoldersAZ) "Abjad A–Z" else "Manual",
+                                        "Urutan Isi Folder" to when (folderSort) {
+                                            "az" -> "Abjad A–Z"
+                                            "za" -> "Abjad Z–A"
+                                            else -> "Urutan Sendiri"
+                                        },
                                         "Dot Notifikasi" to if (showNotifDots) "Aktif" else "Mati",
                                         "Aplikasi Tersembunyi" to "${hiddenPackages.size} app",
                                         "Ubah PIN (4 angka)" to "••••"
@@ -5015,6 +5037,7 @@ private val SettingsIndex: List<Pair<String, String>> = listOf(
     "Tata Letak & Urutan" to "folders",
     "Jumlah Folder" to "folders",
     "Urutan Daftar" to "folders",
+    "Urutan Isi Folder" to "folders",
     "Dot Notifikasi" to "folders",
     "Aplikasi Tersembunyi" to "folders",
     "Ubah PIN (4 angka)" to "folders",
