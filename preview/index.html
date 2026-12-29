@@ -1452,6 +1452,11 @@
       autoProfile: false,
       undoSnap: null,
       dialNumber: '',
+      notifs: [
+        { pkg: 'WhatsApp', title: 'Dina', text: 'Sudah sampai kantor?' },
+        { pkg: 'Gmail', title: 'Tagihan listrik', text: 'Jatuh tempo 30 Des' },
+        { pkg: 'Kalender', title: 'Meeting tim', text: '14:00 · 30 menit lagi' }
+      ],
       smsThreads: [
         { from: '+62 812 3456 7890', body: 'Oke, besok jam 9 di kantor ya.', date: Date.now() - 3600e3, unread: true },
         { from: 'BANK', body: 'Transaksi Rp 45.000 berhasil. Saldo Rp 1.204.000.', date: Date.now() - 8600e3 },
@@ -1654,6 +1659,7 @@
             rows: [
               ['Ubah Cahaya', 'AKTIF'],
               ['Volume / DND', 'AKTIF'],
+              ['Notifikasi Masuk', `${state.notifs.length} aktif`],
               ['Akses Notifikasi', 'AKTIF'],
               ['Usage Access', 'AKTIF'],
               ['Kalender (Fokus)', 'Belum'],
@@ -2087,6 +2093,37 @@
         };
       }
 
+      else if (state.view === 'notif') {
+        leftActionBtn.textContent = '← Beranda';
+        rightActionBtn.textContent = '';
+
+        const header = document.createElement('div');
+        header.className = 'section-header';
+        header.innerHTML = `<span class="section-title">Notifikasi</span><span class="section-title">${state.notifs.length} aktif</span>`;
+        viewArea.appendChild(header);
+
+        const list = document.createElement('div');
+        list.className = 'text-list';
+        if (!state.notifs.length) {
+          const empty = document.createElement('div');
+          empty.textContent = 'Tidak ada notifikasi aktif.';
+          empty.style.cssText = 'padding:12px;font-family:monospace;font-size:12px;color:#6e6e6c;';
+          list.appendChild(empty);
+        }
+        state.notifs.forEach(n => {
+          const row = document.createElement('div');
+          row.className = 'list-item';
+          row.style.cssText = 'display:flex;flex-direction:column;gap:3px;padding:9px 8px;cursor:pointer;';
+          row.innerHTML = `<div style="display:flex;justify-content:space-between;font-family:monospace;font-size:9px;letter-spacing:.08em;color:#8a8a88;"><span>${n.pkg.toUpperCase()}</span><span style="color:#3a3a3c">BUKA</span></div><div style="font-size:14px;color:#ffffff;">${n.title}</div><div style="font-size:11px;color:#8a8a88;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${n.text}</div>`;
+          row.onclick = () => {
+            state.launchedApp = n.pkg + ' · ' + n.title;
+            state.view = 'launched';
+            render();
+          };
+          list.appendChild(row);
+        });
+        viewArea.appendChild(list);
+      }
       else if (state.view === 'sleep') {
         leftActionBtn.textContent = '';
         rightActionBtn.textContent = '';
@@ -2295,6 +2332,17 @@
         });
         viewArea.appendChild(tabs);
 
+        const sugg = document.createElement('div');
+        sugg.style.cssText = 'display:flex;gap:6px;overflow-x:auto;padding:0 2px 6px;';
+        ['Profil', 'Pesan', 'Notifikasi', 'Catatan', 'Timer', 'Tidur'].forEach(label => {
+          const c = document.createElement('button');
+          c.textContent = label;
+          c.style.cssText = 'font-family:monospace;font-size:10px;letter-spacing:.04em;padding:5px 10px;border-radius:99px;cursor:pointer;background:transparent;color:#8a8a88;border:1px solid #1e1e20;white-space:nowrap;';
+          c.onclick = () => { state.settingsQuery = label; render(); };
+          sugg.appendChild(c);
+        });
+        viewArea.appendChild(sugg);
+
         const sections = [];
         if (state.settingsTab !== 'function') {
           sections.push({
@@ -2404,6 +2452,10 @@
               }
               flashChanged(k);
             };
+          }
+          if (k === 'Notifikasi Masuk') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => { state.view = 'notif'; render(); };
           }
           if (k === 'Layar Tidur') {
             d.style.cursor = 'pointer';

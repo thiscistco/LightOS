@@ -37,6 +37,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1761,6 +1762,18 @@ fun LightOSApp() {
                                     }
                                 }
                             }
+                            "notif" -> NotifScreen(
+                                rows = NotifBus.rows,
+                                appName = { pkg ->
+                                    customLabels[pkg]
+                                        ?: installedApps.firstOrNull { it.packageName == pkg }?.name
+                                        ?: pkg.substringAfterLast('.').ifBlank { pkg }
+                                },
+                                onOpen = { pkg ->
+                                    if (pkg.isNotEmpty()) launchApp(context, pkg)
+                                },
+                                onHome = { goHome() }
+                            )
                             "sleep" -> SleepScreen(
                                 now = now,
                                 battery = batteryPct,
@@ -2256,7 +2269,9 @@ fun LightOSApp() {
                                             tab = settingsTab,
                                             onTab = { settingsTab = it }
                                         )
-                                        Spacer(Modifier.height(8.dp))
+                                        Spacer(Modifier.height(6.dp))
+                                        SearchSuggestions { settingsQuery = it }
+                                        Spacer(Modifier.height(4.dp))
                                         SettingsGroupList(
                                             showLook = settingsTab != "function",
                                             showFunction = settingsTab != "display",
@@ -2344,6 +2359,7 @@ fun LightOSApp() {
                                     else -> listOf(
                                         "Ubah Cahaya" to if (writeOk) "AKTIF" else "Belum",
                                         "Volume / DND" to if (dndOk) "AKTIF" else "Belum",
+                                        "Notifikasi Masuk" to "${NotifBus.rows.size} aktif",
                                         "Akses Notifikasi" to if (notifAccessOn) "AKTIF" else "Belum",
                                         "Usage Access" to if (screenTimeText.isNotEmpty()) "AKTIF" else "Belum",
                                         "Kalender (Fokus)" to if (calendarAccess) "AKTIF" else "Belum",
@@ -2643,6 +2659,7 @@ fun LightOSApp() {
                                                 "Volume / DND" -> openSystemSettings(
                                                     context, Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS
                                                 )
+                                                "Notifikasi Masuk" -> view = "notif"
                                                 "Akses Notifikasi" -> openSystemSettings(
                                                     context, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS
                                                 )
@@ -4448,6 +4465,7 @@ private val SettingsIndex: List<Pair<String, String>> = listOf(
     "Aplikasi Bawaan Sistem" to "defaults",
     "Ubah Cahaya" to "perms",
     "Volume / DND" to "perms",
+    "Notifikasi Masuk" to "perms",
     "Akses Notifikasi" to "perms",
     "Usage Access" to "perms",
     "Kalender (Fokus)" to "perms",
@@ -4816,6 +4834,115 @@ private fun SettingsGroupList(
     }
 }
 
+/** Notifikasi masuk: satu baris per app, teks saja, ketuk untuk membuka app-nya. */
+@Composable
+private fun NotifScreen(
+    rows: List<NotifRow>,
+    appName: (String) -> String,
+    onOpen: (String) -> Unit,
+    onHome: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "NOTIFIKASI",
+                color = LpColors.Dim,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 1.sp
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${rows.size}",
+                    color = if (rows.isEmpty()) LpColors.Dim else LpColors.White,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    "BERANDA",
+                    color = LpColors.Dim,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier
+                        .clickable { onHome() }
+                        .padding(6.dp)
+                )
+            }
+        }
+        if (rows.isEmpty()) {
+            Text(
+                if (NotifBus.connected) "Tidak ada notifikasi aktif."
+                else "Akses notifikasi belum aktif. Buka Panduan Izin.",
+                color = LpColors.Dim,
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier.padding(16.dp)
+            )
+        } else {
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                itemsIndexed(rows) { _, r ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpen(r.pkg) }
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                appName(r.pkg).uppercase(Locale("id", "ID")),
+                                color = LpColors.Dim,
+                                fontSize = 9.sp,
+                                fontFamily = FontFamily.Monospace,
+                                letterSpacing = 0.8.sp
+                            )
+                            Text(
+                                "BUKA",
+                                color = Color(0xFF3A3A3C),
+                                fontSize = 9.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            r.title,
+                            color = LpColors.White,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (r.text.isNotBlank()) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                r.text.replace("\n", " "),
+                                color = LpColors.Gray,
+                                fontSize = 11.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(LpColors.Border)
+                    )
+                }
+            }
+        }
+    }
+}
+
 /** Layar tidur: hanya jam, tanggal, baterai. Ketuk di mana saja untuk bangun. */
 @Composable
 private fun SleepScreen(now: Calendar, battery: Int, onExit: () -> Unit) {
@@ -5092,6 +5219,37 @@ private data class UniHit(
     val section: String,
     val run: () -> Unit
 )
+
+/** Saran cepat saat kotak cari masih kosong — sekali ketuk langsung mencari. */
+@Composable
+private fun SearchSuggestions(onPick: (String) -> Unit) {
+    val items = listOf("Profil", "Pesan", "Notifikasi", "Catatan", "Timer", "Tidur")
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        items.forEach { label ->
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(99.dp))
+                    .border(1.dp, Color(0xFF1E1E20), RoundedCornerShape(99.dp))
+                    .clickable { onPick(label) }
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    label,
+                    color = Color(0xFF8A8A88),
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 0.4.sp
+                )
+            }
+        }
+    }
+}
 
 /** Hasil pencarian universal: pengaturan, alat, aplikasi, folder, aksi. */
 @Composable

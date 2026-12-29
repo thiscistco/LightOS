@@ -1,5 +1,11 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Progres Terbaru (Notifikasi ringkas, saran cari, data notifikasi nyata)
+- **`NotifBus` menyimpan isi**, bukan cuma jumlah: `NotifRow(pkg, title, text)` diambil dari `NotificationListenerService.activeNotifications` (judul + teks, maks 12, urut terbaru). Dot folder & titik grill tetap memakai hitungan yang sama.
+- **Layar `Notifikasi`** (teks saja, tanpa ikon): satu baris per notifikasi berisi nama app (huruf kecil semua, 9sp), judul, dan potongan teks; ketuk untuk membuka app-nya. Ada juga status `Akses notifikasi belum aktif` bila listener belum tersambung. Dibuka dari `Pengaturan → Perizinan Sistem → Notifikasi Masuk (N aktif)`.
+- **Saran cepat di kotak cari:** saat kotak kosong muncul chip `Profil · Pesan · Notifikasi · Catatan · Timer · Tidur`; sekali ketuk langsung menjalankan pencarian universal (dan memunculkan hasilnya).
+- **Pratinjau ikut:** layar notifikasi dengan tiga contoh, baris `Notifikasi Masuk`, dan chip saran.
+
 ## Progres Terbaru (Layar Tidur, pintasan profil tertentu, cari isi catatan & SMS)
 - **Layar Tidur:** layar hitam penuh berisi jam 68sp, tanggal (`SEN 29`), baterai, dan petunjuk `KETUK UNTUK BANGUN` — ketuk di mana saja atau tekan Back untuk kembali. Dibuka dari `Pengaturan → Tampilan → Layar Tidur` atau aksi pintasan `Layar Tidur` (`TIDUR`).
 - **Pintasan bisa menyimpan profil tertentu:** pemilih pintasan bawah kini punya bagian `PROFIL TAMPILAN` (Siang, Malam, Fokus, dan profil buatan sendiri). Nilai disimpan sebagai `look|<id>`, label bar bawah mengikuti nama profil, dan sekali ketuk langsung menerapkan profil itu (plus HUD singkat). Aksi `Panel Profil` tetap ada untuk memilih dari panel.

@@ -10,19 +10,26 @@ import androidx.compose.runtime.setValue
  * Bus notifikasi satu proses: dipakai service listener & dibaca langsung oleh UI
  * sehingga dot folder bisa berubah tanpa polling.
  */
+/** Satu notifikasi aktif, diringkas jadi teks saja (tanpa ikon). */
+data class NotifRow(val pkg: String, val title: String, val text: String)
+
 object NotifBus {
     var counts by mutableStateOf<Map<String, Int>>(emptyMap())
+        private set
+    var rows by mutableStateOf<List<NotifRow>>(emptyList())
         private set
     var connected by mutableStateOf(false)
         private set
 
-    fun publish(map: Map<String, Int>, isConnected: Boolean) {
+    fun publish(map: Map<String, Int>, isConnected: Boolean, list: List<NotifRow> = rows) {
         counts = map
+        rows = list
         connected = isConnected
     }
 
     fun reset() {
         counts = emptyMap()
+        rows = emptyList()
         connected = false
     }
 }
@@ -30,7 +37,7 @@ object NotifBus {
 class LightNotifService : NotificationListenerService() {
 
     override fun onListenerConnected() {
-        NotifBus.publish(countActive(), true)
+        NotifBus.publish(countActive(), true, listActive())
     }
 
     override fun onListenerDisconnected() {
@@ -38,12 +45,26 @@ class LightNotifService : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        NotifBus.publish(countActive(), true)
+        NotifBus.publish(countActive(), true, listActive())
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
-        NotifBus.publish(countActive(), true)
+        NotifBus.publish(countActive(), true, listActive())
     }
+
+    private fun listActive(): List<NotifRow> = runCatching {
+        val list = activeNotifications ?: return@runCatching emptyList<NotifRow>()
+        list.filter { it.packageName != packageName }
+            .sortedByDescending { it.postTime }
+            .take(12)
+            .map { sbn ->
+                val n = sbn.notification
+                val title = n.extras.getCharSequence("android.title")?.toString() ?: ""
+                val text = (n.extras.getCharSequence("android.text")?.toString()
+                    ?: n.extras.getCharSequence("android.bigText")?.toString() ?: "")
+                NotifRow(sbn.packageName, title.ifBlank { "Notifikasi" }, text)
+            }
+    }.getOrDefault(emptyList())
 
     private fun countActive(): Map<String, Int> = runCatching {
         val list = activeNotifications ?: return@runCatching emptyMap<String, Int>()
