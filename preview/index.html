@@ -1448,67 +1448,7 @@
           };
           list.appendChild(btn);
         });
-        // Baris pintasan: teks saja (sejajar dengan daftar folder) — sama dengan Android
-        const shortcutsRow = document.createElement('div');
-        shortcutsRow.style.cssText =
-          'display:flex;align-items:center;height:30px;padding-top:4px;';
-        const defaultShortcuts = [
-          { label: 'Catatan', run: () => openItem({ type: 'tool-notes' }) },
-          { label: 'Kalk', run: () => openItem({ type: 'tool-calc' }) },
-          { label: 'Timer', run: () => openItem({ type: 'tool-timer' }) },
-          {
-            label: 'Semua',
-            run: () => {
-              state.view = 'all';
-              state.selectedIndex = 0;
-              render();
-            }
-          }
-        ];
-        defaultShortcuts.forEach((sc, idx) => {
-          if (idx > 0) {
-            const sep = document.createElement('div');
-            sep.style.cssText = 'width:1px;height:11px;background:#1b1b1d;';
-            shortcutsRow.appendChild(sep);
-          }
-          const cell = document.createElement('div');
-          cell.style.cssText =
-            'flex:1;height:100%;display:flex;align-items:center;justify-content:center;cursor:pointer;' +
-            'font-family:var(--mono,monospace);font-size:9px;letter-spacing:0.04em;color:#9a9a98;user-select:none;';
-          cell.textContent = sc.label;
-          let pressTimer = null;
-          let longPressed = false;
-          cell.addEventListener('pointerdown', () => {
-            longPressed = false;
-            pressTimer = setTimeout(() => {
-              longPressed = true;
-              state.view = 'settings-sub';
-              state.settingsGroup = 'gesture';
-              render();
-            }, 520);
-          });
-          ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) =>
-            cell.addEventListener(ev, () => clearTimeout(pressTimer))
-          );
-          cell.addEventListener('click', () => {
-            if (longPressed) {
-              longPressed = false;
-              return;
-            }
-            sc.run();
-          });
-          shortcutsRow.appendChild(cell);
-        });
-        viewArea.appendChild(shortcutsRow);
 
-        // Zona geser ke atas -> Semua Aplikasi (sama seperti Android)
-        if (state.gestureSwipeAll) {
-          const hint = document.createElement('div');
-          hint.style.cssText = 'height:26px;display:flex;align-items:center;justify-content:center;font-family:var(--mono,monospace);font-size:9px;letter-spacing:.08em;color:#4f4f4d;cursor:ns-resize;user-select:none;';
-          hint.textContent = state.swipeHintSeen < 3 ? '↑ SEMUA APLIKASI' : '';
-          attachSwipeUp(hint);
-          viewArea.appendChild(hint);
-        }
       }
 
       else if (state.view === 'layout') {

@@ -1194,90 +1194,6 @@ fun LightOSApp() {
                                             )
                                         }
                                     }
-                                    // Baris pintasan: teks saja agar sejalan dengan daftar folder
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(30.dp)
-                                            .padding(top = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        shortcuts.take(shortcutSlotCount).forEachIndexed { slot, sc ->
-                                            if (slot > 0) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .width(1.dp)
-                                                        .height(11.dp)
-                                                        .background(Color(0xFF1B1B1D))
-                                                )
-                                            }
-                                            Box(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .fillMaxHeight()
-                                                    .pointerInput(sc, slot) {
-                                                        detectTapGestures(
-                                                            onTap = {
-                                                                if (sc == null) {
-                                                                    shortcutSlot = slot
-                                                                    view = "shortcut-pick"
-                                                                } else {
-                                                                    runShortcut(sc)
-                                                                }
-                                                            },
-                                                            onLongPress = {
-                                                                shortcutSlot = slot
-                                                                view = "shortcut-pick"
-                                                            }
-                                                        )
-                                                    },
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = Shortcuts.shortLabel(
-                                                        sc, foldersDef, installedApps, customLabels
-                                                    ),
-                                                    color = if (sc == null) LpColors.Dim else LpColors.Gray,
-                                                    fontSize = 9.sp,
-                                                    fontFamily = FontFamily.Monospace,
-                                                    letterSpacing = 0.4.sp,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    // Zona geser ke atas -> Semua Aplikasi
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(26.dp)
-                                            .pointerInput(gestureSwipeAll, view) {
-                                                val threshold = 30.dp.toPx()
-                                                var dragY = 0f
-                                                detectVerticalDragGestures(
-                                                    onDragStart = { dragY = 0f },
-                                                    onVerticalDrag = { _, amount ->
-                                                        dragY += amount
-                                                        if (gestureSwipeAll && dragY < -threshold) {
-                                                            dragY = 0f
-                                                            openAllApps()
-                                                        }
-                                                    }
-                                                )
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (gestureSwipeAll && swipeHintSeen < 3) {
-                                            Text(
-                                                text = "↑ SEMUA APLIKASI",
-                                                color = LpColors.Dim,
-                                                fontSize = 9.sp,
-                                                fontFamily = FontFamily.Monospace
-                                            )
-                                        }
-                                    }
                                 }
                             }
                             "layout" -> {
@@ -2310,8 +2226,6 @@ fun LightOSApp() {
                                         "Tata Letak Layar Utama" to "${foldersDef.size} folder",
                                         "Ketuk 2× Jam → Kunci" to if (gestureDoubleTapLock) "Aktif" else "Mati",
                                         "Geser ke Atas → Semua" to if (gestureSwipeAll) "Aktif" else "Mati",
-                                        "Jumlah Pintasan" to "$shortcutSlotCount slot",
-                                        "Atur Pintasan" to "Ketuk/tahan",
                                         "Aksesibilitas Kunci" to if (a11yOn) "AKTIF" else "Belum",
                                         "Admin Perangkat" to if (adminOn) "AKTIF" else "Belum"
                                     )
@@ -2375,18 +2289,6 @@ fun LightOSApp() {
                                                 "Geser ke Atas → Semua" -> {
                                                     gestureSwipeAll = !gestureSwipeAll
                                                     scope.launch { store.saveGestureSwipeAll(gestureSwipeAll) }
-                                                }
-                                                "Jumlah Pintasan" -> {
-                                                    shortcutSlotCount = when (shortcutSlotCount) {
-                                                        3 -> 4
-                                                        4 -> 5
-                                                        else -> 3
-                                                    }
-                                                    scope.launch { store.saveShortcutSlots(shortcutSlotCount) }
-                                                }
-                                                "Atur Pintasan" -> {
-                                                    shortcutSlot = 0
-                                                    view = "shortcut-pick"
                                                 }
                                                 "Aksesibilitas Kunci" -> LockHelper.openAccessibilitySettings(context)
                                                 "Admin Perangkat" -> if (adminOn) {
