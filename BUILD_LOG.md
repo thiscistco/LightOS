@@ -1,5 +1,11 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Progres Terbaru (Tunda 5 menit, sisa waktu alarm, layar Pemakaian)
+- **Alarm berbunyi dengan dua pilihan:** begitu waktunya tiba, muncul tindihan layar penuh berisi jam alarm + `Tunda 5 mnt` dan `Matikan`. Tunda menjadwalkan dering ulang tepat 5 menit kemudian (getar pola alarm lagi); Matikan langsung menutup. Berjalan juga saat kamu sedang di layar lain.
+- **Sisa waktu alarm:** layar Alarm menampilkan `7 jam 12 mnt lagi · besok` di bawah angka besar, dihitung dari jam sekarang dan ikut ter-reset tiap kali alarm diubah.
+- **Layar Pemakaian Hari Ini:** baris `Pemakaian Hari Ini` (grup Perizinan Sistem) membuka daftar 8 aplikasi teratas hari ini — nama, menit, dan garis panjang sesuai porsi. Ketuk satu baris untuk membuka aplikasinya. Butuh Usage Access; tanpa izin muncul penjelasan.
+- **Pratinjau ikut:** tindihan alarm dengan tombol tunda/matikan, sisa waktu alarm, dan layar pemakaian dengan data contoh.
+
 ## Progres Terbaru (Alarm harian, pemakaian per aplikasi, pengaturan satu tangan, getar berbeda)
 - **Alarm sesungguhnya:** layar `Alarm` (dibuka dari `Tampilan → Alarm`, atau dari Layar Tidur → `ATUR ALARM`). Pilih jam dari grid 24 tombol (00–23), menit dari `00/15/30/45`, dan `Ulangi Harian: Ya/Tidak`. Tersimpan di `alarm_hour` / `alarm_minute` / `alarm_daily`. Saat waktunya tiba: HUD `ALARM`, getar pola panjang, notifikasi kanal `lightos_reminder`; sekali pakai langsung mati sendiri. Anti-ulang memakai kunci tanggal-jam-menit.
 - **Pemakaian per aplikasi hari ini:** `DeviceStats.topAppsToday()` membaca `UsageStatsManager` (hari ini, >1 menit) dan baris `Terpakai Hari Ini` di Diagnostik menampilkan 3 teratas dengan nama app + menit.

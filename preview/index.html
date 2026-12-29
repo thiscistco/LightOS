@@ -1478,6 +1478,9 @@
       alarmMinute: 30,
       alarmDaily: true,
       alarmFiredKey: '',
+      ringing: false,
+      snoozeUntil: 0,
+      usage: [['WhatsApp', 74], ['Instagram', 38], ['Chrome', 21], ['Catatan', 12], ['Spotify', 9]],
       notifs: [
         { pkg: 'WhatsApp', title: 'Dina', text: 'Sudah sampai kantor?' },
         { pkg: 'Gmail', title: 'Tagihan listrik', text: 'Jatuh tempo 30 Des' },
@@ -1535,9 +1538,18 @@
         if (state.alarmFiredKey !== key) {
           state.alarmFiredKey = key;
           showHud('ALARM', 100);
+          state.ringing = true;
+          render();
           if (navigator.vibrate) navigator.vibrate([140, 90, 140, 90, 380]);
           if (!state.alarmDaily) state.alarmHour = -1;
         }
+      }
+      if (state.snoozeUntil && Date.now() >= state.snoozeUntil) {
+        state.snoozeUntil = 0;
+        state.ringing = true;
+        showHud('ALARM', 100);
+        if (navigator.vibrate) navigator.vibrate([140, 90, 140, 90, 380]);
+        render();
       }
       if (state.reminderAt && Date.now() >= state.reminderAt) {
         state.reminderAt = 0;
@@ -1709,6 +1721,7 @@
               ['Ubah Cahaya', 'AKTIF'],
               ['Volume / DND', 'AKTIF'],
               ['Notifikasi Masuk', `${state.notifs.length} aktif`],
+              ['Pemakaian Hari Ini', state.usage.reduce((a, r) => a + r[1], 0) + 'm'],
               ['Cadangan Otomatis', `Mingguan · ${Math.max(0, Math.round((Date.now() - state.lastBackup) / 86400e3))} hari lalu`],
               ['Akses Notifikasi', 'AKTIF'],
               ['Usage Access', 'AKTIF'],
@@ -1873,6 +1886,38 @@
         render();
       };
       el.appendChild(more);
+    }
+
+    function renderAlarmOverlay() {
+      let el = document.getElementById('alarmOverlay');
+      if (!state.ringing) {
+        if (el) el.remove();
+        return;
+      }
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'alarmOverlay';
+        el.style.cssText = 'position:absolute;inset:0;z-index:70;background:rgba(0,0,0,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;';
+        document.querySelector('.active-display,#screen').appendChild(el);
+      }
+      const label = state.alarmHour < 0 ? 'ALARM'
+        : `${String(state.alarmHour).padStart(2, '0')}:${String(state.alarmMinute).padStart(2, '0')}`;
+      el.innerHTML = `<div style="font-family:monospace;font-size:10px;letter-spacing:2px;color:#6e6e6c;">ALARM</div>
+        <div style="font-family:monospace;font-size:56px;font-weight:200;letter-spacing:-2px;color:#fff;">${label}</div>
+        <div style="display:flex;gap:10px;margin-top:22px;">
+          <button id="snoozeBtn" style="font-family:monospace;font-size:12px;padding:9px 14px;border-radius:6px;cursor:pointer;background:#fff;color:#000;border:1px solid #fff;">Tunda 5 mnt</button>
+          <button id="stopAlarmBtn" style="font-family:monospace;font-size:12px;padding:9px 14px;border-radius:6px;cursor:pointer;background:transparent;color:#fff;border:1px solid #3a3a3c;">Matikan</button>
+        </div>`;
+      el.querySelector('#snoozeBtn').onclick = () => {
+        state.ringing = false;
+        state.snoozeUntil = Date.now() + 5 * 60000;
+        render();
+      };
+      el.querySelector('#stopAlarmBtn').onclick = () => {
+        state.ringing = false;
+        state.snoozeUntil = 0;
+        render();
+      };
     }
 
     function render() {
@@ -2151,6 +2196,31 @@
         };
       }
 
+      else if (state.view === 'usage') {
+        leftActionBtn.textContent = '← Beranda';
+        rightActionBtn.textContent = '';
+        const total = state.usage.reduce((a, r) => a + r[1], 0);
+        const header = document.createElement('div');
+        header.className = 'section-header';
+        header.innerHTML = `<span class="section-title">Pemakaian</span><span class="section-title">${total}m hari ini</span>`;
+        viewArea.appendChild(header);
+        const max = Math.max(...state.usage.map(r => r[1]), 1);
+        const list = document.createElement('div');
+        list.className = 'text-list';
+        state.usage.forEach(([nama, menit]) => {
+          const row = document.createElement('div');
+          row.className = 'list-item';
+          row.style.cssText = 'display:flex;flex-direction:column;gap:5px;padding:9px 8px;cursor:pointer;';
+          row.innerHTML = `<div style="display:flex;justify-content:space-between;"><span style="font-size:13px;">${nama}</span><span style="font-family:monospace;font-size:10px;color:#6e6e6c;">${menit}m</span></div><div style="height:2px;background:#2a2a2d;width:${Math.round((menit / max) * 100)}%;"></div>`;
+          row.onclick = () => {
+            state.launchedApp = nama;
+            state.view = 'launched';
+            render();
+          };
+          list.appendChild(row);
+        });
+        viewArea.appendChild(list);
+      }
       else if (state.view === 'alarm') {
         leftActionBtn.textContent = '← Beranda';
         rightActionBtn.textContent = '';
@@ -2160,6 +2230,18 @@
         header.innerHTML = '<span class="section-title">Alarm</span><span class="section-title" style="color:#6e6e6c">' +
           (state.alarmHour < 0 ? '--:--' : `${String(state.alarmHour).padStart(2, '0')}:${String(state.alarmMinute).padStart(2, '0')}`) + '</span>';
         viewArea.appendChild(header);
+
+        if (state.alarmHour >= 0) {
+          const now = new Date();
+          const next = new Date(now);
+          next.setHours(state.alarmHour, state.alarmMinute, 0, 0);
+          if (next <= now) next.setDate(next.getDate() + 1);
+          const mins = Math.round((next - now) / 60000);
+          const rem = document.createElement('div');
+          rem.textContent = `${Math.floor(mins / 60)} jam ${mins % 60} mnt lagi${next.getDate() !== now.getDate() ? ' · besok' : ''}`;
+          rem.style.cssText = 'font-family:monospace;font-size:10px;color:#4f4f4d;padding:0 14px 8px;';
+          viewArea.appendChild(rem);
+        }
 
         const grid = document.createElement('div');
         grid.style.cssText = 'display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:4px 8px;';
@@ -2630,6 +2712,10 @@
               flashChanged(k);
             };
           }
+          if (k === 'Pemakaian Hari Ini') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => { state.view = 'usage'; render(); };
+          }
           if (k === 'Cadangan Otomatis') {
             d.style.cursor = 'pointer';
             d.onclick = () => {
@@ -2787,6 +2873,7 @@
 
       layoutHud();
       renderQuickSheet();
+      renderAlarmOverlay();
     }
 
     // Bottom navigation buttons

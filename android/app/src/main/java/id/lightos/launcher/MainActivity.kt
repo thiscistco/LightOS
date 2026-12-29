@@ -242,6 +242,8 @@ fun LightOSApp() {
     var alarmMinute by remember { mutableStateOf(0) }
     var alarmDaily by remember { mutableStateOf(true) }
     var alarmFiredKey by remember { mutableStateOf("") }
+    var alarmRinging by remember { mutableStateOf(false) }
+    var snoozeUntil by remember { mutableStateOf(0L) }
     var settingsTab by remember { mutableStateOf("all") } // all | display | function
     var shortcutSlot by remember { mutableIntStateOf(0) }
     var undoFolder by remember { mutableStateOf<FolderDef?>(null) }
@@ -693,11 +695,22 @@ fun LightOSApp() {
                     context,
                     "Alarm ${alarmHour.toString().padStart(2, '0')}:${alarmMinute.toString().padStart(2, '0')}"
                 )
+                alarmRinging = true
                 if (!alarmDaily) {
                     alarmHour = -1
                     scope.launch { store.saveAlarm(-1, alarmMinute, alarmDaily) }
                 }
             }
+        }
+    }
+
+    // Tunda alarm 5 menit
+    LaunchedEffect(snoozeUntil, now) {
+        if (snoozeUntil > 0L && System.currentTimeMillis() >= snoozeUntil) {
+            snoozeUntil = 0L
+            alarmRinging = true
+            vibratePattern(context, true)
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
     }
 
@@ -1896,10 +1909,24 @@ fun LightOSApp() {
                                     }
                                 }
                             }
+                            "usage" -> UsageScreen(
+                                total = screenTimeText.ifEmpty { "—" },
+                                rows = topAppsToday(context, 8).map { (pkg, menit) ->
+                                    val nama = customLabels[pkg]
+                                        ?: installedApps.firstOrNull { it.packageName == pkg }?.name
+                                        ?: pkg.substringAfterLast('.').ifBlank { pkg }
+                                    nama to menit
+                                },
+                                onOpen = { nama ->
+                                    installedApps.firstOrNull { it.name == nama }?.let { openEntry(it) }
+                                },
+                                onHome = { goHome() }
+                            )
                             "alarm" -> AlarmScreen(
                                 hour = alarmHour,
                                 minute = alarmMinute,
                                 daily = alarmDaily,
+                                remaining = nextAlarmText(alarmHour, alarmMinute),
                                 onHour = {
                                     alarmHour = it
                                     if (alarmMinute !in 0..59) alarmMinute = 0
@@ -2554,6 +2581,7 @@ fun LightOSApp() {
                                         "Ubah Cahaya" to if (writeOk) "AKTIF" else "Belum",
                                         "Volume / DND" to if (dndOk) "AKTIF" else "Belum",
                                         "Notifikasi Masuk" to "${NotifBus.rows.size} aktif",
+                                        "Pemakaian Hari Ini" to screenTimeText.ifEmpty { "—" },
                                         "Cadangan Otomatis" to "Mingguan · ${lastBackupText()}",
                                         "Akses Notifikasi" to if (notifAccessOn) "AKTIF" else "Belum",
                                         "Usage Access" to if (screenTimeText.isNotEmpty()) "AKTIF" else "Belum",
@@ -2872,6 +2900,7 @@ fun LightOSApp() {
                                                     context, Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS
                                                 )
                                                 "Notifikasi Masuk" -> view = "notif"
+                                                "Pemakaian Hari Ini" -> view = "usage"
                                                 "Cadangan Otomatis" -> {
                                                     lastBackupAt = writeAutoBackup()
                                                     scope.launch { store.saveLastBackup(lastBackupAt) }
@@ -3662,6 +3691,27 @@ fun LightOSApp() {
                                 .padding(top = hudTop, start = 6.dp, end = 6.dp)
                         )
                     }
+                }
+
+                // Alarm berbunyi: menutup layar dengan dua pilihan
+                if (alarmRinging) {
+                    AlarmRingingOverlay(
+                        label = if (alarmHour < 0) "ALARM" else String.format(
+                            Locale.US, "%02d:%02d", alarmHour, alarmMinute
+                        ),
+                        onSnooze = {
+                            alarmRinging = false
+                            snoozeUntil = System.currentTimeMillis() + 5L * 60_000L
+                            hudLabel = "TUNDA 5m"
+                            hudPercent = 0.5f
+                            hudTrigger++
+                        },
+                        onStop = {
+                            alarmRinging = false
+                            snoozeUntil = 0L
+                            hudTrigger++
+                        }
+                    )
                 }
 
                 // Panel setengah layar: beranda tetap hidup di atas, panel bisa digeser naik/turun
@@ -4794,6 +4844,7 @@ private val SettingsIndex: List<Pair<String, String>> = listOf(
     "Ubah Cahaya" to "perms",
     "Volume / DND" to "perms",
     "Notifikasi Masuk" to "perms",
+    "Pemakaian Hari Ini" to "perms",
     "Cadangan Otomatis" to "perms",
     "Akses Notifikasi" to "perms",
     "Usage Access" to "perms",
@@ -5163,12 +5214,165 @@ private fun SettingsGroupList(
     }
 }
 
+/** Pemakaian hari ini per aplikasi: nama, menit, dan garis panjang sesuai porsi. */
+@Composable
+private fun UsageScreen(
+    total: String,
+    rows: List<Pair<String, Long>>,
+    onOpen: (String) -> Unit,
+    onHome: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "PEMAKAIAN",
+                color = LpColors.Dim,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 1.sp
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    total,
+                    color = LpColors.White,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    "BERANDA",
+                    color = LpColors.Dim,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier
+                        .clickable { onHome() }
+                        .padding(6.dp)
+                )
+            }
+        }
+        if (rows.isEmpty()) {
+            Text(
+                "Belum ada data. Beri izin Usage Access lewat Panduan Izin.",
+                color = LpColors.Dim,
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier.padding(16.dp)
+            )
+        } else {
+            val max = rows.maxOf { it.second }.coerceAtLeast(1L)
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                itemsIndexed(rows) { _, row ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpen(row.first) }
+                            .padding(horizontal = 14.dp, vertical = 9.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                row.first,
+                                color = LpColors.White,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                "${row.second}m",
+                                color = LpColors.Dim,
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(row.second.toFloat() / max.toFloat())
+                                .height(2.dp)
+                                .background(Color(0xFF2A2A2D))
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Alarm berbunyi: layar penuh dengan dua tombol besar (tunda / matikan). */
+@Composable
+private fun AlarmRingingOverlay(label: String, onSnooze: () -> Unit, onStop: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .matchParentSize()
+            .background(Color.Black.copy(alpha = 0.92f))
+            .clickable(enabled = false) {},
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                "ALARM",
+                color = LpColors.Dim,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 2.sp
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                label,
+                color = LpColors.White,
+                fontSize = 56.sp,
+                fontWeight = FontWeight.Light,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = (-2).sp
+            )
+            Spacer(Modifier.height(26.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                MonoButton("Tunda 5 mnt", filled = true) { onSnooze() }
+                MonoButton("Matikan", filled = false) { onStop() }
+            }
+        }
+    }
+}
+
+/** Sisa waktu ke kemunculan alarm berikutnya, mis. "7 jam 12 mnt lagi" atau "besok". */
+private fun nextAlarmText(hour: Int, minute: Int): String {
+    if (hour < 0) return ""
+    val now = Calendar.getInstance()
+    val next = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, hour)
+        set(Calendar.MINUTE, minute)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    if (next.timeInMillis <= now.timeInMillis) next.add(Calendar.DAY_OF_YEAR, 1)
+    val mins = (next.timeInMillis - now.timeInMillis) / 60_000L
+    val jam = mins / 60
+    val sisa = mins % 60
+    val besok = next.get(Calendar.DAY_OF_YEAR) != now.get(Calendar.DAY_OF_YEAR)
+    return buildString {
+        if (jam > 0) append("$jam jam ")
+        if (sisa > 0 || jam == 0) append("$sisa mnt ")
+        append("lagi")
+        if (besok) append(" · besok")
+    }
+}
+
 /** Alarm: pilih jam (0–23) dan menit (00/15/30/45), bisa diulang harian. */
 @Composable
 private fun AlarmScreen(
     hour: Int,
     minute: Int,
     daily: Boolean,
+    remaining: String,
     onHour: (Int) -> Unit,
     onMinute: (Int) -> Unit,
     onDaily: (Boolean) -> Unit,
@@ -5209,7 +5413,14 @@ private fun AlarmScreen(
             fontWeight = FontWeight.Light,
             fontFamily = FontFamily.Monospace,
             letterSpacing = (-1).sp,
-            modifier = Modifier.padding(start = 14.dp, bottom = 8.dp)
+            modifier = Modifier.padding(start = 14.dp, bottom = 2.dp)
+        )
+        Text(
+            text = remaining.ifBlank { "Alarm belum diatur" },
+            color = Color(0xFF4F4F4D),
+            fontSize = 10.sp,
+            fontFamily = FontFamily.Monospace,
+            modifier = Modifier.padding(start = 14.dp, bottom = 10.dp)
         )
         Text(
             "JAM",
