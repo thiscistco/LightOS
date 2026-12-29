@@ -14,6 +14,9 @@ val keystoreProps = Properties().apply {
     if (hasFixedKeystore) keystorePropsFile.inputStream().use { load(it) }
 }
 
+// versionCode naik otomatis dari nomor build CI agar update selalu diterima sistem
+val buildNumber = (project.findProperty("appVersionCode") as String?)?.toIntOrNull()
+
 android {
     namespace = "id.lightos.launcher"
     compileSdk = 35
@@ -22,7 +25,7 @@ android {
         applicationId = "id.lightos.launcher"
         minSdk = 28
         targetSdk = 35
-        versionCode = 20
+        versionCode = buildNumber ?: 20
         versionName = "0.2.0"
     }
 

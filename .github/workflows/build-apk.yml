@@ -54,7 +54,7 @@ jobs:
         working-directory: android
         run: |
           set -o pipefail
-          if ! gradle assembleRelease --stacktrace 2>&1 | tee /tmp/build.log; then
+          if ! gradle assembleRelease -PappVersionCode=$((1000 + GITHUB_RUN_NUMBER)) --stacktrace 2>&1 | tee /tmp/build.log; then
             ERR=$(grep -E "e: file:|FAILURE:|What went wrong:|ERROR:|Execution failed" -A 2 /tmp/build.log | head -n 25 | tr '\n' ' ')
             echo "::error::$ERR"
             cp /tmp/build.log build-error.log || true
