@@ -30,6 +30,26 @@ jobs:
         with:
           gradle-version: "8.7"
 
+      - name: Siapkan keystore tetap
+        working-directory: android
+        run: |
+          git config user.name "LightOS Build"
+          git config user.email "build@lightos.local"
+          if [ ! -f keystore/lightos.jks ]; then
+            echo "Keystore belum ada — membuat sekali dan menyimpannya ke repo."
+            mkdir -p keystore
+            keytool -genkeypair -v -keystore keystore/lightos.jks -alias lightos \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass lightos123 -keypass lightos123 \
+              -dname "CN=LightOS, OU=Launcher, O=LightOS, L=Kudus, ST=Central Java, C=ID"
+            printf 'storeFile=keystore/lightos.jks\nstorePassword=lightos123\nkeyAlias=lightos\nkeyPassword=lightos123\n' > keystore.properties
+            git add keystore/lightos.jks keystore.properties
+            git commit -m "chore: keystore tetap agar update APK tanpa uninstall [skip ci]"
+            git push origin "HEAD:${GITHUB_REF_NAME}" || echo "Push keystore gagal (diabaikan)."
+          else
+            echo "Keystore tetap ditemukan — signature stabil."
+          fi
+
       - name: Build Release APK
         working-directory: android
         run: |

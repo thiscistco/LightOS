@@ -34,7 +34,8 @@ data class LightOsPrefs(
     val foldersRaw: String = "",
     val gestureSwipeAll: Boolean = true,
     val gestureDoubleTapLock: Boolean = true,
-    val swipeHintSeen: Int = 0
+    val swipeHintSeen: Int = 0,
+    val shortcutsRaw: String = ""
 )
 
 class LightOsStore(private val context: Context) {
@@ -56,6 +57,7 @@ class LightOsStore(private val context: Context) {
         val GESTURE_SWIPE_ALL = booleanPreferencesKey("gesture_swipe_all")
         val GESTURE_DOUBLE_TAP_LOCK = booleanPreferencesKey("gesture_double_tap_lock")
         val SWIPE_HINT_SEEN = intPreferencesKey("swipe_hint_seen")
+        val SHORTCUTS = stringPreferencesKey("shortcuts_v1")
     }
 
     val prefsFlow: Flow<LightOsPrefs> = context.lightOsDataStore.data.map { p ->
@@ -80,7 +82,8 @@ class LightOsStore(private val context: Context) {
             foldersRaw = p[Keys.FOLDERS] ?: "",
             gestureSwipeAll = p[Keys.GESTURE_SWIPE_ALL] ?: true,
             gestureDoubleTapLock = p[Keys.GESTURE_DOUBLE_TAP_LOCK] ?: true,
-            swipeHintSeen = p[Keys.SWIPE_HINT_SEEN] ?: 0
+            swipeHintSeen = p[Keys.SWIPE_HINT_SEEN] ?: 0,
+            shortcutsRaw = p[Keys.SHORTCUTS] ?: ""
         )
     }
 
@@ -145,6 +148,10 @@ class LightOsStore(private val context: Context) {
 
     suspend fun saveGestureDoubleTapLock(enabled: Boolean) {
         context.lightOsDataStore.edit { it[Keys.GESTURE_DOUBLE_TAP_LOCK] = enabled }
+    }
+
+    suspend fun saveShortcuts(raw: String) {
+        context.lightOsDataStore.edit { it[Keys.SHORTCUTS] = raw }
     }
 
     suspend fun saveSwipeHintSeen(count: Int) {

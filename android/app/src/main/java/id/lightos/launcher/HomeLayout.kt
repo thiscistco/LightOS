@@ -17,6 +17,85 @@ data class FolderDef(
     val items: List<String> = emptyList()
 )
 
+/** Satu slot pintasan di bawah daftar folder. kind: action | builtin | app | folder */
+data class ShortcutDef(val kind: String, val value: String)
+
+object Shortcuts {
+
+    val actions: List<Pair<String, String>> = listOf(
+        "lock" to "Kunci Perangkat",
+        "all" to "Semua Aplikasi",
+        "night" to "Mode Malam",
+        "settings" to "Pengaturan LightOS"
+    )
+
+    fun defaults(): List<ShortcutDef?> = listOf(
+        ShortcutDef("builtin", "tool:notes"),
+        ShortcutDef("builtin", "tool:calc"),
+        ShortcutDef("builtin", "tool:timer"),
+        ShortcutDef("action", "all")
+    )
+
+    fun actionLabel(value: String): String =
+        actions.firstOrNull { it.first == value }?.second ?: value
+
+    fun glyph(s: ShortcutDef?): String = when {
+        s == null -> "+"
+        s.kind == "action" -> when (s.value) {
+            "lock" -> "◉"
+            "all" -> "▦"
+            "night" -> "☾"
+            else -> "⚙"
+        }
+        s.kind == "folder" -> "▤"
+        s.kind == "app" -> "▣"
+        s.value == "tool:notes" -> "▤"
+        s.value == "tool:calc" -> "="
+        s.value == "tool:timer" -> "◷"
+        s.value == "tool:settings" -> "⚙"
+        else -> "◆"
+    }
+
+    fun label(
+        s: ShortcutDef?,
+        folders: List<FolderDef>,
+        installed: List<AppEntry>,
+        customLabels: Map<String, String>
+    ): String = when {
+        s == null -> "kosong"
+        s.kind == "action" -> actionLabel(s.value)
+        s.kind == "folder" -> folders.firstOrNull { it.id == s.value }?.name ?: "Folder"
+        s.kind == "app" -> installed.firstOrNull { it.packageName == s.value }
+            ?.let { customLabels[it.packageName] ?: it.name } ?: s.value
+        else -> HomeLayout.builtInTokens.firstOrNull { it.first == s.value }?.second?.name ?: s.value
+    }
+
+    fun encode(list: List<ShortcutDef?>): String {
+        val arr = JSONArray()
+        list.forEach { s ->
+            if (s == null) {
+                arr.put(JSONObject.NULL)
+            } else {
+                arr.put(JSONObject().put("kind", s.kind).put("value", s.value))
+            }
+        }
+        return arr.toString()
+    }
+
+    fun decode(raw: String): List<ShortcutDef?>? {
+        if (raw.isBlank()) return null
+        return runCatching {
+            val arr = JSONArray(raw)
+            val out = ArrayList<ShortcutDef?>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i)
+                out.add(if (o == null) null else ShortcutDef(o.optString("kind"), o.optString("value")))
+            }
+            out
+        }.getOrNull()?.takeIf { it.isNotEmpty() }
+    }
+}
+
 object HomeLayout {
 
     val glyphs: List<String> = listOf("▤", "▣", "✉", "♪", "⌂", "◈", "◉", "◆")

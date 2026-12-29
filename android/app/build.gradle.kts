@@ -1,7 +1,17 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// Keystore tetap (dibuat sekali oleh workflow) agar update APK bisa menimpa versi lama
+// tanpa uninstall. Bila belum ada, jatuh ke debug keystore.
+val keystorePropsFile = rootProject.file("keystore.properties")
+val hasFixedKeystore = keystorePropsFile.exists()
+val keystoreProps = Properties().apply {
+    if (hasFixedKeystore) keystorePropsFile.inputStream().use { load(it) }
 }
 
 android {
@@ -12,14 +22,29 @@ android {
         applicationId = "id.lightos.launcher"
         minSdk = 28
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 20
+        versionName = "0.2.0"
+    }
+
+    signingConfigs {
+        if (hasFixedKeystore) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasFixedKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

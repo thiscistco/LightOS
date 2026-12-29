@@ -11,6 +11,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -41,10 +42,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -54,6 +59,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -62,6 +69,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private object LpColors {
     val Black = Color(0xFF000000)
@@ -143,6 +151,12 @@ fun LightOSApp() {
     var gestureSwipeAll by remember { mutableStateOf(true) }
     var gestureDoubleTapLock by remember { mutableStateOf(true) }
     var swipeHintSeen by remember { mutableIntStateOf(0) }
+    var shortcuts by remember { mutableStateOf(Shortcuts.defaults()) }
+    var shortcutSlot by remember { mutableIntStateOf(0) }
+    var undoFolder by remember { mutableStateOf<FolderDef?>(null) }
+    var undoFolderIndex by remember { mutableIntStateOf(0) }
+    var dragFolderIdx by remember { mutableIntStateOf(-1) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
 
     // Helper to apply custom label & distract flag
     fun decorateApp(entry: AppEntry): AppEntry {
@@ -251,8 +265,17 @@ fun LightOSApp() {
         gestureSwipeAll = saved.gestureSwipeAll
         gestureDoubleTapLock = saved.gestureDoubleTapLock
         swipeHintSeen = saved.swipeHintSeen
+        Shortcuts.decode(saved.shortcutsRaw)?.let { shortcuts = it }
         a11yOn = LockHelper.isAccessibilityEnabled(context)
         adminOn = LockHelper.isDeviceAdminActive(context)
+    }
+
+    // Undo hapus folder otomatis hilang setelah 5 detik
+    LaunchedEffect(undoFolder) {
+        if (undoFolder != null) {
+            delay(5000L)
+            undoFolder = null
+        }
     }
 
     // Segarkan status izin setiap kali masuk Pengaturan
@@ -338,10 +361,24 @@ fun LightOSApp() {
     }
 
     fun deleteFolder(id: String) {
+        val idx = foldersDef.indexOfFirst { it.id == id }
+        if (idx >= 0) {
+            undoFolder = foldersDef[idx]
+            undoFolderIndex = idx
+        }
         saveLayout(foldersDef.filterNot { it.id == id })
         editFolderId = null
         confirmDeleteFolder = false
         view = "layout"
+    }
+
+    fun undoDeleteFolder() {
+        val back = undoFolder ?: return
+        val list = foldersDef.toMutableList()
+        list.add(undoFolderIndex.coerceIn(0, list.size), back)
+        saveLayout(list)
+        undoFolder = null
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
     }
 
     fun toggleToken(def: FolderDef, token: String) {
@@ -377,6 +414,79 @@ fun LightOSApp() {
         }
     }
 
+    // ---- Pintasan (4 slot) ----
+    fun saveShortcuts(next: List<ShortcutDef?>) {
+        shortcuts = next
+        scope.launch { store.saveShortcuts(Shortcuts.encode(next)) }
+    }
+
+    fun setShortcut(slot: Int, value: ShortcutDef?) {
+        val next = shortcuts.toMutableList()
+        while (next.size < 4) next.add(null)
+        if (slot in next.indices) next[slot] = value
+        saveShortcuts(next)
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        view = "home"
+    }
+
+    fun runShortcut(s: ShortcutDef) {
+        when (s.kind) {
+            "action" -> when (s.value) {
+                "lock" -> lockDevice()
+                "all" -> openAllApps()
+                "night" -> {
+                    nightMode = !nightMode
+                    scope.launch { store.saveNightMode(nightMode) }
+                    hudLabel = if (nightMode) "MALAM" else "SIANG"
+                    hudPercent = if (nightMode) 0.35f else 0.85f
+                    hudTrigger++
+                }
+                "settings" -> view = "settings"
+            }
+            "folder" -> {
+                val target = folders.firstOrNull { it.id == s.value }
+                if (target != null) {
+                    currentFolder = target
+                    view = "folder"
+                    selectedIndex = 0
+                }
+            }
+            "builtin" -> HomeLayout.builtInTokens
+                .firstOrNull { it.first == s.value }
+                ?.let { openEntry(it.second) }
+            "app" -> launchApp(context, s.value)
+        }
+    }
+
+    // Geser melewati ujung daftar (overscroll) -> semua aplikasi
+    val overscrollAccum = remember { mutableFloatStateOf(0f) }
+    val onOverscrollOpen by rememberUpdatedState { openAllApps() }
+    val drawerOverscroll = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                if (available.y > 0f) {
+                    overscrollAccum.floatValue += available.y
+                    if (overscrollAccum.floatValue > 140f) {
+                        overscrollAccum.floatValue = 0f
+                        onOverscrollOpen()
+                    }
+                } else if (available.y < 0f) {
+                    overscrollAccum.floatValue = 0f
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                overscrollAccum.floatValue = 0f
+                return Velocity.Zero
+            }
+        }
+    }
+
     fun navigateBack() {
         when (view) {
             "settings-sub" -> view = "settings"
@@ -385,6 +495,7 @@ fun LightOSApp() {
             "app-menu" -> view = previousView
             "folder-edit" -> view = "layout"
             "folder-pick" -> view = "folder-edit"
+            "shortcut-pick" -> view = "home"
             "layout" -> {
                 confirmDeleteFolder = false
                 goHome()
@@ -661,7 +772,10 @@ fun LightOSApp() {
                                 Column(modifier = Modifier.fillMaxSize()) {
                                     LazyColumn(
                                         state = rememberLazyListState(),
-                                        modifier = Modifier.weight(1f).fillMaxWidth()
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxWidth()
+                                            .nestedScroll(drawerOverscroll)
                                     ) {
                                         itemsIndexed(folders) { idx, folder ->
                                             ListRow(
@@ -677,6 +791,58 @@ fun LightOSApp() {
                                             )
                                         }
                                     }
+                                    // 4 slot pintasan yang bisa dipilih (ketuk = jalankan, tahan = atur)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        shortcuts.forEachIndexed { slot, sc ->
+                                            Column(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(44.dp)
+                                                    .clip(RoundedCornerShape(5.dp))
+                                                    .background(Color(0xFF080808))
+                                                    .border(1.dp, Color(0xFF171719), RoundedCornerShape(5.dp))
+                                                    .pointerInput(sc, slot) {
+                                                        detectTapGestures(
+                                                            onTap = {
+                                                                if (sc == null) {
+                                                                    shortcutSlot = slot
+                                                                    view = "shortcut-pick"
+                                                                } else {
+                                                                    runShortcut(sc)
+                                                                }
+                                                            },
+                                                            onLongPress = {
+                                                                shortcutSlot = slot
+                                                                view = "shortcut-pick"
+                                                            }
+                                                        )
+                                                    },
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Text(
+                                                    text = Shortcuts.glyph(sc),
+                                                    color = if (sc == null) LpColors.Dim else LpColors.White,
+                                                    fontSize = 13.sp
+                                                )
+                                                Text(
+                                                    text = Shortcuts.label(sc, foldersDef, installedApps, customLabels),
+                                                    color = LpColors.Dim,
+                                                    fontSize = 8.sp,
+                                                    fontFamily = FontFamily.Monospace,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.padding(horizontal = 2.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+
                                     // Zona geser ke atas -> Semua Aplikasi
                                     Box(
                                         modifier = Modifier
@@ -711,11 +877,78 @@ fun LightOSApp() {
                             }
                             "layout" -> {
                                 LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                    item {
+                                        if (undoFolder != null) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                                                    .clip(RoundedCornerShape(5.dp))
+                                                    .background(Color(0xFF101012))
+                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = "Dihapus: ${undoFolder?.name}",
+                                                    color = LpColors.Gray,
+                                                    fontSize = 10.sp,
+                                                    fontFamily = FontFamily.Monospace,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Text(
+                                                    text = "URUNGKAN",
+                                                    color = LpColors.White,
+                                                    fontSize = 10.sp,
+                                                    fontFamily = FontFamily.Monospace,
+                                                    modifier = Modifier
+                                                        .clickable { undoDeleteFolder() }
+                                                        .padding(start = 12.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                     itemsIndexed(foldersDef) { idx, def ->
+                                        val dragging = dragFolderIdx == idx
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
+                                                .offset {
+                                                    IntOffset(
+                                                        0,
+                                                        if (dragging) dragOffsetY.roundToInt() else 0
+                                                    )
+                                                }
+                                                .zIndex(if (dragging) 2f else 0f)
                                                 .clip(RoundedCornerShape(6.dp))
+                                                .background(if (dragging) Color(0xFF16161A) else Color.Transparent)
+                                                .pointerInput(def.id, foldersDef.size) {
+                                                    detectDragGesturesAfterLongPress(
+                                                        onDragStart = {
+                                                            dragFolderIdx = idx
+                                                            dragOffsetY = 0f
+                                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        },
+                                                        onDrag = { change, amount ->
+                                                            change.consume()
+                                                            dragOffsetY += amount.y
+                                                        },
+                                                        onDragEnd = {
+                                                            val rowPx = 44.dp.toPx()
+                                                            val from = dragFolderIdx
+                                                            val shift = (dragOffsetY / rowPx).roundToInt()
+                                                            dragFolderIdx = -1
+                                                            dragOffsetY = 0f
+                                                            if (from >= 0) moveFolder(from, shift)
+                                                        },
+                                                        onDragCancel = {
+                                                            dragFolderIdx = -1
+                                                            dragOffsetY = 0f
+                                                        }
+                                                    )
+                                                }
                                                 .clickable {
                                                     editFolderId = def.id
                                                     confirmDeleteFolder = false
@@ -748,7 +981,7 @@ fun LightOSApp() {
                                     item {
                                         Spacer(Modifier.height(10.dp))
                                         Text(
-                                            text = "Ketuk folder untuk ubah nama, glyph, isi, atau hapus.",
+                                            text = "Tahan & seret untuk mengurutkan, atau pakai ↑ ↓. Ketuk untuk ubah nama, isi, atau hapus.",
                                             color = LpColors.Dim,
                                             fontSize = 9.sp,
                                             fontFamily = FontFamily.Monospace,
@@ -1325,6 +1558,53 @@ fun LightOSApp() {
                                     }
                                 }
                             }
+                            "shortcut-pick" -> {
+                                val current = shortcuts.getOrNull(shortcutSlot)
+                                val isPick = { kind: String, value: String ->
+                                    current != null && current.kind == kind && current.value == value
+                                }
+                                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                    item { MonoSectionLabel("AKSI") }
+                                    itemsIndexed(Shortcuts.actions) { _, a ->
+                                        ToggleRow(
+                                            label = a.second,
+                                            on = isPick("action", a.first),
+                                            onClick = { setShortcut(shortcutSlot, ShortcutDef("action", a.first)) }
+                                        )
+                                    }
+                                    item { MonoSectionLabel("BAWAAN LIGHTOS") }
+                                    itemsIndexed(HomeLayout.builtInTokens) { _, tok ->
+                                        ToggleRow(
+                                            label = tok.second.name,
+                                            on = isPick("builtin", tok.first),
+                                            onClick = { setShortcut(shortcutSlot, ShortcutDef("builtin", tok.first)) }
+                                        )
+                                    }
+                                    item { MonoSectionLabel("FOLDER") }
+                                    itemsIndexed(foldersDef) { _, f ->
+                                        ToggleRow(
+                                            label = f.name,
+                                            on = isPick("folder", f.id),
+                                            onClick = { setShortcut(shortcutSlot, ShortcutDef("folder", f.id)) }
+                                        )
+                                    }
+                                    item { MonoSectionLabel("APLIKASI TERPASANG") }
+                                    itemsIndexed(installedApps) { _, app ->
+                                        ToggleRow(
+                                            label = customLabels[app.packageName] ?: app.name,
+                                            on = isPick("app", app.packageName),
+                                            onClick = { setShortcut(shortcutSlot, ShortcutDef("app", app.packageName)) }
+                                        )
+                                    }
+                                    item {
+                                        Spacer(Modifier.height(10.dp))
+                                        MonoButton("Kosongkan Slot", filled = false) {
+                                            setShortcut(shortcutSlot, null)
+                                        }
+                                        Spacer(Modifier.height(12.dp))
+                                    }
+                                }
+                            }
                             "settings" -> {
                                 val groups = listOf(
                                     Triple("gesture", "Gestur & Tata Letak", "Ketuk 2× · geser"),
@@ -1355,6 +1635,7 @@ fun LightOSApp() {
                                         "Tata Letak Layar Utama" to "${foldersDef.size} folder",
                                         "Ketuk 2× Jam → Kunci" to if (gestureDoubleTapLock) "Aktif" else "Mati",
                                         "Geser ke Atas → Semua" to if (gestureSwipeAll) "Aktif" else "Mati",
+                                        "Atur Pintasan (4 slot)" to "Ketuk/tahan",
                                         "Aksesibilitas Kunci" to if (a11yOn) "AKTIF" else "Belum",
                                         "Admin Perangkat" to if (adminOn) "AKTIF" else "Belum"
                                     )
@@ -1411,6 +1692,10 @@ fun LightOSApp() {
                                             if (r.first == "Geser ke Atas → Semua") {
                                                 gestureSwipeAll = !gestureSwipeAll
                                                 scope.launch { store.saveGestureSwipeAll(gestureSwipeAll) }
+                                            }
+                                            if (r.first == "Atur Pintasan (4 slot)") {
+                                                shortcutSlot = 0
+                                                view = "shortcut-pick"
                                             }
                                             if (r.first == "Aksesibilitas Kunci") {
                                                 LockHelper.openAccessibilitySettings(context)

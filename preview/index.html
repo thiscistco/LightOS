@@ -1400,6 +1400,56 @@
           };
           list.appendChild(btn);
         });
+        // 4 slot pintasan (ketuk = jalankan, tahan = atur) — sama dengan Android
+        const shortcutsRow = document.createElement('div');
+        shortcutsRow.style.cssText = 'display:flex;gap:4px;margin-top:4px;';
+        const defaultShortcuts = [
+          { glyph: '▤', label: 'Catatan', run: () => openItem({ type: 'tool-notes' }) },
+          { glyph: '=', label: 'Kalkulator', run: () => openItem({ type: 'tool-calc' }) },
+          { glyph: '◷', label: 'Timer', run: () => openItem({ type: 'tool-timer' }) },
+          {
+            glyph: '▦',
+            label: 'Semua',
+            run: () => {
+              state.view = 'all';
+              state.selectedIndex = 0;
+              render();
+            }
+          }
+        ];
+        defaultShortcuts.forEach((sc) => {
+          const cell = document.createElement('div');
+          cell.style.cssText =
+            'flex:1;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;' +
+            'background:#080808;border:1px solid #171719;border-radius:5px;cursor:pointer;user-select:none;';
+          cell.innerHTML =
+            `<div style="font-size:13px;color:#f5f5f3;">${sc.glyph}</div>` +
+            `<div style="font-family:var(--mono,monospace);font-size:8px;color:#4f4f4d;">${sc.label}</div>`;
+          let pressTimer = null;
+          let longPressed = false;
+          cell.addEventListener('pointerdown', () => {
+            longPressed = false;
+            pressTimer = setTimeout(() => {
+              longPressed = true;
+              state.view = 'settings-sub';
+              state.settingsGroup = 'gesture';
+              render();
+            }, 520);
+          });
+          ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) =>
+            cell.addEventListener(ev, () => clearTimeout(pressTimer))
+          );
+          cell.addEventListener('click', () => {
+            if (longPressed) {
+              longPressed = false;
+              return;
+            }
+            sc.run();
+          });
+          shortcutsRow.appendChild(cell);
+        });
+        viewArea.appendChild(shortcutsRow);
+
         // Zona geser ke atas -> Semua Aplikasi (sama seperti Android)
         if (state.gestureSwipeAll) {
           const hint = document.createElement('div');
