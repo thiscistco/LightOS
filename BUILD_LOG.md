@@ -1,5 +1,11 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Perbaikan (jarak antar folder dikembalikan, daftar tetap menempel bawah)
+- **Jarak antar label folder kembali seperti versi awal:** `FolderRow` tidak lagi dipaksa tinggi `maxHeight / jumlah folder` (44–96dp). Tinggi baris sekarang murni dari isi: teks 19sp + `horizontal 10dp / vertical 13dp` (mengikuti `Jarak Baris Folder` 10/13/16dp).
+- **Daftar tetap dimulai dari bawah:** `LazyColumn` beranda tetap memakai `verticalArrangement = Arrangement.Bottom`, jadi folder pertama menempel di atas bar bawah dan bertambah ke atas — bukan turun dari atas layar.
+- **Baris `Jumlah Folder per Layar` dipensiunkan** dari Pengaturan, panel cepat, indeks pencarian, dan Diagnostik karena satu-satunya efeknya adalah meregangkan jarak baris. Pref `folder_rows` dan nilainya di profil dibiarkan (tidak lagi dipakai render).
+- **Pratinjau ikut:** baris folder tanpa tinggi minimum, chip `Folder / layar` dihapus, pratinjau mini memakai jumlah folder sebenarnya.
+
 ## Fase 4 — gelombang 3 (penutup fase: ringkasan izin, ukuran APK, README)
 - **Ringkasan izin di layar awal:** wizard `SIAPKAN LIGHTOS` kini punya baris `7/8 izin siap` di atas daftar langkah (putih bila lengkap) plus tautan `AUDIT LENGKAP` yang langsung membuka layar Audit Izin.
 - **Ukuran APK di Diagnostik:** baris `Ukuran APK` (`12,4 MB`) dihitung dari `PackageManager` + `apkSizeText()`, sebaris dengan `Minggu Ini`, `Satu Tangan`, dan `Cadangan`.

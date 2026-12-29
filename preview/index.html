@@ -1666,7 +1666,6 @@
               ['Ukuran Jam', `${state.clockSize}sp`],
               ['Posisi Daftar Folder', state.foldersBottom ? 'Bawah' : 'Atas'],
               ['Jarak Baris Folder', `${state.rowPad}dp`],
-              ['Jumlah Folder per Layar', `${state.folderRows}`],
               ['Mode Tidur / Malam', state.nightMode ? 'Aktif' : 'Mati'],
               ['Mode Malam Otomatis', '22:00–06:00'],
               ['Buka Panel Cepat', 'Setengah layar'],
@@ -1761,7 +1760,7 @@
       const knobLeft = document.getElementById('knobSideToggle')?.checked !== false;
       const clockPx = Math.max(9, Math.round(state.clockSize * 0.30));
       const gap = Math.max(1, Math.round(state.rowPad * 0.22));
-      const folderBars = Array.from({ length: state.folderRows }, () =>
+      const folderBars = Array.from({ length: folders.length }, () =>
         `<div class="lp-folder" style="margin-bottom:${gap}px"></div>`
       ).join('');
       const barsOn = document.getElementById('grillBatToggle')?.checked !== false;
@@ -1867,7 +1866,6 @@
       const rows = [
         ['Profil Tampilan', 'Profil', profileLabel(state.appearanceProfile), profileOptions()],
         ['Ukuran Jam', 'Jam', `${state.clockSize}sp`, ['34sp', '38sp', '42sp', '46sp']],
-        ['Jumlah Folder per Layar', 'Folder / layar', `${state.folderRows}`, ['4', '5', '6']],
         ['Jarak Baris Folder', 'Jarak baris', `${state.rowPad}dp`, ['10dp', '13dp', '16dp']],
         ['Posisi Knob Vertikal', 'Knob vertikal', state.knobCenter ? 'Tengah' : 'Bawah', ['Tengah', 'Bawah']],
         ['Posisi Daftar Folder', 'Daftar folder', state.foldersBottom ? 'Bawah' : 'Atas', ['Bawah', 'Atas']]
@@ -1967,12 +1965,11 @@
 
         const list = document.createElement('div');
         list.className = 'text-list';
-        const perRow = Math.max(44, Math.min(96, Math.round((viewArea.clientHeight || 320) / state.folderRows)));
+        // Jarak baris murni dari Jarak Baris Folder; daftar menempel bawah.
         folders.forEach((f, idx) => {
           const btn = document.createElement('button');
           btn.className = 'list-item' + (idx === state.selectedIndex ? ' selected' : '');
           btn.style.padding = `${state.rowPad}px 10px`;
-          btn.style.minHeight = `${perRow}px`;
           btn.innerHTML = `<span>${f.name}${f.hasNotif ? '<span class="notif-dot" title="Ada notifikasi"></span>' : ''}</span><span class="sub">${f.apps.length}</span>`;
           btn.onclick = () => {
             state.currentFolder = f;
@@ -3376,7 +3373,6 @@
       'Ukuran Jam': ['34sp', '38sp', '42sp', '46sp'],
       'Posisi Daftar Folder': ['Bawah', 'Atas'],
       'Jarak Baris Folder': ['10dp', '13dp', '16dp'],
-      'Jumlah Folder per Layar': ['4', '5', '6'],
       'Jeda Normal': ['3 detik', '5 detik', '10 detik'],
       'Jeda Mode Malam': ['5 detik', '10 detik', '15 detik'],
       'Tunda Alarm': ['5 menit', '10 menit', '15 menit'],
@@ -3555,8 +3551,6 @@
         state.foldersBottom = val === 'Bawah';
       } else if (key === 'Jarak Baris Folder') {
         state.rowPad = parseInt(val, 10);
-      } else if (key === 'Jumlah Folder per Layar') {
-        state.folderRows = parseInt(val, 10);
       } else if (key === 'Jeda Normal') {
         state.pauseNormal = parseInt(val, 10);
       } else if (key === 'Tunda Alarm') {

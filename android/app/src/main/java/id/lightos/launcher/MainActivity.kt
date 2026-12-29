@@ -965,7 +965,6 @@ fun LightOSApp() {
         "Ukuran Jam" -> listOf("34sp", "38sp", "42sp", "46sp")
         "Posisi Daftar Folder" -> listOf("Bawah", "Atas")
         "Jarak Baris Folder" -> listOf("10dp", "13dp", "16dp")
-        "Jumlah Folder per Layar" -> listOf("4", "5", "6")
         "Jeda Normal" -> listOf("3 detik", "5 detik", "10 detik")
         "Jeda Mode Malam" -> listOf("5 detik", "10 detik", "15 detik")
         "Tunda Alarm" -> listOf("5 menit", "10 menit", "15 menit")
@@ -1014,10 +1013,6 @@ fun LightOSApp() {
             "Jarak Baris Folder" -> {
                 rowPadDp = value.removeSuffix("dp").toInt()
                 saveAppearance()
-            }
-            "Jumlah Folder per Layar" -> {
-                folderRows = value.toInt()
-                scope.launch { store.saveFolderRows(folderRows) }
             }
             "Jeda Normal" -> {
                 pauseNormal = value.substringBefore(' ').toInt()
@@ -1631,9 +1626,9 @@ fun LightOSApp() {
                                     }
                                 }
                                 Column(modifier = Modifier.fillMaxSize()) {
-                                  BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                                    // Jumlah Folder per Layar menentukan tinggi tiap baris
-                                    val folderRowMin = (maxHeight / folderRows).coerceIn(44.dp, 96.dp)
+                                  Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                    // Jarak baris murni dari Jarak Baris Folder (versi awal);
+                                    // daftar menempel bawah supaya terjangkau jempol.
                                     LazyColumn(
                                         state = folderListState,
                                         verticalArrangement = if (foldersBottom) Arrangement.Bottom else Arrangement.Top,
@@ -1662,7 +1657,6 @@ fun LightOSApp() {
                                                 },
                                                 selected = idx == selectedIndex,
                                                 verticalPad = rowPadDp.dp,
-                                                rowMinHeight = folderRowMin,
                                                 onClick = {
                                                     currentFolder = folder
                                                     view = "folder"
@@ -2680,7 +2674,6 @@ fun LightOSApp() {
                                         "Ukuran Jam" to "${clockSizeSp}sp",
                                         "Posisi Daftar Folder" to if (foldersBottom) "Bawah" else "Atas",
                                         "Jarak Baris Folder" to "${rowPadDp}dp",
-                                        "Jumlah Folder per Layar" to "$folderRows",
                                         "Mode Tidur / Malam" to if (nightMode) "Aktif" else "Mati",
                                         "Mode Malam Otomatis" to if (autoNight) "22:00–06:00" else "Mati",
                                         "Jadwal Profil Otomatis" to if (autoProfile) "06:00 / 18:00" else "Mati",
@@ -2954,7 +2947,7 @@ fun LightOSApp() {
                                                         store.saveCompactDock(false)
                                                     }
                                                 }
-                                                "Jumlah Folder per Layar" -> {
+                                                "Legacy Jumlah Folder" -> {
                                                     folderRows = when (folderRows) {
                                                         4 -> 5
                                                         5 -> 6
@@ -3423,7 +3416,7 @@ fun LightOSApp() {
                                 val rows = listOf(
                                     "Launcher Default" to if (isDefaultLauncher(context)) "OK" else "Belum",
                                     "Skala Font" to "${context.resources.configuration.fontScale}",
-                                    "Tampilan" to "knob ${if (knobCenter) "tengah" else "bawah"} · ${clockSizeSp}sp · ${rowPadDp}dp · ${folderRows}/layar",
+                                    "Tampilan" to "knob ${if (knobCenter) "tengah" else "bawah"} · ${clockSizeSp}sp · jeda baris ${rowPadDp}dp",
                                     "Folder" to "${foldersDef.size}: " + foldersDef.joinToString(", ") {
                                         it.name.ifBlank { "∅" }
                                     }.take(60),
@@ -3930,7 +3923,6 @@ fun LightOSApp() {
                         profileText = profileLabel(appearanceProfile),
                         profileOptions = listOf("Siang", "Malam", "Fokus") + customProfiles.map { it.label },
                         clockText = "${clockSizeSp}sp",
-                        folderText = "$folderRows",
                         rowPadText = "${rowPadDp}dp",
                         knobText = if (knobCenter) "Tengah" else "Bawah",
                         foldersText = if (foldersBottom) "Bawah" else "Atas",
@@ -4442,13 +4434,11 @@ private fun FolderRow(
     hasDot: Boolean,
     selected: Boolean,
     verticalPad: Dp = 13.dp,
-    rowMinHeight: Dp = 0.dp,
     onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = rowMinHeight)
             .clip(RoundedCornerShape(6.dp))
             .background(if (selected) Color(0xFF171717) else Color.Transparent)
             .clickable(onClick = onClick)
@@ -5000,7 +4990,6 @@ private val SettingsIndex: List<Pair<String, String>> = listOf(
     "Ukuran Jam" to "display",
     "Posisi Daftar Folder" to "display",
     "Jarak Baris Folder" to "display",
-    "Jumlah Folder per Layar" to "display",
     "Bar Baterai & Hari" to "display",
     "Mode Tidur / Malam" to "display",
     "Mode Malam Otomatis" to "display",
@@ -5136,7 +5125,6 @@ private fun QuickLookSheet(
     profileText: String,
     profileOptions: List<String>,
     clockText: String,
-    folderText: String,
     rowPadText: String,
     knobText: String,
     foldersText: String,
@@ -5240,9 +5228,6 @@ private fun QuickLookSheet(
                 }
                 QuickSettingRow("Jam", clockText, listOf("34sp", "38sp", "42sp", "46sp")) {
                     onPick("Ukuran Jam", it)
-                }
-                QuickSettingRow("Folder / layar", folderText, listOf("4", "5", "6")) {
-                    onPick("Jumlah Folder per Layar", it)
                 }
                 QuickSettingRow("Jarak baris", rowPadText, listOf("10dp", "13dp", "16dp")) {
                     onPick("Jarak Baris Folder", it)
