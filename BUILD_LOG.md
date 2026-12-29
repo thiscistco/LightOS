@@ -6,6 +6,7 @@
 - **Cari pengaturan:** kotak cari di puncak Pengaturan membaca indeks ±50 baris (`jam`, `grill`, `pin`, `kalender`, …); hasil menampilkan nama baris + grupnya, dan mengetuk hasil langsung membuka grup itu dengan barisnya sudah terbuka. Di dalam grup, filter yang sama menyaring baris dan bisa dilepas lewat chip `TAMPILKAN SEMUA`.
 - **Sorot perubahan:** baris yang baru diubah menyala redup selama 1,6 detik, jadi jelas mana yang barusan dipakai saat mencoba-coba.
 - **`Geser ke Bawah → Panel Cepat`** (grup Gestur) bisa dimatikan; gestur atas tetap tidak aktif.
+- **Catatan teknis:** `LightOSApp()` sempat menembus batas 64 KB per method (`MethodTooLargeException`) karena `Column`/`Row`/`Box` adalah fungsi inline. Blok besar dipindah ke komposabel terpisah — `QuickLookSheet`, `SettingsSearchField`, `SettingOptionPanel`, `SettingsTabs`, `SettingsGroupList`, `SettingsSearchResults` — supaya ukuran method tetap aman untuk gelombang berikutnya.
 
 ## Progres Terbaru (Pilih manual, tab Tampilan/Fungsi, reset tampilan)
 - **Tanpa siklus lagi:** baris pengaturan yang punya beberapa nilai kini menampilkan `▾`; sekali ketuk langsung membuka daftar opsinya tepat di bawah baris (`140dp / 155dp / 165dp / 180dp`, `34sp / 38sp / 42sp / 46sp`, `10 / 13 / 16dp`, `4 / 5 / 6 folder`, `3 / 5 / 10 detik`, dan seterusnya). Nilai aktif ditandai `●`, satu ketuk langsung dipakai — tidak perlu menekan berulang sampai nilai yang diinginkan lewat.
