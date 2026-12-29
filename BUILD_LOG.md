@@ -1,5 +1,9 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Progres Terbaru (Ergonomi satu tangan: knob di tengah, daftar folder rata bawah)
+- **Knob di tengah vertikal:** `KnobStrip` kini memakai `BoxWithConstraints`; roda 170dp diletakkan tepat di `maxHeight/2`, dan 3 ikon mode + `⚙` mengikuti di bawahnya. Ikon bulan tetap di ujung atas, garis track mengisi ruang di antaranya. HUD vertikal ikut pindah ke tengah (`Alignment.CenterStart/End`).
+- **Daftar folder rata bawah:** `LazyColumn` beranda memakai `verticalArrangement = Arrangement.Bottom`, sehingga 4 folder menempel di atas bar `CATATAN`/`SEMUA` — semua target sentuh berada di jangkauan jempol.
+
 ## Progres Terbaru (Label folder: komposabel khusus)
 - Beranda tidak lagi memakai `ListRow` untuk folder, melainkan **`FolderRow`**: satu `Row` dengan `Text` nama (19sp, putih murni, `weight(1f)` + ellipsis), dot, lalu jumlah aplikasi. Tidak ada letter-spacing negatif, tidak ada tinggi tetap — tahan terhadap `fontScale` XOS.
 - `HomeLayout.safeName()`: nama folder yang kosong **atau hanya berisi satu glyph** (`✉`, `▤`, …) otomatis tampil sebagai `Folder N`, jadi mustahil muncul baris tanpa label.

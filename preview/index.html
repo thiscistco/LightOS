@@ -188,8 +188,8 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: flex-end;
-      padding-bottom: 14px;
+      justify-content: center;
+      padding-bottom: 6px;
       gap: 4px;
       cursor: ns-resize;
       position: relative;
@@ -203,6 +203,10 @@
     }
 
     .knob-top-icon {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
       width: 22px;
       height: 22px;
       border-radius: 50%;
@@ -214,7 +218,7 @@
       justify-content: center;
       cursor: pointer;
       padding: 0;
-      margin-top: 14px;
+      margin-top: 0;
       transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
     }
     .knob-top-icon:hover {
@@ -227,10 +231,13 @@
     }
 
     .knob-track-line {
-      flex: 1;
+      position: absolute;
+      top: 40px;
+      left: 50%;
+      transform: translateX(-50%);
       width: 1px;
+      height: 120px;
       background: linear-gradient(to bottom, transparent, #262629 20%, #262629 80%, transparent);
-      margin: 10px 0;
     }
 
     .knob-wheel {
@@ -354,6 +361,7 @@
       flex: 1;
       display: flex;
       flex-direction: column;
+      justify-content: flex-end;
       overflow-y: auto;
       overflow-x: hidden;
       scrollbar-width: none;
