@@ -69,6 +69,28 @@ fun readScreenTimeToday(context: Context): String {
 }
 
 
+/** Pemakaian hari ini per aplikasi: package → menit, urut terbesar. */
+fun topAppsToday(context: Context, limit: Int = 3): List<Pair<String, Long>> = runCatching {
+    val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
+    val cal = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    val stats = usm.queryUsageStats(
+        android.app.usage.UsageStatsManager.INTERVAL_DAILY,
+        cal.timeInMillis,
+        System.currentTimeMillis()
+    ) ?: return@runCatching emptyList()
+    stats.asSequence()
+        .filter { it.totalTimeInForeground > TimeUnit.MINUTES.toMillis(1) }
+        .sortedByDescending { it.totalTimeInForeground }
+        .map { it.packageName to it.totalTimeInForeground / TimeUnit.MINUTES.toMillis(1) }
+        .take(limit)
+        .toList()
+}.getOrDefault(emptyList())
+
 /** Apakah LightOS sudah menjadi launcher (Home) default. */
 fun isDefaultLauncher(context: Context): Boolean {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

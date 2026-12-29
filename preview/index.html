@@ -1474,6 +1474,10 @@
       oneHand: false,
       lastSearch: '',
       reminderAt: 0,
+      alarmHour: -1,
+      alarmMinute: 30,
+      alarmDaily: true,
+      alarmFiredKey: '',
       notifs: [
         { pkg: 'WhatsApp', title: 'Dina', text: 'Sudah sampai kantor?' },
         { pkg: 'Gmail', title: 'Tagihan listrik', text: 'Jatuh tempo 30 Des' },
@@ -1526,6 +1530,20 @@
       const days = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
       const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
       dateText.textContent = `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]}`;
+      if (state.alarmHour === now.getHours() && state.alarmMinute === now.getMinutes()) {
+        const key = `${now.toDateString()}-${state.alarmHour}-${state.alarmMinute}`;
+        if (state.alarmFiredKey !== key) {
+          state.alarmFiredKey = key;
+          showHud('ALARM', 100);
+          if (navigator.vibrate) navigator.vibrate([140, 90, 140, 90, 380]);
+          if (!state.alarmDaily) state.alarmHour = -1;
+        }
+      }
+      if (state.reminderAt && Date.now() >= state.reminderAt) {
+        state.reminderAt = 0;
+        showHud('PENGINGAT', 100);
+        if (navigator.vibrate) navigator.vibrate(45);
+      }
       const dayPct = ((now.getHours() * 60 + now.getMinutes()) / 1440) * 100;
       const dayFill = document.getElementById('grillDayFill');
       if (dayFill) dayFill.style.width = `${dayPct.toFixed(1)}%`;
@@ -1632,6 +1650,7 @@
               ['Mode Malam Otomatis', '22:00–06:00'],
               ['Buka Panel Cepat', 'Setengah layar'],
               ['Profil Otomatis 06/18', state.autoProfile ? 'Aktif' : 'Mati'],
+              ['Alarm', state.alarmHour < 0 ? 'Mati' : `${String(state.alarmHour).padStart(2, '0')}:${String(state.alarmMinute).padStart(2, '0')}${state.alarmDaily ? ' harian' : ''}`],
               ['Mode Satu Tangan', state.oneHand ? 'Aktif' : 'Mati'],
               ['Pengingat Tidur', state.reminderAt > Date.now() ? `${Math.ceil((state.reminderAt - Date.now()) / 60000)} mnt` : 'Mati'],
               ['Profil via Wi-Fi', state.wifiTrigger ? `${state.wifiTrigger} · ${state.wifiNow}` : 'Belum aktif'],
@@ -2132,6 +2151,56 @@
         };
       }
 
+      else if (state.view === 'alarm') {
+        leftActionBtn.textContent = '← Beranda';
+        rightActionBtn.textContent = '';
+
+        const header = document.createElement('div');
+        header.className = 'section-header';
+        header.innerHTML = '<span class="section-title">Alarm</span><span class="section-title" style="color:#6e6e6c">' +
+          (state.alarmHour < 0 ? '--:--' : `${String(state.alarmHour).padStart(2, '0')}:${String(state.alarmMinute).padStart(2, '0')}`) + '</span>';
+        viewArea.appendChild(header);
+
+        const grid = document.createElement('div');
+        grid.style.cssText = 'display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:4px 8px;';
+        for (let h = 0; h < 24; h++) {
+          const on = h === state.alarmHour;
+          const b = document.createElement('button');
+          b.textContent = String(h).padStart(2, '0');
+          b.style.cssText = `font-family:monospace;font-size:12px;padding:8px 0;border-radius:5px;cursor:pointer;background:${on ? '#171717' : 'transparent'};color:${on ? '#ffffff' : '#8a8a88'};border:1px solid ${on ? '#3a3a3d' : '#1e1e20'};`;
+          b.onclick = () => { state.alarmHour = h; render(); };
+          grid.appendChild(b);
+        }
+        viewArea.appendChild(grid);
+
+        const mins = document.createElement('div');
+        mins.style.cssText = 'display:flex;gap:4px;padding:8px;';
+        [0, 15, 30, 45].forEach(m => {
+          const on = m === state.alarmMinute;
+          const b = document.createElement('button');
+          b.textContent = String(m).padStart(2, '0');
+          b.style.cssText = `flex:1;font-family:monospace;font-size:12px;padding:8px 0;border-radius:5px;cursor:pointer;background:${on ? '#171717' : 'transparent'};color:${on ? '#ffffff' : '#8a8a88'};border:1px solid ${on ? '#3a3a3d' : '#1e1e20'};`;
+          b.onclick = () => { state.alarmMinute = m; render(); };
+          mins.appendChild(b);
+        });
+        viewArea.appendChild(mins);
+
+        const acts = document.createElement('div');
+        acts.style.cssText = 'display:flex;gap:6px;padding:4px 8px;';
+        const dailyBtn = document.createElement('button');
+        dailyBtn.textContent = state.alarmDaily ? 'Ulangi Harian: Ya' : 'Ulangi Harian: Tidak';
+        dailyBtn.style.cssText = `flex:1;font-family:monospace;font-size:11px;padding:9px;border-radius:6px;cursor:pointer;background:${state.alarmDaily ? '#ffffff' : 'transparent'};color:${state.alarmDaily ? '#000000' : '#ffffff'};border:1px solid ${state.alarmDaily ? '#ffffff' : '#3a3a3c'};`;
+        dailyBtn.onclick = () => { state.alarmDaily = !state.alarmDaily; render(); };
+        acts.appendChild(dailyBtn);
+        if (state.alarmHour >= 0) {
+          const offBtn = document.createElement('button');
+          offBtn.textContent = 'Matikan';
+          offBtn.style.cssText = 'font-family:monospace;font-size:11px;padding:9px 12px;border-radius:6px;cursor:pointer;background:transparent;color:#ffffff;border:1px solid #3a3a3c;';
+          offBtn.onclick = () => { state.alarmHour = -1; render(); };
+          acts.appendChild(offBtn);
+        }
+        viewArea.appendChild(acts);
+      }
       else if (state.view === 'notif') {
         leftActionBtn.textContent = '← Beranda';
         rightActionBtn.textContent = '';
@@ -2178,6 +2247,7 @@
           <div style="font-family:monospace;font-size:64px;font-weight:200;letter-spacing:-2px;color:#ffffff;">${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}</div>
           <div style="font-family:monospace;font-size:11px;letter-spacing:2px;color:#6e6e6c;">${['MIN', 'SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB'][d.getDay()]} ${d.getDate()}</div>
           <div style="font-family:monospace;font-size:10px;color:#6e6e6c;">78%</div>
+          <div id="sleepAlarm" style="font-family:monospace;font-size:10px;letter-spacing:1px;color:${state.alarmHour < 0 ? '#4f4f4d' : '#8a8a88'};margin-top:10px;cursor:pointer;">${state.alarmHour < 0 ? 'ATUR ALARM' : 'ALARM ' + String(state.alarmHour).padStart(2, '0') + ':' + String(state.alarmMinute).padStart(2, '0') + (state.alarmDaily ? ' · HARIAN' : '')}</div>
           <div style="font-family:monospace;font-size:10px;color:#8a8a88;margin-top:14px;">${state.reminderAt > Date.now() ? 'PENGINGAT ' + Math.ceil((state.reminderAt - Date.now()) / 60000) + ' MNT · HAPUS' : '<span data-r="5">5 mnt</span> &nbsp; <span data-r="15">15 mnt</span> &nbsp; <span data-r="30">30 mnt</span> &nbsp; <span data-r="60">60 mnt</span>'}</div>
           <div style="font-family:monospace;font-size:9px;letter-spacing:1px;color:#2e2e30;margin-top:18px;">KETUK UNTUK BANGUN</div>`;
 
@@ -2198,6 +2268,14 @@
           remLine.onclick = (e) => {
             e.stopPropagation();
             state.reminderAt = 0;
+            render();
+          };
+        }
+        const alarmLine = box.querySelector('#sleepAlarm');
+        if (alarmLine) {
+          alarmLine.onclick = (e) => {
+            e.stopPropagation();
+            state.view = 'alarm';
             render();
           };
         }
@@ -2437,6 +2515,11 @@
           });
         }
 
+        if (state.oneHand) {
+          const sp = document.createElement('div');
+          sp.style.cssText = 'flex:1;';
+          viewArea.appendChild(sp);
+        }
         sections.forEach(sec => {
           const label = document.createElement('div');
           label.textContent = sec.title;
@@ -2512,6 +2595,10 @@
               state.expandedRow = state.expandedRow === k ? null : k;
               render();
             };
+          }
+          if (k === 'Alarm') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => { state.view = 'alarm'; render(); };
           }
           if (k === 'Mode Satu Tangan') {
             d.style.cursor = 'pointer';

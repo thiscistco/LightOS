@@ -238,6 +238,10 @@ fun LightOSApp() {
     var oneHand by remember { mutableStateOf(false) }
     var lastSearch by remember { mutableStateOf("") }
     var reminderAt by remember { mutableStateOf(0L) }
+    var alarmHour by remember { mutableStateOf(-1) }
+    var alarmMinute by remember { mutableStateOf(0) }
+    var alarmDaily by remember { mutableStateOf(true) }
+    var alarmFiredKey by remember { mutableStateOf("") }
     var settingsTab by remember { mutableStateOf("all") } // all | display | function
     var shortcutSlot by remember { mutableIntStateOf(0) }
     var undoFolder by remember { mutableStateOf<FolderDef?>(null) }
@@ -379,6 +383,9 @@ fun LightOSApp() {
         oneHand = saved.oneHand
         lastSearch = saved.lastSearch
         reminderAt = saved.reminderAt
+        alarmHour = saved.alarmHour
+        alarmMinute = saved.alarmMinute
+        alarmDaily = saved.alarmDaily
         setupDone = saved.setupDone
         if (!saved.setupDone) view = "setup"
         notifAccessOn = NotificationManagerCompat
@@ -670,6 +677,30 @@ fun LightOSApp() {
         }
     }
 
+    // Alarm jam tertentu: sekali per menit, getar pola panjang + notifikasi
+    LaunchedEffect(now, alarmHour, alarmMinute, alarmDaily) {
+        if (alarmHour < 0) return@LaunchedEffect
+        if (now.get(Calendar.HOUR_OF_DAY) == alarmHour && now.get(Calendar.MINUTE) == alarmMinute) {
+            val key = "${now.get(Calendar.DAY_OF_YEAR)}-$alarmHour-$alarmMinute"
+            if (alarmFiredKey != key) {
+                alarmFiredKey = key
+                hudLabel = "ALARM"
+                hudPercent = 1f
+                hudTrigger++
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                vibratePattern(context, true)
+                postReminderNotification(
+                    context,
+                    "Alarm ${alarmHour.toString().padStart(2, '0')}:${alarmMinute.toString().padStart(2, '0')}"
+                )
+                if (!alarmDaily) {
+                    alarmHour = -1
+                    scope.launch { store.saveAlarm(-1, alarmMinute, alarmDaily) }
+                }
+            }
+        }
+    }
+
     // Pengingat: bunyi HUD + notifikasi saat waktunya tiba
     LaunchedEffect(reminderAt, now) {
         if (reminderAt <= 0L) return@LaunchedEffect
@@ -680,6 +711,7 @@ fun LightOSApp() {
             hudPercent = 1f
             hudTrigger++
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            vibratePattern(context, false)
             postReminderNotification(context, "Pengingat LightOS")
         }
     }
@@ -1864,6 +1896,29 @@ fun LightOSApp() {
                                     }
                                 }
                             }
+                            "alarm" -> AlarmScreen(
+                                hour = alarmHour,
+                                minute = alarmMinute,
+                                daily = alarmDaily,
+                                onHour = {
+                                    alarmHour = it
+                                    if (alarmMinute !in 0..59) alarmMinute = 0
+                                    scope.launch { store.saveAlarm(alarmHour, alarmMinute, alarmDaily) }
+                                },
+                                onMinute = {
+                                    alarmMinute = it
+                                    scope.launch { store.saveAlarm(alarmHour, alarmMinute, alarmDaily) }
+                                },
+                                onDaily = {
+                                    alarmDaily = it
+                                    scope.launch { store.saveAlarm(alarmHour, alarmMinute, alarmDaily) }
+                                },
+                                onOff = {
+                                    alarmHour = -1
+                                    scope.launch { store.saveAlarm(-1, alarmMinute, alarmDaily) }
+                                },
+                                onHome = { goHome() }
+                            )
                             "notif" -> NotifScreen(
                                 rows = NotifBus.rows,
                                 appName = { pkg ->
@@ -1881,6 +1936,9 @@ fun LightOSApp() {
                                 now = now,
                                 battery = batteryPct,
                                 reminderAt = reminderAt,
+                                alarmHour = alarmHour,
+                                alarmMinute = alarmMinute,
+                                alarmDaily = alarmDaily,
                                 onSetReminder = { menit ->
                                     reminderAt = System.currentTimeMillis() + menit * 60_000L
                                     scope.launch { store.saveReminderAt(reminderAt) }
@@ -1889,6 +1947,7 @@ fun LightOSApp() {
                                     reminderAt = 0L
                                     scope.launch { store.saveReminderAt(0L) }
                                 },
+                                onEditAlarm = { view = "alarm" },
                                 onExit = { goHome() }
                             )
                             "phone" -> {
@@ -2388,18 +2447,30 @@ fun LightOSApp() {
                                         Spacer(Modifier.height(6.dp))
                                         SearchSuggestions(last = lastSearch) { settingsQuery = it }
                                         Spacer(Modifier.height(4.dp))
-                                        SettingsGroupList(
-                                            showLook = settingsTab != "function",
-                                            showFunction = settingsTab != "display",
-                                            lookGroups = lookGroups,
-                                            functionGroups = functionGroups,
-                                            onOpenGroup = { id ->
-                                                settingsGroup = id
-                                                expandedSetting = null
-                                                view = "settings-sub"
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        )
+                                        // Mode satu tangan: daftar grup menempel ke bawah agar terjangkau jempol
+                                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                            Box(
+                                                modifier = if (oneHand) {
+                                                    Modifier.fillMaxWidth().fillMaxHeight(0.62f)
+                                                } else {
+                                                    Modifier.fillMaxSize()
+                                                },
+                                                contentAlignment = Alignment.BottomCenter
+                                            ) {
+                                                SettingsGroupList(
+                                                    showLook = settingsTab != "function",
+                                                    showFunction = settingsTab != "display",
+                                                    lookGroups = lookGroups,
+                                                    functionGroups = functionGroups,
+                                                    onOpenGroup = { id ->
+                                                        settingsGroup = id
+                                                        expandedSetting = null
+                                                        view = "settings-sub"
+                                                    },
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -2436,6 +2507,9 @@ fun LightOSApp() {
                                         "Mode Tidur / Malam" to if (nightMode) "Aktif" else "Mati",
                                         "Mode Malam Otomatis" to if (autoNight) "22:00–06:00" else "Mati",
                                         "Jadwal Profil Otomatis" to if (autoProfile) "06:00 / 18:00" else "Mati",
+                                        "Alarm" to if (alarmHour < 0) "Mati"
+                                            else "${alarmHour.toString().padStart(2, '0')}:${alarmMinute.toString().padStart(2, '0')}" +
+                                                if (alarmDaily) " harian" else "",
                                         "Mode Satu Tangan" to if (oneHand) "Aktif" else "Mati",
                                         "Profil via Wi-Fi" to if (wifiTrigger.isBlank()) "Belum aktif"
                                             else wifiTriggerText() + if (wifiNow.isBlank()) "" else " · $wifiNow",
@@ -2645,6 +2719,7 @@ fun LightOSApp() {
                                                     expandedSetting = null
                                                     view = "sleep"
                                                 }
+                                                "Alarm" -> view = "alarm"
                                                 "Mode Satu Tangan" -> {
                                                     oneHand = !oneHand
                                                     scope.launch { store.saveOneHand(oneHand) }
@@ -3147,7 +3222,16 @@ fun LightOSApp() {
                                         "$sisa mnt"
                                     } else "Mati",
                                     "Cadangan" to lastBackupText(),
-                                    "Satu Tangan" to if (oneHand) "Aktif" else "Mati"
+                                    "Satu Tangan" to if (oneHand) "Aktif" else "Mati",
+                                    "Terpakai Hari Ini" to run {
+                                        val top = topAppsToday(context, 3)
+                                        if (top.isEmpty()) "—"
+                                        else top.joinToString(" · ") { (pkg, menit) ->
+                                            val nama = installedApps.firstOrNull { it.packageName == pkg }?.name
+                                                ?: pkg.substringAfterLast('.')
+                                            "$nama ${menit}m"
+                                        }
+                                    }
                                 )
                                 LazyColumn(modifier = Modifier.fillMaxSize()) {
                                     item {
@@ -4269,6 +4353,27 @@ private fun loadInstalledApps(context: Context): List<AppEntry> {
         .sortedBy { it.name.lowercase(Locale("id", "ID")) }
 }
 
+/** Getar berbeda: alarm (pola panjang) vs pengingat (satu ketuk pendek). */
+private fun vibratePattern(context: Context, alarm: Boolean) {
+    runCatching {
+        val vib = if (android.os.Build.VERSION.SDK_INT >= 31) {
+            val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE)
+                as android.os.VibratorManager
+            vm.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Context.VIBRATOR_SERVICE) as android.os.Vibrator
+        }
+        val pattern = if (alarm) longArrayOf(0, 140, 90, 140, 90, 380) else longArrayOf(0, 45)
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            vib.vibrate(android.os.VibrationEffect.createWaveform(pattern, -1))
+        } else {
+            @Suppress("DEPRECATION")
+            vib.vibrate(pattern, -1)
+        }
+    }
+}
+
 /** Notifikasi pengingat sederhana; diabaikan bila izin notifikasi belum ada. */
 private fun postReminderNotification(context: Context, text: String) {
     runCatching {
@@ -4650,6 +4755,7 @@ private val SettingsIndex: List<Pair<String, String>> = listOf(
     "Mode Malam Otomatis" to "display",
     "Buka Panel Cepat" to "display",
     "Jadwal Profil Otomatis" to "display",
+    "Alarm" to "display",
     "Mode Satu Tangan" to "display",
     "Profil via Wi-Fi" to "display",
     "Hapus Pemicu Wi-Fi" to "display",
@@ -5057,6 +5163,133 @@ private fun SettingsGroupList(
     }
 }
 
+/** Alarm: pilih jam (0–23) dan menit (00/15/30/45), bisa diulang harian. */
+@Composable
+private fun AlarmScreen(
+    hour: Int,
+    minute: Int,
+    daily: Boolean,
+    onHour: (Int) -> Unit,
+    onMinute: (Int) -> Unit,
+    onDaily: (Boolean) -> Unit,
+    onOff: () -> Unit,
+    onHome: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "ALARM",
+                color = LpColors.Dim,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 1.sp
+            )
+            Text(
+                "BERANDA",
+                color = LpColors.Dim,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier
+                    .clickable { onHome() }
+                    .padding(6.dp)
+            )
+        }
+        Text(
+            text = if (hour < 0) "--:--" else String.format(
+                Locale.US, "%02d:%02d", hour, minute
+            ),
+            color = if (hour < 0) LpColors.Dim else LpColors.White,
+            fontSize = 42.sp,
+            fontWeight = FontWeight.Light,
+            fontFamily = FontFamily.Monospace,
+            letterSpacing = (-1).sp,
+            modifier = Modifier.padding(start = 14.dp, bottom = 8.dp)
+        )
+        Text(
+            "JAM",
+            color = LpColors.Dim,
+            fontSize = 9.sp,
+            fontFamily = FontFamily.Monospace,
+            letterSpacing = 1.sp,
+            modifier = Modifier.padding(start = 14.dp, bottom = 4.dp)
+        )
+        (0 until 24 step 6).forEach { start ->
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
+                (start until start + 6).forEach { h ->
+                    val on = h == hour
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(2.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(if (on) Color(0xFF171717) else Color.Transparent)
+                            .border(1.dp, if (on) Color(0xFF3A3A3D) else Color(0xFF1E1E20), RoundedCornerShape(5.dp))
+                            .clickable { onHour(h) }
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            h.toString().padStart(2, '0'),
+                            color = if (on) LpColors.White else Color(0xFF8A8A88),
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                }
+            }
+        }
+        Text(
+            "MENIT",
+            color = LpColors.Dim,
+            fontSize = 9.sp,
+            fontFamily = FontFamily.Monospace,
+            letterSpacing = 1.sp,
+            modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 4.dp)
+        )
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
+            listOf(0, 15, 30, 45).forEach { m ->
+                val on = m == minute
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(2.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(if (on) Color(0xFF171717) else Color.Transparent)
+                        .border(1.dp, if (on) Color(0xFF3A3A3D) else Color(0xFF1E1E20), RoundedCornerShape(5.dp))
+                        .clickable { onMinute(m) }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        m.toString().padStart(2, '0'),
+                        color = if (on) LpColors.White else Color(0xFF8A8A88),
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            MonoButton(if (daily) "Ulangi Harian: Ya" else "Ulangi Harian: Tidak", filled = daily,
+                modifier = Modifier.weight(1f)) { onDaily(!daily) }
+            if (hour >= 0) {
+                MonoButton("Matikan", filled = false) { onOff() }
+            }
+        }
+    }
+}
+
 /** Notifikasi masuk: satu baris per app, teks saja, ketuk untuk membuka app-nya. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -5177,8 +5410,12 @@ private fun SleepScreen(
     now: Calendar,
     battery: Int,
     reminderAt: Long,
+    alarmHour: Int,
+    alarmMinute: Int,
+    alarmDaily: Boolean,
     onSetReminder: (Int) -> Unit,
     onClearReminder: () -> Unit,
+    onEditAlarm: () -> Unit,
     onExit: () -> Unit
 ) {
     val hh = String.format(Locale.US, "%02d", now.get(Calendar.HOUR_OF_DAY))
@@ -5222,6 +5459,18 @@ private fun SleepScreen(
                 color = LpColors.Dim,
                 fontSize = 10.sp,
                 fontFamily = FontFamily.Monospace
+            )
+            Text(
+                if (alarmHour < 0) "ATUR ALARM"
+                else "ALARM ${alarmHour.toString().padStart(2, '0')}:${alarmMinute.toString().padStart(2, '0')}" +
+                    if (alarmDaily) " · HARIAN" else "",
+                color = if (alarmHour < 0) Color(0xFF4F4F4D) else LpColors.Gray,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 0.8.sp,
+                modifier = Modifier
+                    .clickable { onEditAlarm() }
+                    .padding(top = 8.dp)
             )
             if (reminderAt > now.timeInMillis) {
                 val sisa = ((reminderAt - now.timeInMillis) / 60_000L).toInt() + 1

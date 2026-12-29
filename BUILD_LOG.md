@@ -1,5 +1,12 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Progres Terbaru (Alarm harian, pemakaian per aplikasi, pengaturan satu tangan, getar berbeda)
+- **Alarm sesungguhnya:** layar `Alarm` (dibuka dari `Tampilan → Alarm`, atau dari Layar Tidur → `ATUR ALARM`). Pilih jam dari grid 24 tombol (00–23), menit dari `00/15/30/45`, dan `Ulangi Harian: Ya/Tidak`. Tersimpan di `alarm_hour` / `alarm_minute` / `alarm_daily`. Saat waktunya tiba: HUD `ALARM`, getar pola panjang, notifikasi kanal `lightos_reminder`; sekali pakai langsung mati sendiri. Anti-ulang memakai kunci tanggal-jam-menit.
+- **Pemakaian per aplikasi hari ini:** `DeviceStats.topAppsToday()` membaca `UsageStatsManager` (hari ini, >1 menit) dan baris `Terpakai Hari Ini` di Diagnostik menampilkan 3 teratas dengan nama app + menit.
+- **Pengaturan ikut mode satu tangan:** daftar grup di layar Pengaturan menempel ke bawah (62% tinggi layar) saat `Mode Satu Tangan` aktif, jadi semua target sentuh tetap di jangkauan jempol.
+- **Getar berbeda:** alarm `[0,140,90,140,90,380]` vs pengingat `[0,45]`, masing-masing juga memicu HUD-nya sendiri. Izin `POST_NOTIFICATIONS` sudah ada di manifest untuk notifikasi pengingat/alarm.
+- **Pratinjau ikut:** layar Alarm, baris alarm di Layar Tidur, baris `Alarm` di pengaturan, daftar pengaturan rata bawah saat satu tangan, dan getar alarm/pengingat.
+
 ## Progres Terbaru (Mode satu tangan, kata cari terakhir, pengingat di Layar Tidur, diagnostik)
 - **Mode Satu Tangan** (`Tampilan → Mode Satu Tangan`): blok jam/tanggal/agenda di atas disembunyikan, diganti **jam ringkas 22sp** yang menempel tepat di atas bar bawah; roda knob dipaksa ke posisi bawah; label bar bawah naik 11sp→13sp. Semua yang perlu dijangkau berada di separuh bawah layar.
 - **Kata cari terakhir** disimpan di pref `last_search` setiap kali sebuah hasil pencarian diketuk, lalu muncul sebagai chip pertama di baris saran (tidak diduplikasi bila sudah termasuk saran bawaan).

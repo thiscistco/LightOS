@@ -64,7 +64,10 @@ data class LightOsPrefs(
     val wifiTrigger: String = "",
     val oneHand: Boolean = false,
     val lastSearch: String = "",
-    val reminderAt: Long = 0L
+    val reminderAt: Long = 0L,
+    val alarmHour: Int = -1,
+    val alarmMinute: Int = 0,
+    val alarmDaily: Boolean = true
 )
 
 class LightOsStore(private val context: Context) {
@@ -115,6 +118,9 @@ class LightOsStore(private val context: Context) {
         val ONE_HAND = booleanPreferencesKey("one_hand")
         val LAST_SEARCH = stringPreferencesKey("last_search")
         val REMINDER_AT = longPreferencesKey("reminder_at")
+        val ALARM_HOUR = intPreferencesKey("alarm_hour")
+        val ALARM_MINUTE = intPreferencesKey("alarm_minute")
+        val ALARM_DAILY = booleanPreferencesKey("alarm_daily")
     }
 
     val prefsFlow: Flow<LightOsPrefs> = context.lightOsDataStore.data.map { p ->
@@ -168,7 +174,10 @@ class LightOsStore(private val context: Context) {
             wifiTrigger = p[Keys.WIFI_TRIGGER] ?: "",
             oneHand = p[Keys.ONE_HAND] ?: false,
             lastSearch = p[Keys.LAST_SEARCH] ?: "",
-            reminderAt = p[Keys.REMINDER_AT] ?: 0L
+            reminderAt = p[Keys.REMINDER_AT] ?: 0L,
+            alarmHour = p[Keys.ALARM_HOUR] ?: -1,
+            alarmMinute = p[Keys.ALARM_MINUTE] ?: 0,
+            alarmDaily = p[Keys.ALARM_DAILY] ?: true
         )
     }
 
@@ -286,6 +295,14 @@ class LightOsStore(private val context: Context) {
 
     suspend fun saveLastSearch(text: String) {
         context.lightOsDataStore.edit { it[Keys.LAST_SEARCH] = text }
+    }
+
+    suspend fun saveAlarm(hour: Int, minute: Int, daily: Boolean) {
+        context.lightOsDataStore.edit {
+            it[Keys.ALARM_HOUR] = hour
+            it[Keys.ALARM_MINUTE] = minute
+            it[Keys.ALARM_DAILY] = daily
+        }
     }
 
     suspend fun saveReminderAt(at: Long) {
