@@ -1,5 +1,10 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Progres Terbaru (Label folder: komposabel khusus)
+- Beranda tidak lagi memakai `ListRow` untuk folder, melainkan **`FolderRow`**: satu `Row` dengan `Text` nama (19sp, putih murni, `weight(1f)` + ellipsis), dot, lalu jumlah aplikasi. Tidak ada letter-spacing negatif, tidak ada tinggi tetap — tahan terhadap `fontScale` XOS.
+- `HomeLayout.safeName()`: nama folder yang kosong **atau hanya berisi satu glyph** (`✉`, `▤`, …) otomatis tampil sebagai `Folder N`, jadi mustahil muncul baris tanpa label.
+- Diagnostik menampilkan **Skala Font** dan nama folder apa adanya (`∅` bila kosong).
+
 ## Progres Terbaru (Dua pintasan bawah bisa diganti + label 11sp)
 - `Pengaturan → Gestur & Tata Letak` kini punya **`Pintasan Kiri (bawah)`** dan **`Pintasan Kanan (bawah)`**. Ketuk untuk bergilir: Catatan → Kalk → Timer → Semua → Fokus → Kunci → Setelan. Tersimpan di `bottom_left` / `bottom_right`.
 - `CATATAN` / `SEMUA` di bar bawah naik ukuran ke **11sp** (tracking 0.5sp) agar terbaca saat jempol menutupi layar.
