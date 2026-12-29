@@ -73,7 +73,8 @@ data class LightOsPrefs(
     val dndSchedule: Boolean = false,
     val quietHoursRaw: String = "",
     val folderSort: String = "self",
-    val folderOrderRaw: String = ""
+    val folderOrderRaw: String = "",
+    val allOrderRaw: String = ""
 )
 
 class LightOsStore(private val context: Context) {
@@ -133,6 +134,7 @@ class LightOsStore(private val context: Context) {
         val QUIET_HOURS = stringPreferencesKey("quiet_hours")
         val FOLDER_SORT = stringPreferencesKey("folder_sort")
         val FOLDER_ORDER = stringPreferencesKey("folder_order")
+        val ALL_ORDER = stringPreferencesKey("all_order")
     }
 
     val prefsFlow: Flow<LightOsPrefs> = context.lightOsDataStore.data.map { p ->
@@ -195,7 +197,8 @@ class LightOsStore(private val context: Context) {
             dndSchedule = p[Keys.DND_SCHEDULE] ?: false,
             quietHoursRaw = p[Keys.QUIET_HOURS] ?: "",
             folderSort = p[Keys.FOLDER_SORT] ?: "self",
-            folderOrderRaw = p[Keys.FOLDER_ORDER] ?: ""
+            folderOrderRaw = p[Keys.FOLDER_ORDER] ?: "",
+            allOrderRaw = p[Keys.ALL_ORDER] ?: ""
         )
     }
 
@@ -321,6 +324,10 @@ class LightOsStore(private val context: Context) {
 
     suspend fun saveUsageLimits(raw: String) {
         context.lightOsDataStore.edit { it[Keys.USAGE_LIMITS] = raw }
+    }
+
+    suspend fun saveAllOrder(raw: String) {
+        context.lightOsDataStore.edit { it[Keys.ALL_ORDER] = raw }
     }
 
     suspend fun saveFolderOrder(raw: String) {

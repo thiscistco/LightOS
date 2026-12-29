@@ -253,6 +253,8 @@ fun LightOSApp() {
     var folderSort by remember { mutableStateOf("self") }
     var folderOrder by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var reorderMode by remember { mutableStateOf(false) }
+    var allOrder by remember { mutableStateOf<List<String>>(emptyList()) }
+    var allReorder by remember { mutableStateOf(false) }
     var settingsTab by remember { mutableStateOf("all") } // all | display | function
     var shortcutSlot by remember { mutableIntStateOf(0) }
     var undoFolder by remember { mutableStateOf<FolderDef?>(null) }
@@ -406,6 +408,7 @@ fun LightOSApp() {
         quietHours = LightOsStore.decodeMap(saved.quietHoursRaw)
         folderSort = saved.folderSort
         folderOrder = LightOsStore.decodeMap(saved.folderOrderRaw)
+        allOrder = saved.allOrderRaw.split(',').map { it.trim() }.filter { it.isNotBlank() }
         setupDone = saved.setupDone
         if (!saved.setupDone) view = "setup"
         notifAccessOn = NotificationManagerCompat
@@ -509,6 +512,7 @@ fun LightOSApp() {
 
     fun goHome() {
         reorderMode = false
+        allReorder = false
         view = "home"
         currentFolder = null
         selectedIndex = 0
@@ -836,6 +840,18 @@ fun LightOSApp() {
 
     // Kunci stabil untuk urutan isi folder (paket, atau nama untuk alat bawaan)
     fun appKey(entry: AppEntry): String = entry.packageName.ifBlank { entry.name }
+
+    // Pindahkan app di daftar Semua Aplikasi, lalu simpan urutannya
+    fun moveAllApp(apps: List<AppEntry>, from: Int, to: Int) {
+        if (apps.isEmpty()) return
+        val keys = apps.map { appKey(it) }.toMutableList()
+        if (from !in keys.indices || to !in keys.indices || from == to) return
+        val moved = keys.removeAt(from)
+        keys.add(to, moved)
+        allOrder = keys
+        scope.launch { store.saveAllOrder(keys.joinToString(",")) }
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
 
     // Pindahkan satu app ke posisi lain, lalu simpan urutan folder itu
     fun moveFolderAppTo(folderId: String, apps: List<AppEntry>, from: Int, to: Int) {
@@ -1892,12 +1908,20 @@ fun LightOSApp() {
                                 }
                             }
                             "all" -> {
-                                val filtered = installedApps
+                                val visibleApps = installedApps
                                     .filter { !hiddenPackages.contains(it.packageName) }
                                     .map { decorateApp(it) }
+                                val orderedApps = if (allOrder.isEmpty()) {
+                                    visibleApps
+                                } else {
+                                    val byKey = visibleApps.associateBy { appKey(it) }
+                                    allOrder.mapNotNull { byKey[it] } +
+                                        visibleApps.filter { appKey(it) !in allOrder }
+                                }
+                                val filtered = orderedApps
                                     .filter { it.name.contains(searchQuery, ignoreCase = true) }
                                 Column {
-                                    BasicTextField(
+                                    if (!allReorder) BasicTextField(
                                         value = searchQuery,
                                         onValueChange = {
                                             searchQuery = it
@@ -1917,23 +1941,124 @@ fun LightOSApp() {
                                             inner()
                                         }
                                     )
-                                    Spacer(Modifier.height(8.dp))
+                                    if (!allReorder) Spacer(Modifier.height(8.dp))
+                                    if (allReorder) Text(
+                                        text = "Tahan lalu seret untuk menggeser, atau pakai ▲ ▼",
+                                        color = LpColors.Dim,
+                                        fontSize = 9.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
                                     LazyColumn {
-                                        itemsIndexed(filtered) { idx, app ->
-                                            ListRow(
-                                                label = app.name,
-                                                sub = app.note,
-                                                selected = idx == selectedIndex,
-                                                fontSize = 17,
-                                                onClick = { openEntry(app) },
-                                                onLongClick = {
-                                                    selectedAppForMenu = app
-                                                    renameDraft = app.name
-                                                    showRenameInput = false
-                                                    showFolderPicker = false
-                                                    view = "app-menu"
+                                        itemsIndexed(filtered, key = { _, app -> appKey(app) }) { idx, app ->
+                                            if (allReorder) {
+                                                val dragging = dragAppIdx == idx
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .offset {
+                                                            IntOffset(
+                                                                0,
+                                                                if (dragging) dragAppOffsetY.roundToInt() else 0
+                                                            )
+                                                        }
+                                                        .zIndex(if (dragging) 2f else 0f)
+                                                        .clip(RoundedCornerShape(6.dp))
+                                                        .background(if (dragging) Color(0xFF16161A) else Color.Transparent)
+                                                        .drawBehind {
+                                                            if (dragAppIdx >= 0 && dragAppTarget == idx) {
+                                                                drawLine(
+                                                                    color = Color(0xFFF5F5F3).copy(alpha = 0.9f),
+                                                                    start = Offset(0f, 0f),
+                                                                    end = Offset(size.width, 0f),
+                                                                    strokeWidth = 1.dp.toPx()
+                                                                )
+                                                            }
+                                                        }
+                                                        .pointerInput(filtered.map { appKey(it) }) {
+                                                            val rowPx = 44.dp.toPx()
+                                                            detectDragGesturesAfterLongPress(
+                                                                onDragStart = {
+                                                                    dragAppIdx = idx
+                                                                    dragAppTarget = idx
+                                                                    dragAppOffsetY = 0f
+                                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                                },
+                                                                onDrag = { change, amount ->
+                                                                    change.consume()
+                                                                    dragAppOffsetY += amount.y
+                                                                    val target = (idx + (dragAppOffsetY / rowPx).roundToInt())
+                                                                        .coerceIn(0, (filtered.size - 1).coerceAtLeast(0))
+                                                                    if (target != dragAppTarget) {
+                                                                        dragAppTarget = target
+                                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                    }
+                                                                },
+                                                                onDragEnd = {
+                                                                    val from = dragAppIdx
+                                                                    val target = dragAppTarget
+                                                                    dragAppIdx = -1
+                                                                    dragAppTarget = -1
+                                                                    dragAppOffsetY = 0f
+                                                                    if (from >= 0 && target >= 0 && target != from) {
+                                                                        moveAllApp(filtered, from, target)
+                                                                    }
+                                                                },
+                                                                onDragCancel = {
+                                                                    dragAppIdx = -1
+                                                                    dragAppTarget = -1
+                                                                    dragAppOffsetY = 0f
+                                                                }
+                                                            )
+                                                        }
+                                                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(
+                                                        text = app.name,
+                                                        color = LpColors.White,
+                                                        fontSize = 17.sp,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                    Text(
+                                                        "▲",
+                                                        color = if (idx == 0) Color(0xFF2A2A2D) else LpColors.Gray,
+                                                        fontSize = 15.sp,
+                                                        modifier = Modifier
+                                                            .clickable(enabled = idx > 0) {
+                                                                moveAllApp(filtered, idx, idx - 1)
+                                                            }
+                                                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                                                    )
+                                                    Text(
+                                                        "▼",
+                                                        color = if (idx == filtered.lastIndex) Color(0xFF2A2A2D) else LpColors.Gray,
+                                                        fontSize = 15.sp,
+                                                        modifier = Modifier
+                                                            .clickable(enabled = idx < filtered.lastIndex) {
+                                                                moveAllApp(filtered, idx, idx + 1)
+                                                            }
+                                                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                                                    )
                                                 }
-                                            )
+                                            } else {
+                                                ListRow(
+                                                    label = app.name,
+                                                    sub = app.note,
+                                                    selected = idx == selectedIndex,
+                                                    fontSize = 17,
+                                                    onClick = { openEntry(app) },
+                                                    onLongClick = {
+                                                        selectedAppForMenu = app
+                                                        renameDraft = app.name
+                                                        showRenameInput = false
+                                                        showFolderPicker = false
+                                                        view = "app-menu"
+                                                    }
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -3991,6 +4116,7 @@ fun LightOSApp() {
                                 "folder-edit" -> "PILIH APP"
                                 "folder-pick" -> "SELESAI"
                                 "folder" -> if (reorderMode) "SELESAI" else "URUTKAN"
+                                "all" -> if (allReorder) "SELESAI" else "URUTKAN"
                                 "folder-add" -> "SELESAI"
                                 "calc" -> "HAPUS"
                                 "timer" -> "RESET"
@@ -4016,6 +4142,10 @@ fun LightOSApp() {
                                             }
                                             reorderMode = true
                                         }
+                                    }
+                                    "all" -> {
+                                        allReorder = !allReorder
+                                        searchQuery = ""
                                     }
                                     "folder-add" -> view = "folder"
                                     "calc" -> calcVal = "0"

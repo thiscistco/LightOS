@@ -83,7 +83,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VERSION="0.2.0"
+          VERSION="0.2.1"
           TAG="v$VERSION-${{ github.run_number }}"
           cp android/app/build/outputs/apk/release/app-release.apk "LightOS-v$VERSION-release.apk"
           gh release create "$TAG" "LightOS-v$VERSION-release.apk" \
@@ -97,10 +97,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VERSION="0.2.0"
+          VERSION="0.2.1"
           TAG="v$VERSION"
           cat > /tmp/notes.md <<'EOF'
-          Rilis stabil LightOS 0.2.0.
+          Rilis stabil LightOS.
 
           Isi utama:
           - Beranda dan isi folder menempel bawah, jarak baris rapat seperti versi awal.

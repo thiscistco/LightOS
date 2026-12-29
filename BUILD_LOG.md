@@ -1,5 +1,11 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Fitur (urutan Semua Aplikasi) + percobaan ukuran APK 0.2.1
+- **Mode `URUTKAN` di Semua Aplikasi:** tombol kanan bawah di daftar Semua Aplikasi kini `URUTKAN` / `SELESAI`. Masuk mode ini, kotak cari disembunyikan, tiap baris bisa **ditahan lalu diseret** (garis putih penanda tujuan, getar tiap lewat satu baris) atau digeser dengan `▲ ▼`. Urutan disimpan di pref `all_order` dan dipakai setiap kali daftar dibuka; app yang belum ada di daftar tersimpan diletakkan di akhir, jadi app baru tidak merusak urutan.
+- **Versi naik ke `0.2.1`** (`versionName` + `VERSION` di workflow): tag harian `v0.2.1-<nomor run>`, aset `LightOS-v0.2.1-release.apk`. Rilis stabil `v0.2.0` tetap ada sebagai jalan pulang.
+- **Percobaan R8/minify:** `isMinifyEnabled = true`, `isShrinkResources = true`, plus `android/app/proguard-rules.pro` baru. Komponen yang dipanggil sistem lewat manifest (MainActivity, keyboard, notif listener, aksesibilitas, admin perangkat) di-`keep`, begitu juga `kotlin.Metadata`, Parcelable, dan runtime Compose; sisanya dipangkas. Tujuannya menurunkan APK 20,3 MB lebih jauh tanpa mengubah perilaku. Kalau ada layar yang aneh setelah update, pasang lagi `v0.2.0`.
+- **Pratinjau ikut:** tombol `Urutkan/Selesai` di daftar Semua Aplikasi + seret baris dan `▲ ▼`.
+
 ## Fase 5 — ukuran APK & rilis stabil
 - **APK turun 43,0 MB → 20,3 MB** (build `v0.2.0-68`, tanpa minify — R8 sengaja belum dinyalakan agar tidak ada risiko crash yang tak bisa diuji di perangkat): dependensi `androidx.compose.material:material-icons-extended` dilepas (paket ikon itu sendiri puluhan MB dan tanpa minify ikut terbawa penuh). Enam ikon yang dipakai diganti label teks sesuai arah desain LightOS: `☾` mode tidur, `≡` navigasi, `♪` volume, `☀` cahaya, `⚙` pengaturan, `ABC` tombol ketik.
 - **Izin:** `android.permission.FLASHLIGHT` dibuang dari manifest (bukan izin Android yang sah); semua izin lain terpakai oleh fitur yang benar-benar ada (`CAMERA` untuk obor, `READ_SMS`, `READ_CALENDAR`, `ACCESS_FINE_LOCATION` untuk Wi-Fi, `RECORD_AUDIO` untuk suara, `WRITE_SETTINGS` untuk kecerahan, `ACCESS_NOTIFICATION_POLICY` untuk Jangan Ganggu, `PACKAGE_USAGE_STATS` untuk pemakaian, `VIBRATE` untuk getar, `POST_NOTIFICATIONS`).

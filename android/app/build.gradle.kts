@@ -26,7 +26,7 @@ android {
         minSdk = 28
         targetSdk = 35
         versionCode = buildNumber ?: 20
-        versionName = "0.2.0"
+        versionName = "0.2.1"
     }
 
     signingConfigs {
@@ -42,7 +42,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             signingConfig = if (hasFixedKeystore) {
                 signingConfigs.getByName("release")
             } else {

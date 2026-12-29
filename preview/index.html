@@ -1490,6 +1490,8 @@
       folderSort: 'self',
       folderOrder: {},
       reorderMode: false,
+      allOrder: [],
+      allReorder: false,
       quietEditing: null,
       blockedReason: '',
       week: [['SEN 23', 96], ['SEL 24', 74], ['RAB 25', 132], ['KAM 26', 88], ['JUM 27', 61], ['SAB 28', 45], ['MIN 29', 112]],
@@ -1592,6 +1594,7 @@
 
     function goHome() {
       state.reorderMode = false;
+      state.allReorder = false;
       clearInterval(state.pauseInterval);
       state.view = 'home';
       state.currentFolder = null;
@@ -2113,8 +2116,9 @@
 
       else if (state.view === 'all') {
         leftActionBtn.textContent = '← Beranda';
-        rightActionBtn.textContent = 'Pengaturan';
+        rightActionBtn.textContent = state.allReorder ? 'Selesai' : 'Urutkan';
 
+        if (!state.allReorder) {
         const input = document.createElement('input');
         input.className = 'search-input';
         input.placeholder = 'Cari aplikasi...';
@@ -2130,18 +2134,68 @@
           }
         };
         viewArea.appendChild(input);
+        }
 
-        const filtered = allAppsList.filter(a =>
+        // urutan sendiri untuk Semua Aplikasi
+        let base = allAppsList.slice();
+        if (state.allOrder.length) {
+          base.sort((x, y) => {
+            const ix = state.allOrder.indexOf(x.name);
+            const iy = state.allOrder.indexOf(y.name);
+            return (ix < 0 ? 9999 : ix) - (iy < 0 ? 9999 : iy);
+          });
+        }
+        const filtered = base.filter(a =>
           a.name.toLowerCase().includes(state.searchQuery.toLowerCase())
         );
+
+        if (state.allReorder) {
+          const hint = document.createElement('div');
+          hint.className = 'sub';
+          hint.style.cssText = 'padding:2px 10px 6px;font-size:10px;color:#4f4f4d;';
+          hint.textContent = 'Seret baris (atau ▲ ▼) untuk menggeser';
+          viewArea.appendChild(hint);
+        }
+
         const list = document.createElement('div');
         list.className = 'text-list';
         filtered.forEach((a, idx) => {
           const btn = document.createElement('button');
           btn.className = 'list-item dimmed' + (idx === state.selectedIndex ? ' selected' : '');
           btn.style.fontSize = '17px';
-          btn.innerHTML = `<span>${a.name}</span><span class="sub">${a.note}</span>`;
-          btn.onclick = () => openItem(a);
+          if (state.allReorder) {
+            btn.draggable = true;
+            btn.onDragStart = (e) => { e.dataTransfer.setData('text/plain', String(idx)); };
+            btn.onDragOver = (e) => { e.preventDefault(); btn.style.borderTop = '1px solid #f5f5f3'; };
+            btn.onDragLeave = () => { btn.style.borderTop = ''; };
+            btn.onDrop = (e) => {
+              e.preventDefault();
+              btn.style.borderTop = '';
+              const from = parseInt(e.dataTransfer.getData('text/plain'), 10);
+              if (isNaN(from) || from === idx) return;
+              const keys = filtered.map(x => x.name);
+              const moved = keys.splice(from, 1)[0];
+              keys.splice(idx, 0, moved);
+              state.allOrder = keys;
+              render();
+            };
+            btn.innerHTML = `<span>${a.name}</span><span style="display:flex;gap:12px;"><span data-move="-1" style="cursor:pointer;color:${idx === 0 ? '#2a2a2d' : '#8a8a88'}">▲</span><span data-move="1" style="cursor:pointer;color:${idx === filtered.length - 1 ? '#2a2a2d' : '#8a8a88'}">▼</span></span>`;
+            btn.querySelectorAll('[data-move]').forEach(el => {
+              el.onclick = (ev) => {
+                ev.stopPropagation();
+                const delta = parseInt(el.dataset.move, 10);
+                const target = idx + delta;
+                if (target < 0 || target >= filtered.length) return;
+                const keys = filtered.map(x => x.name);
+                [keys[idx], keys[target]] = [keys[target], keys[idx]];
+                state.allOrder = keys;
+                render();
+              };
+            });
+          } else {
+            btn.innerHTML = `<span>${a.name}</span><span class="sub">${a.note}</span>`;
+            btn.onclick = () => openItem(a);
+          }
           list.appendChild(btn);
         });
         viewArea.appendChild(list);
@@ -3169,6 +3223,12 @@
       }
     };
     rightActionBtn.onclick = () => {
+      if (state.view === 'all') {
+        state.allReorder = !state.allReorder;
+        state.searchQuery = '';
+        render();
+        return;
+      }
       if (state.view === 'folder') {
         if (state.reorderMode) {
           state.reorderMode = false;

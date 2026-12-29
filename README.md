@@ -2,7 +2,7 @@
 
 Launcher Android minimalis untuk layar kecil: hitam pekat, aksen putih, tipografi monospace, tanpa ikon.
 
-Versi: `0.2.0` — rilis stabil `v0.2.0`, build harian `v0.2.0-<n>` · APK ±20 MB
+Versi: `0.2.1` — rilis stabil `v0.2.0`, build harian `v0.2.1-<n>` · APK ±20 MB
 Unduh APK: https://github.com/thiscistco/LightOS/releases
 
 ## Yang sudah ada
@@ -41,5 +41,6 @@ Unduh APK: https://github.com/thiscistco/LightOS/releases
 ## Rencana
 
 - Fase 4 selesai (gelombang 1–3). Ditutup pada build `v0.2.0-<n>`.
+- `0.2.1`: urutan Semua Aplikasi (tahan & seret) + percobaan R8 untuk mengecilkan APK.
 - Fase 5 berjalan: ukuran APK sudah dipangkas 43 MB → 20 MB (ikon vektor dilepas, diganti label teks), izin dirapikan, dan `v0.2.0` ditandai stabil. Sisa: uji semua layar baru di perangkat (laporan, audit, jam tenang, batas, alarm) sebelum menambah fitur lagi.
 - Rilis stabil dibuat dengan menulis `[stable]` di pesan commit — workflow lalu membuat tag `v0.2.0` berisi APK terbaru.
