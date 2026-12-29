@@ -1,5 +1,12 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Progres Terbaru (Tahap A + B + C + Notifikasi/Screen Time)
+- **Dot notifikasi nyata:** `LightNotifService` (`NotificationListenerService`) → `NotifBus` (Compose state). Dot folder muncul hanya bila ada notifikasi aktif milik aplikasi di folder itu.
+- **Screen time nyata:** `DeviceStats.kt` (`UsageStatsManager`, total `totalTimeInForeground` hari ini) menggantikan `1j 20m` statis; diperbarui tiap menit, tampil `—` bila izin Usage Access belum ada.
+- **Aksi pintasan baru:** `Jeda Sadar` dan `Senter` (total 6 aksi).
+- **Jumlah slot pintasan:** 3 / 4 / 5, diatur di `Pengaturan → Gestur & Tata Letak → Jumlah Pintasan`.
+- **Drag & drop deterministik:** garis indikator putih menunjukkan posisi tujuan saat menyeret, getar tiap perubahan slot, dan folder mendarat tepat di garis tersebut.
+
 ## Progres Terbaru (Tahap A + B + C — Homescreen)
 - **Keystore tetap:** `android/keystore/lightos.jks` (dibuat sekali oleh workflow, di-commit otomatis) + `android/keystore.properties`. Sejak build ini, update APK berikutnya **tidak perlu uninstall** (sekali uninstall hanya untuk build ini).
 - **Pintasan 4 slot:** di bawah daftar folder. Ketuk = jalankan, tahan = atur. Sumber: Aksi (Kunci, Semua Aplikasi, Mode Malam, Pengaturan), Bawaan LightOS, Folder, atau aplikasi terpasang. Disimpan sebagai `shortcuts_v1`.

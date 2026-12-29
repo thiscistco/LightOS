@@ -67,8 +67,8 @@ jobs:
       - name: Bersihkan log error lama
         continue-on-error: true
         run: |
-          if [ -f build-error.log ] || [ -f android/build-error.log ]; then
-            git rm -q -f build-error.log android/build-error.log 2>/dev/null || true
+          if git ls-files --error-unmatch android/build-error.log >/dev/null 2>&1; then
+            git rm -q -f android/build-error.log
             git commit -m "ci: bersihkan log error build [skip ci]" || true
             git push origin "HEAD:${GITHUB_REF_NAME}" || true
           fi
