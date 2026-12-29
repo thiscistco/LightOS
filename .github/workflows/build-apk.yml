@@ -89,6 +89,7 @@ jobs:
           gh release create "$TAG" "LightOS-v$VERSION-release.apk" \
             --target "${{ github.sha }}" \
             --title "LightOS $TAG" \
+            --latest=false \
             --notes "Build otomatis LightOS $VERSION — Fase 4 selesai (Infinix GT 30 Pro)."
       # Rilis stabil: hanya saat pesan commit memuat [stable]. Tag tetap v$VERSION (tanpa nomor run),
       # asetnya APK yang baru dibangun, dan ditandai sebagai rilis terbaru.

@@ -4,6 +4,8 @@
 - **Mode `URUTKAN` di Semua Aplikasi:** tombol kanan bawah di daftar Semua Aplikasi kini `URUTKAN` / `SELESAI`. Masuk mode ini, kotak cari disembunyikan, tiap baris bisa **ditahan lalu diseret** (garis putih penanda tujuan, getar tiap lewat satu baris) atau digeser dengan `▲ ▼`. Urutan disimpan di pref `all_order` dan dipakai setiap kali daftar dibuka; app yang belum ada di daftar tersimpan diletakkan di akhir, jadi app baru tidak merusak urutan.
 - **Versi naik ke `0.2.1`** (`versionName` + `VERSION` di workflow): tag harian `v0.2.1-<nomor run>`, aset `LightOS-v0.2.1-release.apk`. Rilis stabil `v0.2.0` tetap ada sebagai jalan pulang.
 - **Percobaan R8/minify:** `isMinifyEnabled = true`, `isShrinkResources = true`, plus `android/app/proguard-rules.pro` baru. Komponen yang dipanggil sistem lewat manifest (MainActivity, keyboard, notif listener, aksesibilitas, admin perangkat) di-`keep`, begitu juga `kotlin.Metadata`, Parcelable, dan runtime Compose; sisanya dipangkas. Tujuannya menurunkan APK 20,3 MB lebih jauh tanpa mengubah perilaku. Kalau ada layar yang aneh setelah update, pasang lagi `v0.2.0`.
+- **Hasil percobaan R8:** APK **20,3 MB → 4,0 MB** (`v0.2.1-71`) — jauh di bawah perkiraan ±8–10 MB. Semua kelas `id.lightos.launcher.**` tetap utuh (kodenya kecil), yang dipangkas pustaka Compose/Material yang tak terpakai.
+- **Catatan rilis:** build harian memakai `--latest=false` supaya penanda "Latest" tetap di rilis stabil `v0.2.0`; rilis stabil dibuat hanya saat commit memuat `[stable]`.
 - **Pratinjau ikut:** tombol `Urutkan/Selesai` di daftar Semua Aplikasi + seret baris dan `▲ ▼`.
 
 ## Fase 5 — ukuran APK & rilis stabil

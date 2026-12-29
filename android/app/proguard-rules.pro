@@ -2,12 +2,10 @@
 # Tujuan: buang kode/resource yang tidak dipakai (mis. bagian Compose/Material yang tak pernah
 # dirender) tanpa mengorbankan kelas yang dipanggil Android lewat nama.
 
-# Komponen yang dipanggil sistem berdasarkan nama di AndroidManifest.
--keep class id.lightos.launcher.MainActivity { *; }
--keep class id.lightos.launcher.LightOsKeyboardService { *; }
--keep class id.lightos.launcher.LightNotifService { *; }
--keep class id.lightos.launcher.LightLockService { *; }
--keep class id.lightos.launcher.LightAdminReceiver { *; }
+# Semua kelas LightOS sendiri dipertahankan: kodenya kecil (±300 KB dex) dan banyak
+# komponennya dipanggil Android lewat nama (MainActivity, keyboard, listener notifikasi,
+# aksesibilitas, admin perangkat, ComponentName). Yang dipangkas adalah pustaka.
+-keep class id.lightos.launcher.** { *; }
 
 # Parcelable / anotasi / metadata yang dibaca framework atau pustaka.
 -keepclassmembers class * implements android.os.Parcelable {
