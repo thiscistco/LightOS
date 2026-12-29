@@ -1219,9 +1219,9 @@ fun LightOSApp() {
                                             }
                                         }
                                         itemsIndexed(folders) { idx, folder ->
-                                            ListRow(
-                                                label = folder.name.trim().ifBlank { "Folder ${idx + 1}" },
-                                                sub = "${folder.apps.size}",
+                                            FolderRow(
+                                                name = folder.name.trim().ifBlank { "Folder ${idx + 1}" },
+                                                count = folder.apps.size,
                                                 hasDot = showNotifDots && !focusActive && folder.apps.any { app ->
                                                     app.packageName.isNotEmpty() &&
                                                         (NotifBus.counts[app.packageName] ?: 0) > 0
@@ -2140,6 +2140,7 @@ fun LightOSApp() {
                                 ) == PackageManager.PERMISSION_GRANTED
                                 val rows = listOf(
                                     "Launcher Default" to if (isDefaultLauncher(context)) "OK" else "Belum",
+                                    "Skala Font" to "${context.resources.configuration.fontScale}",
                                     "Folder" to "${foldersDef.size}: " + foldersDef.joinToString(", ") {
                                         it.name.ifBlank { "∅" }
                                     }.take(60),
@@ -3028,6 +3029,51 @@ private fun jsonToStringMap(obj: JSONObject?): Map<String, String> {
         out[key] = obj.optString(key)
     }
     return out
+}
+
+@Composable
+private fun FolderRow(
+    name: String,
+    count: Int,
+    hasDot: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (selected) Color(0xFF171717) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = name,
+            color = Color(0xFFFFFFFF),
+            fontSize = 19.sp,
+            letterSpacing = 0.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = true)
+        )
+        if (hasDot) {
+            Box(
+                Modifier
+                    .padding(start = 8.dp)
+                    .size(5.dp)
+                    .background(Color.White, CircleShape)
+            )
+        }
+        Text(
+            text = count.toString(),
+            color = Color(0xFF6E6E6C),
+            fontSize = 11.sp,
+            fontFamily = FontFamily.Monospace,
+            maxLines = 1,
+            modifier = Modifier.padding(start = 10.dp)
+        )
+    }
 }
 
 @Composable
