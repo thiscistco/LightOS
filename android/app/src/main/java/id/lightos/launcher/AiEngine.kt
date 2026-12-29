@@ -40,7 +40,7 @@ class LocalAi private constructor(private var handle: Long) {
         }
     }
 
-    fun ask(prompt: String, maxTokens: Int = 160): String {
+    fun ask(prompt: String, maxTokens: Int = 96): String {
         if (handle == 0L) return ""
         return runCatching { AiEngine.nativeGenerate(handle, prompt, maxTokens, 0.7f) }.getOrDefault("")
     }

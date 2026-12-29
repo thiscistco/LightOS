@@ -7,6 +7,11 @@
 - **Layar `Model AI`:** baris `Mesin AI` menampilkan `Siap · arm64` / `Tidak tersedia di perangkat ini`, dan `Bongkar dari RAM` untuk melepas model tanpa menghapus berkas. Model dilepas otomatis saat layar dibuang (`DisposableEffect`).
 - **Versi naik ke `0.3.0`** (`versionName`, tag `v0.3.0-<run>`, aset `LightOS-v0.3.0-release.apk`). Rilis stabil tetap `v0.2.0`.
 - **Build:** workflow memasang NDK 26.1.10909125 + CMake 3.22.1 sebelum Gradle; APK tetap arm64 saja agar tidak membengkak.
+- **Terbukti masuk APK** (`v0.3.0-78`, dicatat otomatis ke `android/apk-info.log` setiap build):
+  `lib/arm64-v8a/liblightosai.so` berukuran 2.630.800 byte dan mengekspor
+  `Java_id_lightos_launcher_AiEngine_nativeLoad`, `…nativeGenerate`, `…nativeFree`.
+  APK naik 4,39 MB → 6,93 MB karena mesin ini; stub cadangan tetap ada bila sumber gagal diunduh.
+- **Batas jawaban 96 token** supaya jawaban pertama tidak terasa lama di HP menengah.
 - **Verifikasi lokal:** `lightos_ai.cpp` sudah lolos kompilasi (`g++ -fsyntax-only`) terhadap `llama.h` tag b3991 — nama API yang dipakai: `llama_load_model_from_file`, `llama_new_context_with_model`, `llama_tokenize`, `llama_batch_get_one`, `llama_decode`, `llama_sampler_*`, `llama_token_is_eog`, `llama_free_model`.
 
 ## Fitur (model AI bisa diunduh dari Pengaturan → AI)

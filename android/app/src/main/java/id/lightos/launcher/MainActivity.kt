@@ -1398,7 +1398,7 @@ fun LightOSApp() {
                     scope.launch {
                         val answer = withContext(Dispatchers.IO) {
                             val engine = localAi ?: LocalAi.open(modelFile.absolutePath, 4)?.also { localAi = it }
-                            engine?.ask(LocalPrompt.chat(cmd), 160)?.trim().orEmpty()
+                            engine?.ask(LocalPrompt.chat(cmd), 96)?.trim().orEmpty()
                         }
                         aiThinking = false
                         chatMessages[placeholder] = ChatMsg(
