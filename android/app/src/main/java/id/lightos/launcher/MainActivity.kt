@@ -2350,6 +2350,7 @@ fun LightOSApp() {
                             }
         }
     }
+    }
 
     // Layar-layar system dipisah ke lambda komposit sendiri (batas 64 KB per method)
     val contentSystem: @Composable () -> Unit = {
@@ -2869,7 +2870,6 @@ fun LightOSApp() {
                             else -> contentSystem()
                         }
                     }
-                        }
 
                     // Bottom thumb navigation bar inside active zone
                     Box(
