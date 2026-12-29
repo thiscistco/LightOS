@@ -226,6 +226,8 @@ fun LightOSApp() {
     var smsThreads by remember { mutableStateOf<List<SmsThread>>(emptyList()) }
     var smsLoaded by remember { mutableStateOf(false) }
     var smsDenied by remember { mutableStateOf(false) }
+    var unreadSms by remember { mutableIntStateOf(0) }
+    var importNote by remember { mutableStateOf("") }
     var sheetOpen by remember { mutableStateOf(false) }
     var sheetFraction by remember { mutableFloatStateOf(0.58f) }
     var gesturePanel by remember { mutableStateOf(true) }
@@ -646,6 +648,17 @@ fun LightOSApp() {
         }
     }
 
+    // Jumlah pesan belum dibaca diperbarui tiap menit, tanpa meminta izin
+    LaunchedEffect(Unit) {
+        while (true) {
+            val granted = ContextCompat.checkSelfPermission(
+                context, Manifest.permission.READ_SMS
+            ) == PackageManager.PERMISSION_GRANTED
+            unreadSms = if (granted) SmsBox.unreadCount(context) else 0
+            delay(60_000L)
+        }
+    }
+
     // Sorotan baris yang baru diubah hilang sendiri setelah 1,6 detik
     LaunchedEffect(lastChangedTick) {
         if (lastChangedTick > 0) {
@@ -666,6 +679,7 @@ fun LightOSApp() {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         smsThreads = if (granted) SmsBox.loadThreads(context) else emptyList()
+        unreadSms = if (granted) SmsBox.unreadCount(context) else 0
         smsLoaded = true
         smsDenied = !granted
     }
@@ -690,6 +704,7 @@ fun LightOSApp() {
                 ) == PackageManager.PERMISSION_GRANTED
                 if (granted) {
                     smsThreads = SmsBox.loadThreads(context)
+                    unreadSms = SmsBox.unreadCount(context)
                     smsLoaded = true
                     smsDenied = false
                 } else {
@@ -952,6 +967,11 @@ fun LightOSApp() {
                     torchOn = !torchOn
                     toggleTorch(context, torchOn)
                 }
+                "profile" -> {
+                    view = "home"
+                    sheetFraction = 0.58f
+                    sheetOpen = true
+                }
                 "settings" -> view = "settings"
             }
             "folder" -> {
@@ -1165,6 +1185,61 @@ fun LightOSApp() {
             )
         }
     }
+
+    // Ekspor/impor khusus profil tampilan (tanpa menyentuh setelan lain)
+    fun profilesJson(): String = runCatching {
+        val root = JSONObject()
+        root.put("app", "LightOS")
+        root.put("kind", "look-profiles")
+        root.put("autoProfile", autoProfile)
+        val arr = JSONArray()
+        LookProfiles.encode(customProfiles).lineSequence()
+            .filter { it.isNotBlank() }
+            .forEach { arr.put(it) }
+        root.put("profiles", arr)
+        root.toString(2)
+    }.getOrElse { "{}" }
+
+    fun shareProfiles() {
+        if (customProfiles.isEmpty()) {
+            markChanged("Bagikan Profil")
+            return
+        }
+        runCatching {
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "LightOS-profil.json")
+                putExtra(Intent.EXTRA_TEXT, profilesJson())
+            }
+            context.startActivity(
+                Intent.createChooser(send, "Bagikan profil tampilan")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
+    }
+
+    fun importProfilesFromClipboard(): String = runCatching {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        val raw = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+            ?: return "Papan klip kosong."
+        val root = JSONObject(raw)
+        val arr = root.optJSONArray("profiles") ?: return "JSON tidak berisi profil."
+        val lines = mutableListOf<String>()
+        for (i in 0 until arr.length()) lines.add(arr.optString(i))
+        val incoming = LookProfiles.decode(lines.joinToString("\n"))
+        if (incoming.isEmpty()) return "Tidak ada profil yang bisa dibaca."
+        val merged = customProfiles.toMutableList()
+        incoming.forEach { p ->
+            if (merged.none { it.id == p.id }) merged.add(p)
+        }
+        customProfiles = merged
+        autoProfile = root.optBoolean("autoProfile", autoProfile)
+        scope.launch {
+            store.saveLookProfiles(LookProfiles.encode(customProfiles))
+            store.saveAutoProfile(autoProfile)
+        }
+        "Profil ditambahkan: ${incoming.size}"
+    }.getOrElse { "Gagal: ${it.message ?: "format salah"}" }
 
     fun setAppLevel(pkg: String, level: Int) {
         distractPackages = if (level >= 1) distractPackages + pkg else distractPackages - pkg
@@ -1702,6 +1777,7 @@ fun LightOSApp() {
                             "sms" -> {
                                 SmsScreen(
                                     threads = smsThreads,
+                                    unread = unreadSms,
                                     denied = smsDenied,
                                     onOpen = { t ->
                                         runCatching {
@@ -2198,6 +2274,8 @@ fun LightOSApp() {
                                         "Mode Tidur / Malam" to if (nightMode) "Aktif" else "Mati",
                                         "Mode Malam Otomatis" to if (autoNight) "22:00–06:00" else "Mati",
                                         "Jadwal Profil Otomatis" to if (autoProfile) "06:00 / 18:00" else "Mati",
+                                        "Bagikan Profil" to "${customProfiles.size} profil",
+                                        "Impor Profil" to importNote.ifBlank { "Dari papan klip" },
                                         "Buka Panel Cepat" to "Setengah layar",
                                         "Kembalikan Tampilan Awal" to "Reset"
                                     )
@@ -2228,7 +2306,7 @@ fun LightOSApp() {
                                         "Jadikan Launcher Default" to if (isDefaultNow) "SUDAH" else "Belum",
                                         "LightOS Keyboard" to if (imeOn) "AKTIF" else "Belum",
                                         "Telepon" to "Papan angka",
-                                        "Pesan" to "Kotak masuk",
+                                        "Pesan" to if (unreadSms > 0) "$unreadSms belum dibaca" else "Kotak masuk",
                                         "Aplikasi Bawaan Sistem" to "Kelola"
                                     )
                                     else -> listOf(
@@ -2393,6 +2471,11 @@ fun LightOSApp() {
                                                     autoProfile = !autoProfile
                                                     scope.launch { store.saveAutoProfile(autoProfile) }
                                                 }
+                                                "Bagikan Profil" -> shareProfiles()
+                                                "Impor Profil" -> {
+                                                    importNote = importProfilesFromClipboard()
+                                                    markChanged("Impor Profil")
+                                                }
                                                 "Buka Panel Cepat" -> {
                                                     settingsQuery = ""
                                                     expandedSetting = null
@@ -2506,6 +2589,7 @@ fun LightOSApp() {
                                                     ) == PackageManager.PERMISSION_GRANTED
                                                     if (granted) {
                                                         smsThreads = SmsBox.loadThreads(context)
+                                                        unreadSms = SmsBox.unreadCount(context)
                                                         smsLoaded = true
                                                         smsDenied = false
                                                     } else {
@@ -4285,6 +4369,8 @@ private val SettingsIndex: List<Pair<String, String>> = listOf(
     "Mode Malam Otomatis" to "display",
     "Buka Panel Cepat" to "display",
     "Jadwal Profil Otomatis" to "display",
+    "Bagikan Profil" to "display",
+    "Impor Profil" to "display",
     "Kembalikan Tampilan Awal" to "display",
     "Pintasan Kiri (bawah)" to "gesture",
     "Pintasan Kanan (bawah)" to "gesture",
@@ -4774,6 +4860,7 @@ private fun PhoneScreen(
 @Composable
 private fun SmsScreen(
     threads: List<SmsThread>,
+    unread: Int,
     denied: Boolean,
     onOpen: (SmsThread) -> Unit,
     onRetry: () -> Unit,
@@ -4796,8 +4883,8 @@ private fun SmsScreen(
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "${threads.size}",
-                    color = LpColors.Dim,
+                    if (unread > 0) "${threads.size} · $unread baru" else "${threads.size}",
+                    color = if (unread > 0) LpColors.White else LpColors.Dim,
                     fontSize = 10.sp,
                     fontFamily = FontFamily.Monospace
                 )

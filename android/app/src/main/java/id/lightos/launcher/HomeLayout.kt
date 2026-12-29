@@ -29,6 +29,7 @@ object Shortcuts {
         "jeda" to "Jeda Sadar",
         "focus" to "Fokus 30 Menit",
         "torch" to "Senter",
+        "profile" to "Panel Profil",
         "settings" to "Pengaturan LightOS"
     )
 
@@ -82,6 +83,7 @@ object Shortcuts {
             "jeda" -> "◐"
             "focus" -> "◍"
             "torch" -> "✦"
+            "profile" -> "◧"
             else -> "⚙"
         }
         s.kind == "folder" -> "▤"

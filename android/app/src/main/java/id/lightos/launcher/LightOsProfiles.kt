@@ -107,4 +107,16 @@ object SmsBox {
         }
         return out.values.toList()
     }
+
+    /** Jumlah pesan masuk yang belum dibaca. Tanpa izin → 0. */
+    fun unreadCount(context: Context): Int = runCatching {
+        val cursor = context.contentResolver.query(
+            Uri.parse("content://sms/inbox"),
+            arrayOf("_id"),
+            "read = 0",
+            null,
+            null
+        ) ?: return 0
+        cursor.use { it.count }
+    }.getOrDefault(0)
 }

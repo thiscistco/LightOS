@@ -1,5 +1,11 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Progres Terbaru (Pesan belum dibaca, aksi Panel Profil, ekspor-impor profil)
+- **Pesan belum dibaca:** `SmsBox.unreadCount()` menghitung `content://sms/inbox` dengan `read = 0`; diperbarui tiap menit di latar (hanya bila izin `READ_SMS` sudah ada — tanpa izin tidak pernah meminta). Angkanya tampil di `Launcher & Bawaan → Pesan` (`3 belum dibaca`) dan di header layar Pesan (`12 · 3 baru`).
+- **Aksi `Panel Profil`:** aksi baru di pemilih pintasan bawah (label `PANEL PROFIL`, glyph `◧`) yang langsung membuka panel cepat setengah layar untuk ganti profil tanpa masuk Pengaturan.
+- **`Bagikan Profil` / `Impor Profil`** (grup Tampilan): berbagi hanya profil tampilan + status jadwal sebagai JSON (`kind: look-profiles`), dan mengimpor balik dari papan klip dengan menggabungkan profil yang belum ada (id sama dilewati). Setelan lain tidak tersentuh.
+- **Pratinjau ikut:** jumlah belum dibaca di baris Pesan dan header, tombol salin/tempel profil lewat `navigator.clipboard`.
+
 ## Progres Terbaru (Profil simpan-sendiri, jadwal 06/18, batal 10 detik, cari universal, telepon & pesan)
 - **Profil milik sendiri:** `Pengaturan → Tampilan → Profil Tampilan` kini menampilkan `Siang · Malam · Fokus · Profil 1 · Profil 2 · … · Simpan Profil Ini`. Pilih `Simpan Profil Ini` dan seluruh nilai desain saat itu (grill, posisi knob, daftar folder, jam, jarak baris, folder/layar, AI dock, mode malam) langsung disimpan sebagai profil baru di pref `look_profiles` (`id|label|grill|knobCenter|knobOnLeft|foldersBottom|clock|rowPad|rows|compactDock|night` per baris). Profil buatan sendiri ikut muncul di panel cepat.
 - **Jadwal profil otomatis:** baris `Jadwal Profil Otomatis` (grup Tampilan) → `Aktif` = Siang 06:00–17:59, Malam 18:00–05:59. Hanya menyentuh profil bawaan; kalau kamu sedang memakai profil sendiri atau `Khusus`, jadwal diam. Disimpan di `auto_profile`.
