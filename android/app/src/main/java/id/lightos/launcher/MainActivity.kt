@@ -52,9 +52,14 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -2794,15 +2799,15 @@ fun LightOSApp() {
         when (view) {
                             "settings" -> {
                                 val lookGroups = listOf(
-                                    Triple("display", "Tampilan & Ergonomi", "Grill, knob, jam"),
-                                    Triple("gesture", "Gestur & Tata Letak", "Ketuk 2× · geser")
+                                    Triple("display", "Tampilan & Ergonomi", "Grill, knob, jam, jarak baris"),
+                                    Triple("gesture", "Gestur & Tata Letak", "Pintasan, tata letak folder")
                                 )
                                 val functionGroups = listOf(
-                                    Triple("folders", "Folder & Aplikasi", "Urutan, sembunyikan"),
-                                    Triple("focus", "Fokus & Jeda Sadar", "${if (nightMode) pauseNight else pauseNormal}d"),
-                                    Triple("ai", "AI, Suara & Bahasa", if (voiceAi) "Suara" else "Mati"),
-                                    Triple("defaults", "Launcher & Bawaan", if (isDefaultLauncher(context)) "Default" else "Belum"),
-                                    Triple("perms", "Perizinan Sistem", "Izin & XOS")
+                                    Triple("folders", "Folder & Aplikasi", "Isi folder, urutan, sembunyikan"),
+                                    Triple("focus", "Fokus & Jeda Sadar", "Jeda, jam tenang, batas"),
+                                    Triple("ai", "AI, Suara & Bahasa", if (voiceAi) "Suara aktif" else "Suara mati"),
+                                    Triple("defaults", "Launcher & Bawaan", if (isDefaultLauncher(context)) "Sudah default" else "Belum default"),
+                                    Triple("perms", "Perizinan Sistem", "Izin sistem & akses")
                                 )
                                 Column(modifier = Modifier.fillMaxSize()) {
                                     SettingsSearchField(
@@ -2907,13 +2912,7 @@ fun LightOSApp() {
                                             }
                                         )
                                     } else {
-                                        SettingsTabs(
-                                            tab = settingsTab,
-                                            onTab = { settingsTab = it }
-                                        )
-                                        Spacer(Modifier.height(6.dp))
-                                        SearchSuggestions(last = lastSearch) { settingsQuery = it }
-                                        Spacer(Modifier.height(4.dp))
+                                        Spacer(Modifier.height(2.dp))
                                         // Mode satu tangan: daftar grup menempel ke bawah agar terjangkau jempol
                                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                             Box(
@@ -2925,13 +2924,24 @@ fun LightOSApp() {
                                                 contentAlignment = Alignment.BottomCenter
                                             ) {
                                                 SettingsGroupList(
-                                                    showLook = settingsTab != "function",
-                                                    showFunction = settingsTab != "display",
+                                                    showLook = true,
+                                                    showFunction = true,
                                                     lookGroups = lookGroups,
                                                     functionGroups = functionGroups,
+                                                    quickPicks = listOf(
+                                                        Triple("display", "Jarak Baris Folder", "${rowPadDp}dp"),
+                                                        Triple("folders", "Urutan Isi Folder", if (folderSort == "self") "Urutan Sendiri" else if (folderSort == "az") "Abjad A–Z" else "Abjad Z–A"),
+                                                        Triple("display", "Mode Satu Tangan", if (oneHand) "Aktif" else "Mati"),
+                                                        Triple("gesture", "Pintasan Kanan (bawah)", bottomLabel("right"))
+                                                    ),
                                                     onOpenGroup = { id ->
                                                         settingsGroup = id
                                                         expandedSetting = null
+                                                        view = "settings-sub"
+                                                    },
+                                                    onOpenSetting = { group, title ->
+                                                        settingsGroup = group
+                                                        expandedSetting = if (choiceOptions(title).isNotEmpty()) title else null
                                                         view = "settings-sub"
                                                     },
                                                     modifier = Modifier.fillMaxWidth()
@@ -3110,6 +3120,27 @@ fun LightOSApp() {
                                                     fontFamily = FontFamily.Monospace
                                                 )
                                             }
+                                        }
+                                    }
+                                    if (settingsGroup == "ai") {
+                                        item {
+                                            Text(
+                                                text = "Perintah yang sudah dikenal (ketik atau ucapkan):\n" +
+                                                    "· catat <isi> — menambah ke Catatan\n" +
+                                                    "· timer 5 menit — menjalankan timer\n" +
+                                                    "· buka <nama app> — membuka aplikasi\n" +
+                                                    "· cari <kata> — mencari di Semua Aplikasi\n" +
+                                                    "· volume 40 — mengatur volume\n" +
+                                                    "· senter — menyalakan/mematikan obor\n" +
+                                                    "· kunci — mengunci layar\n" +
+                                                    "· mode malam — mengubah tema\n" +
+                                                    "AI masih bekerja luring dengan aturan tetap; belum ada model bahasa.",
+                                                color = LpColors.Dim,
+                                                fontSize = 10.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                lineHeight = 15.sp,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                            )
                                         }
                                     }
                                     itemsIndexed(visibleRows) { _, r ->
@@ -4073,6 +4104,31 @@ fun LightOSApp() {
                                 }
                             }
                         )
+                        // Tengah: di dalam folder tombol URUTKAN, di layar lain zona gestur
+                        if (view == "folder") {
+                            Text(
+                                text = if (reorderMode) "SELESAI" else "URUTKAN",
+                                color = LpColors.Gray,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                letterSpacing = 0.5.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable {
+                                        if (reorderMode) {
+                                            reorderMode = false
+                                        } else {
+                                            if (folderSort != "self") {
+                                                folderSort = "self"
+                                                scope.launch { store.saveFolderSort("self") }
+                                            }
+                                            reorderMode = true
+                                        }
+                                    }
+                                    .padding(vertical = 10.dp)
+                            )
+                        } else {
                         // Zona gestur bawah: geser ke atas = Semua Aplikasi, ketuk 2× = kunci
                         Box(
                             modifier = Modifier
@@ -4109,13 +4165,14 @@ fun LightOSApp() {
                                     )
                                 }
                         )
+                        }
                         Text(
                             text = when (view) {
                                 "home" -> bottomLabel("right")
                                 "layout" -> "SELESAI"
                                 "folder-edit" -> "PILIH APP"
                                 "folder-pick" -> "SELESAI"
-                                "folder" -> if (reorderMode) "SELESAI" else "URUTKAN"
+                                "folder" -> if (reorderMode) "SELESAI" else "+ TAMBAH"
                                 "all" -> if (allReorder) "SELESAI" else "URUTKAN"
                                 "folder-add" -> "SELESAI"
                                 "calc" -> "HAPUS"
@@ -4133,15 +4190,7 @@ fun LightOSApp() {
                                     "folder-edit" -> view = "folder-pick"
                                     "folder-pick" -> view = "folder-edit"
                                     "folder" -> {
-                                        if (reorderMode) {
-                                            reorderMode = false
-                                        } else {
-                                            if (folderSort != "self") {
-                                                folderSort = "self"
-                                                scope.launch { store.saveFolderSort("self") }
-                                            }
-                                            reorderMode = true
-                                        }
+                                        if (reorderMode) reorderMode = false else view = "folder-add"
                                     }
                                     "all" -> {
                                         allReorder = !allReorder
@@ -4417,7 +4466,7 @@ private fun KnobStrip(
                 .padding(top = 12.dp)
         ) {
             KnobIconButton(active = nightMode, onClick = onToggleNight) {
-                Text("☾", fontSize = 11.sp)
+                MonoGlyph("moon", 12.dp)
             }
         }
         // Garis track tipis dari ikon bulan sampai atas roda
@@ -4489,24 +4538,123 @@ private fun KnobStrip(
         Spacer(Modifier.height(8.dp))
         // 3 Mode Icons: Nav · Vol · Cahaya
         KnobIconButton(active = knobMode == KnobMode.NAV, onClick = { onSelectMode(KnobMode.NAV) }) {
-            Text("≡", fontSize = 12.sp)
+            MonoGlyph("nav", 12.dp)
         }
         Spacer(Modifier.height(4.dp))
         KnobIconButton(active = knobMode == KnobMode.VOLUME, onClick = { onSelectMode(KnobMode.VOLUME) }) {
-            Text("♪", fontSize = 11.sp)
+            MonoGlyph("volume", 12.dp)
         }
         Spacer(Modifier.height(4.dp))
         KnobIconButton(active = knobMode == KnobMode.BRIGHTNESS, onClick = { onSelectMode(KnobMode.BRIGHTNESS) }) {
-            Text("☀", fontSize = 11.sp)
+            MonoGlyph("sun", 12.dp)
         }
         Spacer(Modifier.height(6.dp))
         Box(Modifier.width(16.dp).height(1.dp).background(Color(0xFF1E1E20)))
         Spacer(Modifier.height(4.dp))
         // Settings Icon below mode icons (tahan = Mode Tata Letak)
         KnobIconButton(active = false, onClick = onOpenSettings, onLongClick = onSettingsLongPress) {
-            Text("⚙", fontSize = 11.sp)
+            MonoGlyph("gear", 12.dp)
         }
         Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+/**
+ * Ikon garis kecil untuk knob dan bilah AI. Digambar sendiri dengan Canvas supaya
+ * tetap monokrom, tajam di semua kerapatan layar, dan tidak menambah ukuran APK.
+ */
+@Composable
+private fun MonoGlyph(kind: String, glyphSize: Dp, tint: Color = Color.Unspecified) {
+    val inherited = androidx.compose.material3.LocalContentColor.current
+    val color = if (tint == Color.Unspecified) inherited else tint
+    Canvas(modifier = Modifier.size(glyphSize)) {
+        val s = this.size.minDimension
+        val stroke = (s * 0.095f).coerceAtLeast(0.8.dp.toPx())
+        val c = Offset(this.size.width / 2f, this.size.height / 2f)
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float) {
+            drawLine(color, Offset(x1, y1), Offset(x2, y2), stroke, StrokeCap.Round)
+        }
+        when (kind) {
+            "nav" -> {
+                val left = s * 0.10f
+                val right = s * 0.90f
+                for (i in 0..2) {
+                    val y = s * (0.28f + i * 0.22f)
+                    line(left, y, right, y)
+                }
+            }
+            "volume" -> {
+                // badan pengeras suara
+                val path = Path().apply {
+                    moveTo(s * 0.12f, s * 0.38f)
+                    lineTo(s * 0.30f, s * 0.38f)
+                    lineTo(s * 0.52f, s * 0.16f)
+                    lineTo(s * 0.52f, s * 0.84f)
+                    lineTo(s * 0.30f, s * 0.62f)
+                    lineTo(s * 0.12f, s * 0.62f)
+                    close()
+                }
+                drawPath(path, color, style = Stroke(width = stroke * 0.9f))
+                // gelombang suara
+                drawArc(
+                    color = color,
+                    startAngle = -50f,
+                    sweepAngle = 100f,
+                    useCenter = false,
+                    topLeft = Offset(s * 0.30f, s * 0.28f),
+                    size = Size(s * 0.55f, s * 0.44f),
+                    style = Stroke(width = stroke * 0.9f, cap = StrokeCap.Round)
+                )
+            }
+            "sun" -> {
+                drawCircle(color, radius = s * 0.17f, center = c, style = Stroke(width = stroke))
+                for (i in 0 until 8) {
+                    val angle = Math.toRadians((i * 45).toDouble())
+                    val dx = Math.cos(angle).toFloat()
+                    val dy = Math.sin(angle).toFloat()
+                    line(
+                        c.x + dx * s * 0.30f, c.y + dy * s * 0.30f,
+                        c.x + dx * s * 0.44f, c.y + dy * s * 0.44f
+                    )
+                }
+            }
+            "moon" -> {
+                val path = Path().apply {
+                    // bulan sabit: busur luar lalu busur dalam
+                    moveTo(s * 0.66f, s * 0.12f)
+                    cubicTo(s * 0.28f, s * 0.20f, s * 0.20f, s * 0.72f, s * 0.58f, s * 0.88f)
+                    cubicTo(s * 0.34f, s * 0.62f, s * 0.38f, s * 0.36f, s * 0.66f, s * 0.12f)
+                    close()
+                }
+                drawPath(path, color)
+            }
+            "gear" -> {
+                drawCircle(color, radius = s * 0.22f, center = c, style = Stroke(width = stroke))
+                for (i in 0 until 6) {
+                    val angle = Math.toRadians((i * 60).toDouble())
+                    val dx = Math.cos(angle).toFloat()
+                    val dy = Math.sin(angle).toFloat()
+                    line(
+                        c.x + dx * s * 0.28f, c.y + dy * s * 0.28f,
+                        c.x + dx * s * 0.44f, c.y + dy * s * 0.44f
+                    )
+                }
+            }
+            "keyboard" -> {
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(s * 0.04f, s * 0.24f),
+                    size = Size(s * 0.92f, s * 0.52f),
+                    cornerRadius = CornerRadius(s * 0.12f, s * 0.12f),
+                    style = Stroke(width = stroke)
+                )
+                for (i in 0 until 3) {
+                    val x = s * (0.24f + i * 0.26f)
+                    line(x, s * 0.44f, x + s * 0.04f, s * 0.44f)
+                }
+                line(s * 0.34f, s * 0.62f, s * 0.66f, s * 0.62f)
+            }
         }
     }
 }
@@ -4682,7 +4830,7 @@ private fun AiVoiceDock(
                     .clickable { onToggleInput() },
                 contentAlignment = Alignment.Center
             ) {
-                Text("ABC", color = LpColors.Gray, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                MonoGlyph("keyboard", 20.dp, tint = LpColors.Gray)
             }
         }
     }
@@ -5696,10 +5844,42 @@ private fun SettingsGroupList(
     showFunction: Boolean,
     lookGroups: List<Triple<String, String, String>>,
     functionGroups: List<Triple<String, String, String>>,
+    quickPicks: List<Triple<String, String, String>>,
     onOpenGroup: (String) -> Unit,
+    onOpenSetting: (group: String, title: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     LazyColumn(modifier = modifier) {
+        if (quickPicks.isNotEmpty()) {
+            item {
+                Text(
+                    text = "PALING SERING · satu ketukan langsung ke pilihannya",
+                    color = LpColors.Dim,
+                    fontSize = 9.sp,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 0.8.sp,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
+            itemsIndexed(quickPicks) { _, p ->
+                ListRow(
+                    label = p.second,
+                    sub = p.third,
+                    fontSize = 15,
+                    onClick = { onOpenSetting(p.first, p.second) }
+                )
+            }
+            item {
+                Text(
+                    text = "ATUR SEMUA",
+                    color = LpColors.Dim,
+                    fontSize = 9.sp,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 0.8.sp,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
+        }
         if (showLook) {
             item { MonoSectionLabel("DESAIN & TAMPILAN") }
             itemsIndexed(lookGroups) { _, g ->

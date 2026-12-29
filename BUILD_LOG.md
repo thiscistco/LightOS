@@ -1,5 +1,12 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Perbaikan (ikon knob kembali, tambah app ke folder, pengaturan disederhanakan)
+- **Ikon knob digambar ulang:** empat ikon yang tadi diganti huruf/emoji (`☀` cahaya, `♪` volume, `☾` tidur, `⚙` pengaturan, plus papan ketik) sekarang digambar sendiri dengan `Canvas` lewat `MonoGlyph(...)` — garis monokrom, tajam di semua kerapatan layar, tanpa menambah APK (tidak memakai pustaka ikon). Bentuknya mengikuti ikon garis di `preview/index.html`. Ikon `☀` sebelumnya bisa tampil sebagai emoji berwarna tergantung font HP; itu sebabnya terlihat berubah.
+- **`+ TAMBAH` kembali di layar folder:** tombol kanan bawah folder lagi-lagi `+ TAMBAH` (menampilkan daftar semua app, ketuk untuk masuk/keluar folder, `✓`/`+` sebagai penanda). `URUTKAN` pindah ke tombol tengah bar bawah, jadi ketiga aksi tetap terjangkau jempol: `← BERANDA` · `URUTKAN` · `+ TAMBAH`.
+- **Pengaturan lebih tenang:** chip `SEMUA / TAMPILAN / FUNGSI` dihapus (sering bikin bingung karena menyembunyikan grup), chip saran pencarian dihapus, dan di atas daftar grup kini ada blok **PALING SERING** berisi empat baris yang langsung membuka pilihannya: Jarak Baris Folder, Urutan Isi Folder, Mode Satu Tangan, Pintasan Kanan. Subjudul tiap grup ditulis lebih jelas (mis. "Isi folder, urutan, sembunyikan").
+- **Status AI dijelaskan di dalam app:** grup `AI, Suara & Bahasa` kini membuka dengan daftar perintah yang dikenal (`catat`, `timer 5 menit`, `buka …`, `cari …`, `volume 40`, `senter`, `kunci`, `mode malam`) dan catatan bahwa AI masih luring berbasis aturan, belum ada model bahasa.
+- **Pratinjau ikut:** blok Paling Sering, subjudul grup baru, catatan perintah AI, serta bar bawah folder `Urutkan` (tengah) + `+ Tambah` (kanan, dengan daftar centang isi folder).
+
 ## Fitur (urutan Semua Aplikasi) + percobaan ukuran APK 0.2.1
 - **Mode `URUTKAN` di Semua Aplikasi:** tombol kanan bawah di daftar Semua Aplikasi kini `URUTKAN` / `SELESAI`. Masuk mode ini, kotak cari disembunyikan, tiap baris bisa **ditahan lalu diseret** (garis putih penanda tujuan, getar tiap lewat satu baris) atau digeser dengan `▲ ▼`. Urutan disimpan di pref `all_order` dan dipakai setiap kali daftar dibuka; app yang belum ada di daftar tersimpan diletakkan di akhir, jadi app baru tidak merusak urutan.
 - **Versi naik ke `0.2.1`** (`versionName` + `VERSION` di workflow): tag harian `v0.2.1-<nomor run>`, aset `LightOS-v0.2.1-release.apk`. Rilis stabil `v0.2.0` tetap ada sebagai jalan pulang.

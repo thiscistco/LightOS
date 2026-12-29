@@ -1492,6 +1492,7 @@
       reorderMode: false,
       allOrder: [],
       allReorder: false,
+      folderAdd: false,
       quietEditing: null,
       blockedReason: '',
       week: [['SEN 23', 96], ['SEL 24', 74], ['RAB 25', 132], ['KAM 26', 88], ['JUM 27', 61], ['SAB 28', 45], ['MIN 29', 112]],
@@ -1595,6 +1596,7 @@
     function goHome() {
       state.reorderMode = false;
       state.allReorder = false;
+      state.folderAdd = false;
       clearInterval(state.pauseInterval);
       state.view = 'home';
       state.currentFolder = null;
@@ -1949,6 +1951,9 @@
 
     function render() {
       viewArea.innerHTML = '';
+      // tombol tengah hanya dipakai di layar folder
+      const gzReset = document.getElementById('gestureZone');
+      if (gzReset) gzReset.innerHTML = '';
       // Beranda: daftar folder menempel bawah. Layar lain (termasuk pratinjau) rata atas agar bisa digeser.
       viewArea.style.justifyContent =
         state.view === 'home' && state.foldersBottom ? 'flex-end' : 'flex-start';
@@ -2041,7 +2046,49 @@
 
       else if (state.view === 'folder') {
         leftActionBtn.textContent = '← Beranda';
-        rightActionBtn.textContent = state.reorderMode ? 'Selesai' : 'Urutkan';
+        rightActionBtn.textContent = (state.reorderMode || state.folderAdd) ? 'Selesai' : '+ Tambah';
+        // Tengah: tombol Urutkan (padanan tombol tengah di Android)
+        const gz = document.getElementById('gestureZone');
+        gz.innerHTML = '';
+        if (!state.folderAdd) {
+          const mid = document.createElement('button');
+          mid.className = 'nav-btn';
+          mid.style.cssText = 'width:100%;height:100%;background:transparent;border:none;cursor:pointer;';
+          mid.textContent = state.reorderMode ? 'Selesai' : 'Urutkan';
+          mid.onclick = () => {
+            if (state.reorderMode) {
+              state.reorderMode = false;
+            } else {
+              state.folderSort = 'self';
+              state.reorderMode = true;
+            }
+            render();
+          };
+          gz.appendChild(mid);
+        }
+
+        if (state.folderAdd) {
+          const listAdd = document.createElement('div');
+          listAdd.className = 'text-list';
+          const inFolder = (a) => state.currentFolder.apps.some(x => x.name === a.name);
+          allAppsList.forEach((a) => {
+            const row = document.createElement('button');
+            row.className = 'list-item';
+            row.style.fontSize = '16px';
+            row.innerHTML = `<span>${a.name}</span><span class="sub">${inFolder(a) ? '✓' : '+'}</span>`;
+            row.onclick = () => {
+              if (inFolder(a)) {
+                state.currentFolder.apps = state.currentFolder.apps.filter(x => x.name !== a.name);
+              } else {
+                state.currentFolder.apps = [...state.currentFolder.apps, a];
+              }
+              render();
+            };
+            listAdd.appendChild(row);
+          });
+          viewArea.appendChild(listAdd);
+          return;
+        }
 
         const header = document.createElement('div');
         header.className = 'section-header';
@@ -2837,41 +2884,46 @@
           });
           viewArea.appendChild(list);
         } else {
-        // Tab kategori: pilih dulu mau mengatur desain atau fungsi
-        const tabs = document.createElement('div');
-        tabs.style.cssText = 'display:flex;gap:6px;margin:2px 2px 8px;';
-        [['all', 'SEMUA'], ['display', 'TAMPILAN'], ['function', 'FUNGSI']].forEach(([key, label]) => {
-          const on = state.settingsTab === key;
-          const t = document.createElement('button');
-          t.textContent = label;
-          t.style.cssText = `font-family:monospace;font-size:10px;letter-spacing:.06em;padding:6px 12px;border-radius:99px;cursor:pointer;background:${on ? '#171717' : 'transparent'};color:${on ? '#ffffff' : '#6e6e6c'};border:1px solid ${on ? '#3a3a3d' : '#1e1e20'};`;
-          t.onclick = () => { state.settingsTab = key; render(); };
-          tabs.appendChild(t);
-        });
-        viewArea.appendChild(tabs);
+        // Blok "Paling sering": satu ketukan langsung ke pilihan yang biasa diubah
+        const quickLabel = document.createElement('div');
+        quickLabel.textContent = 'PALING SERING · satu ketukan langsung ke pilihannya';
+        quickLabel.style.cssText = 'font-family:monospace;font-size:9px;letter-spacing:.06em;color:var(--lp-dim);margin:2px 2px 4px;';
+        viewArea.appendChild(quickLabel);
 
-        const sugg = document.createElement('div');
-        sugg.style.cssText = 'display:flex;gap:6px;overflow-x:auto;padding:0 2px 6px;';
-        const base = ['Profil', 'Pesan', 'Notifikasi', 'Catatan', 'Timer', 'Tidur'];
-        const chips = state.lastSearch && !base.some(x => x.toLowerCase() === state.lastSearch.toLowerCase())
-          ? [state.lastSearch, ...base]
-          : base;
-        chips.forEach(label => {
-          const c = document.createElement('button');
-          c.textContent = label;
-          c.style.cssText = 'font-family:monospace;font-size:10px;letter-spacing:.04em;padding:5px 10px;border-radius:99px;cursor:pointer;background:transparent;color:#8a8a88;border:1px solid #1e1e20;white-space:nowrap;';
-          c.onclick = () => { state.settingsQuery = label; state.lastSearch = label; render(); };
-          sugg.appendChild(c);
+        const quickList = document.createElement('div');
+        quickList.className = 'text-list';
+        [
+          ['display', 'Jarak Baris Folder', `${state.rowPad}dp`],
+          ['folders', 'Urutan Isi Folder', state.folderSort === 'self' ? 'Urutan Sendiri' : state.folderSort === 'az' ? 'Abjad A–Z' : 'Abjad Z–A'],
+          ['display', 'Mode Satu Tangan', state.oneHand ? 'Aktif' : 'Mati'],
+          ['gesture', 'Pintasan Kanan (bawah)', (state.bottomRight || 'semua').toUpperCase()]
+        ].forEach(([gid, label, meta]) => {
+          const b = document.createElement('button');
+          b.className = 'list-item';
+          b.style.cssText = 'font-size:15px;padding:9px 8px;';
+          b.innerHTML = `<span>${label}</span><span class="sub">${meta}</span>`;
+          b.onclick = () => {
+            state.settingsGroup = gid;
+            state.expandedRow = optionsFor(label).length ? label : null;
+            state.view = 'settings-sub';
+            render();
+          };
+          quickList.appendChild(b);
         });
-        viewArea.appendChild(sugg);
+        viewArea.appendChild(quickList);
+
+        const allLabel = document.createElement('div');
+        allLabel.textContent = 'ATUR SEMUA';
+        allLabel.style.cssText = 'font-family:monospace;font-size:9px;letter-spacing:.06em;color:var(--lp-dim);margin:8px 2px 4px;';
+        viewArea.appendChild(allLabel);
 
         const sections = [];
         if (state.settingsTab !== 'function') {
           sections.push({
             title: 'DESAIN & TAMPILAN',
             groups: [
-              { id: 'display', label: 'Tampilan & Ergonomi', meta: 'Grill, knob, jam' },
-              { id: 'gesture', label: 'Gestur & Tata Letak', meta: 'Ketuk 2× · geser' }
+              { id: 'display', label: 'Tampilan & Ergonomi', meta: 'Grill, knob, jam, jarak baris' },
+              { id: 'gesture', label: 'Gestur & Tata Letak', meta: 'Pintasan, tata letak folder' }
             ]
           });
         }
@@ -2879,11 +2931,11 @@
           sections.push({
             title: 'FUNGSI LAUNCHER',
             groups: [
-              { id: 'folders', label: 'Folder & Aplikasi', meta: 'Urutan, sembunyikan' },
-              { id: 'focus', label: 'Fokus & Jeda Sadar', meta: `${state.nightMode ? state.pauseNight : state.pauseNormal}d` },
-              { id: 'ai', label: 'AI, Suara & Bahasa', meta: 'ID · Lokal' },
-              { id: 'defaults', label: 'Keyboard & Bawaan', meta: 'IME, Telepon' },
-              { id: 'perms', label: 'Perizinan Sistem', meta: '4/6 aktif' }
+              { id: 'folders', label: 'Folder & Aplikasi', meta: 'Isi folder, urutan, sembunyikan' },
+              { id: 'focus', label: 'Fokus & Jeda Sadar', meta: 'Jeda, jam tenang, batas' },
+              { id: 'ai', label: 'AI, Suara & Bahasa', meta: state.voiceAi ? 'Suara aktif' : 'Suara mati' },
+              { id: 'defaults', label: 'Launcher & Bawaan', meta: 'Keyboard, telepon, default' },
+              { id: 'perms', label: 'Perizinan Sistem', meta: 'Izin sistem & akses' }
             ]
           });
         }
@@ -2938,6 +2990,22 @@
         // Pratinjau langsung hanya untuk grup Tampilan & Ergonomi
         if (state.settingsGroup === 'display') {
           viewArea.appendChild(buildLivePreview());
+        }
+
+        if (state.settingsGroup === 'ai') {
+          const aiHint = document.createElement('div');
+          aiHint.style.cssText = 'font-family:monospace;font-size:10px;line-height:15px;color:var(--lp-dim);padding:6px 8px;white-space:pre-line;';
+          aiHint.textContent = 'Perintah yang sudah dikenal (ketik atau ucapkan):\n'
+            + '· catat <isi> — menambah ke Catatan\n'
+            + '· timer 5 menit — menjalankan timer\n'
+            + '· buka <nama app> — membuka aplikasi\n'
+            + '· cari <kata> — mencari di Semua Aplikasi\n'
+            + '· volume 40 — mengatur volume\n'
+            + '· senter — menyalakan/mematikan obor\n'
+            + '· kunci — mengunci layar\n'
+            + '· mode malam — mengubah tema\n'
+            + 'AI masih bekerja luring dengan aturan tetap; belum ada model bahasa.';
+          viewArea.appendChild(aiHint);
         }
 
         if (qSub) {
@@ -3232,9 +3300,10 @@
       if (state.view === 'folder') {
         if (state.reorderMode) {
           state.reorderMode = false;
+        } else if (state.folderAdd) {
+          state.folderAdd = false;
         } else {
-          state.folderSort = 'self';
-          state.reorderMode = true;
+          state.folderAdd = true;
         }
         render();
         return;
