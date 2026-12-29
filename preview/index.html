@@ -1505,6 +1505,9 @@
       ],
       aiDownloaded: [],
       aiStreaming: false,
+      notes: [{ id: 1, text: 'Belanja besok:\n- Kopi hitam\n- Buku catatan kecil' }],
+      noteEditingId: 0,
+      calcHistory: [],
       aiHistory: [],
       quietEditing: null,
       blockedReason: '',
@@ -2303,17 +2306,54 @@
 
       else if (state.view === 'notes') {
         leftActionBtn.textContent = '← Beranda';
-        rightActionBtn.textContent = 'Tersimpan';
+        rightActionBtn.textContent = 'Baru';
 
         const header = document.createElement('div');
         header.className = 'section-header';
-        header.innerHTML = `<span class="section-title">Catatan Cepat</span><span class="section-title">Lokal</span>`;
+        header.innerHTML = `<span class="section-title">Catatan</span><span class="section-title">${state.notes.length}</span>`;
         viewArea.appendChild(header);
 
+        if (!state.notes.length) {
+          const empty = document.createElement('div');
+          empty.style.cssText = 'font-family:monospace;font-size:11px;color:var(--lp-dim);padding:12px;text-align:center;';
+          empty.textContent = 'Belum ada catatan. Tekan Baru.';
+          viewArea.appendChild(empty);
+        } else {
+          const list = document.createElement('div');
+          list.className = 'text-list';
+          state.notes.forEach((note) => {
+            const row = document.createElement('button');
+            row.className = 'list-item';
+            row.style.cssText = 'font-size:16px;padding:9px 8px;';
+            const first = (note.text.split('\n').find(l => l.trim()) || 'Catatan kosong').slice(0, 48);
+            row.innerHTML = `<span>${first}</span><span class="sub" data-del="${note.id}" style="color:#8a8a88;">×</span>`;
+            row.onclick = (e) => {
+              if (e.target.dataset.del) {
+                state.notes = state.notes.filter(n => n.id !== note.id);
+                render();
+                return;
+              }
+              state.noteEditingId = note.id;
+              state.view = 'note-edit';
+              render();
+            };
+            list.appendChild(row);
+          });
+          viewArea.appendChild(list);
+        }
+      }
+
+      else if (state.view === 'note-edit') {
+        leftActionBtn.textContent = '← Catatan';
+        rightActionBtn.textContent = 'Selesai';
+        const note = state.notes.find(n => n.id === state.noteEditingId);
         const ta = document.createElement('textarea');
         ta.className = 'note-textarea';
-        ta.value = state.noteText;
-        ta.oninput = (e) => { state.noteText = e.target.value; };
+        ta.value = note ? note.text : '';
+        ta.placeholder = 'Tulis catatan…';
+        ta.oninput = (e) => {
+          if (note) { note.text = e.target.value; state.noteText = e.target.value; }
+        };
         viewArea.appendChild(ta);
       }
 
@@ -2321,12 +2361,19 @@
         leftActionBtn.textContent = '← Beranda';
         rightActionBtn.textContent = 'Hapus';
 
+        (state.calcHistory || []).slice(-3).forEach(line => {
+          const h = document.createElement('div');
+          h.style.cssText = 'font-family:monospace;font-size:11px;color:var(--lp-dim);text-align:right;padding:0 4px;';
+          h.textContent = line;
+          viewArea.appendChild(h);
+        });
+
         const disp = document.createElement('div');
         disp.className = 'calc-display';
         disp.textContent = state.calcVal;
         viewArea.appendChild(disp);
 
-        const keys = ['7','8','9','÷','4','5','6','×','1','2','3','−','0','.','=','+'];
+        const keys = ['⌫','%','±','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','00','='];
         const grid = document.createElement('div');
         grid.className = 'calc-grid';
         keys.forEach(k => {
@@ -2334,6 +2381,22 @@
           btn.className = 'calc-key' + (['÷','×','−','+','='].includes(k) ? ' op' : '');
           btn.textContent = k;
           btn.onclick = () => {
+            if (k === '⌫') {
+              state.calcVal = state.calcVal.slice(0, -1) || '0';
+              render();
+              return;
+            }
+            if (k === '%') {
+              const v = parseFloat(state.calcVal) || 0;
+              state.calcVal = String(+(v / 100).toFixed(6));
+              render();
+              return;
+            }
+            if (k === '±') {
+              state.calcVal = state.calcVal.startsWith('-') ? state.calcVal.slice(1) : '-' + state.calcVal;
+              render();
+              return;
+            }
             if (k === '=') {
               try {
                 const expr = state.calcVal.replace(/÷/g, '/').replace(/×/g, '*').replace(/−/g, '-');
@@ -2364,8 +2427,25 @@
 
         const disp = document.createElement('div');
         disp.className = 'timer-display';
-        disp.textContent = `${m}:${s}`;
+        disp.textContent = state.timerFinished ? 'SELESAI' : `${m}:${s}`;
         viewArea.appendChild(disp);
+
+        const presets = document.createElement('div');
+        presets.className = 'timer-actions';
+        [5, 10, 25, 45].forEach(mins => {
+          const b = document.createElement('button');
+          b.className = 'mono-btn outline';
+          b.textContent = `${mins} mnt`;
+          b.onclick = () => {
+            clearInterval(state.timerInterval);
+            state.timerRunning = false;
+            state.timerFinished = false;
+            state.timerSeconds = mins * 60;
+            render();
+          };
+          presets.appendChild(b);
+        });
+        viewArea.appendChild(presets);
 
         const acts = document.createElement('div');
         acts.className = 'timer-actions';
@@ -3417,6 +3497,15 @@
       }
       if (state.view === 'layout') {
         state.view = 'home';
+        render();
+      } else if (state.view === 'notes') {
+        const item = { id: Date.now(), text: '' };
+        state.notes.unshift(item);
+        state.noteEditingId = item.id;
+        state.view = 'note-edit';
+        render();
+      } else if (state.view === 'note-edit') {
+        state.view = 'notes';
         render();
       } else if (state.view === 'calc') {
         state.calcVal = '0';

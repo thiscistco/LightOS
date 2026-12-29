@@ -76,7 +76,8 @@ data class LightOsPrefs(
     val folderOrderRaw: String = "",
     val allOrderRaw: String = "",
     val aiModel: String = "",
-    val aiDownloadId: Long = 0L
+    val aiDownloadId: Long = 0L,
+    val notesItemsRaw: String = ""
 )
 
 class LightOsStore(private val context: Context) {
@@ -137,6 +138,7 @@ class LightOsStore(private val context: Context) {
         val FOLDER_SORT = stringPreferencesKey("folder_sort")
         val FOLDER_ORDER = stringPreferencesKey("folder_order")
         val ALL_ORDER = stringPreferencesKey("all_order")
+        val NOTES_ITEMS = stringPreferencesKey("notes_items")
         val AI_MODEL = stringPreferencesKey("ai_model")
         val AI_DOWNLOAD_ID = longPreferencesKey("ai_download_id")
     }
@@ -204,8 +206,13 @@ class LightOsStore(private val context: Context) {
             folderOrderRaw = p[Keys.FOLDER_ORDER] ?: "",
             allOrderRaw = p[Keys.ALL_ORDER] ?: "",
             aiModel = p[Keys.AI_MODEL] ?: "",
-            aiDownloadId = p[Keys.AI_DOWNLOAD_ID] ?: 0L
+            aiDownloadId = p[Keys.AI_DOWNLOAD_ID] ?: 0L,
+            notesItemsRaw = p[Keys.NOTES_ITEMS] ?: ""
         )
+    }
+
+    suspend fun saveNotesItems(raw: String) {
+        context.lightOsDataStore.edit { it[Keys.NOTES_ITEMS] = raw }
     }
 
     suspend fun saveNote(text: String) {

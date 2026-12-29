@@ -1,5 +1,14 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Fitur (aplikasi bawaan dirapikan: Catatan, Kalkulator, Timer)
+- **Catatan sekarang banyak catatan** (`Notes.kt` + pref `notes_items`): daftar catatan dengan judul (baris pertama), cuplikan isi, dan waktu ("hari ini 14:05", "kemarin 09:12", "3 Des"); ketuk untuk membuka, `×` untuk menghapus, tombol kanan bawah `BARU` untuk catatan baru, `SELESAI` untuk kembali ke daftar. Catatan tunggal versi lama **dimigrasikan otomatis** menjadi satu catatan di daftar (tidak ada isi yang hilang).
+- **Catatan ikut tersimpan otomatis** tiap ketukan (tanpa tombol simpan), tersimpan juga di cadangan JSON (`notesItems`), dan pencarian pengaturan mencari **isi semua catatan** (hasilnya langsung membuka catatan yang cocok).
+- **AI `catat …`** sekarang membuat catatan baru di daftar, bukan menempel ke satu teks panjang.
+- **Kalkulator:** tombol baru `⌫` (hapus satu), `%` (persen), `±` (ubah tanda), `00`, dan **riwayat 3 hitungan terakhir** di atas layar hasil; riwayat tidak direset saat `HAPUS` ditekan.
+- **Timer:** preset `5 / 10 / 25 / 45 mnt`, tombol `Reset`, mode `SELESAI` dengan `Ulangi`, dan saat waktu habis **bergetar ±0,6 detik + nada notifikasi** (sebelumnya timer berhenti diam-diam) dan mencatat "Timer selesai" di dock AI.
+- **Pratinjau ikut:** daftar catatan + editor, tombol kalkulator baru + riwayat, preset timer + status SELESAI.
+- **Status bawaan lain (tanpa perubahan, sudah jalan):** Telepon (papan angka → `ACTION_DIAL`), Pesan (daftar SMS + izin + buka aplikasi pesan), Alarm (layar alarm + tunda), Pengaturan, Kalender (baris agenda di beranda), Jeda Sadar, Fokus.
+
 ## Fitur (model lebih pintar + jawaban mengalir + hentikan + ingat konteks)
 - **Katalog model jadi 6 pilihan, bertingkat dari ringan ke pintar** (semua Q4_K_M, Hugging Face, tanpa akun):
   | Model | Ukuran | RAM | Catatan |

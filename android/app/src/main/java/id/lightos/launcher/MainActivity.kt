@@ -356,6 +356,8 @@ fun LightOSApp() {
 
     // Tools state
     var noteText by remember { mutableStateOf("Belanja besok:\n- Kopi hitam\n- Buku catatan kecil") }
+    var notes by remember { mutableStateOf<List<NoteItem>>(emptyList()) }
+    var noteEditingId by remember { mutableLongStateOf(0L) }
 
     var selectedAppForMenu by remember { mutableStateOf<AppEntry?>(null) }
     var renameDraft by remember { mutableStateOf("") }
@@ -376,6 +378,18 @@ fun LightOSApp() {
     LaunchedEffect(Unit) {
         val saved = store.prefsFlow.first()
         noteText = saved.noteText
+        val savedNotes = Notes.decode(saved.notesItemsRaw)
+        notes = if (savedNotes.isNotEmpty()) {
+            savedNotes
+        } else if (saved.noteText.isNotBlank()) {
+            // migrasi catatan tunggal lama → satu catatan di daftar
+            listOf(NoteItem(id = System.currentTimeMillis(), text = saved.noteText, updatedAt = System.currentTimeMillis()))
+        } else {
+            emptyList()
+        }
+        if (savedNotes.isEmpty() && notes.isNotEmpty()) {
+            store.saveNotesItems(Notes.encode(notes))
+        }
         nightMode = saved.nightMode
         knobOnLeft = saved.knobOnLeft
         showBars = saved.showBars
@@ -498,14 +512,41 @@ fun LightOSApp() {
         }
     }
     var calcVal by remember { mutableStateOf("0") }
+    var calcHistory by remember { mutableStateOf<List<String>>(emptyList()) }
     var timerSeconds by remember { mutableIntStateOf(300) }
+    var timerFinished by remember { mutableStateOf(false) }
     var timerRunning by remember { mutableStateOf(false) }
     LaunchedEffect(timerRunning) {
+        if (timerRunning && timerSeconds > 0) timerFinished = false
         while (timerRunning && timerSeconds > 0) {
             delay(1000L)
             timerSeconds--
         }
-        if (timerSeconds == 0) timerRunning = false
+        if (timerSeconds == 0) {
+            timerRunning = false
+            timerFinished = true
+            runCatching {
+                val vibrator = if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as android.os.VibratorManager).defaultVibrator
+                } else {
+                    @Suppress("DEPRECATION")
+                    context.getSystemService(Context.VIBRATOR_SERVICE) as android.os.Vibrator
+                }
+                if (android.os.Build.VERSION.SDK_INT >= 26) {
+                    vibrator.vibrate(android.os.VibrationEffect.createOneShot(600, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+                } else {
+                    @Suppress("DEPRECATION")
+                    vibrator.vibrate(600)
+                }
+            }
+            runCatching {
+                val tone = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 90)
+                tone.startTone(android.media.ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 900)
+                delay(1000)
+                tone.release()
+            }
+            chatMessages.add(ChatMsg(false, "Timer selesai."))
+        }
     }
 
     // Mindful pause state
@@ -1235,6 +1276,39 @@ fun LightOSApp() {
     }
 
 
+    // ---- Catatan: banyak catatan, tersimpan otomatis ----
+    fun persistNotes(next: List<NoteItem>) {
+        notes = Notes.sorted(next)
+        scope.launch { store.saveNotesItems(Notes.encode(notes)) }
+    }
+
+    fun newNote() {
+        val item = NoteItem(
+            id = System.currentTimeMillis(),
+            text = "",
+            updatedAt = System.currentTimeMillis()
+        )
+        notes = listOf(item) + notes
+        noteEditingId = item.id
+        view = "note-edit"
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
+    fun updateNote(id: Long, text: String) {
+        val next = notes.map { if (it.id == id) it.copy(text = text, updatedAt = System.currentTimeMillis()) else it }
+        notes = Notes.sorted(next)
+        scope.launch { store.saveNotesItems(Notes.encode(notes)) }
+    }
+
+    fun deleteNote(id: Long) {
+        persistNotes(notes.filter { it.id != id })
+        if (noteEditingId == id) {
+            noteEditingId = 0L
+            view = "notes"
+        }
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+
     fun runAiCommand(raw: String) {
         val cmd = raw.trim()
         if (cmd.isEmpty()) return
@@ -1243,10 +1317,11 @@ fun LightOSApp() {
         when {
             lower.startsWith("catat ") -> {
                 val note = cmd.drop(6).trim()
-                noteText = "$noteText\n- $note"
-                scope.launch { store.saveNote(noteText) }
+                val item = NoteItem(System.currentTimeMillis(), note, System.currentTimeMillis())
+                notes = Notes.sorted(listOf(item) + notes)
+                scope.launch { store.saveNotesItems(Notes.encode(notes)) }
                 view = "notes"
-                chatMessages.add(ChatMsg(false, "Dicatat: \"$note\""))
+                chatMessages.add(ChatMsg(false, "Dicatat sebagai catatan baru: \"$note\""))
             }
             lower.contains("bantuan") || lower.contains("perintah") || lower == "apa bisa" -> {
                 chatMessages.add(
@@ -1550,6 +1625,7 @@ fun LightOSApp() {
         root.put("version", 2)
         root.put("savedAt", System.currentTimeMillis())
         root.put("noteText", noteText)
+        root.put("notesItems", Notes.encode(notes))
         root.put("nightMode", nightMode)
         root.put("knobOnLeft", knobOnLeft)
         root.put("showBars", showBars)
@@ -1746,6 +1822,8 @@ fun LightOSApp() {
             if (root.optString("app") != "LightOS") return@runCatching "JSON ini bukan cadangan LightOS."
 
             noteText = root.optString("noteText", noteText)
+            val restoredNotes = Notes.decode(root.optString("notesItems", ""))
+            if (restoredNotes.isNotEmpty()) notes = restoredNotes
             nightMode = root.optBoolean("nightMode", nightMode)
             knobOnLeft = root.optBoolean("knobOnLeft", knobOnLeft)
             showBars = root.optBoolean("showBars", showBars)
@@ -2403,23 +2481,116 @@ fun LightOSApp() {
                                 }
                             }
                             "notes" -> {
-                                BasicTextField(
-                                    value = noteText,
-                                    onValueChange = {
-                                        noteText = it
-                                        scope.launch { store.saveNote(it) }
-                                    },
-                                    textStyle = TextStyle(color = LpColors.White, fontSize = 14.sp, lineHeight = 20.sp),
-                                    cursorBrush = SolidColor(LpColors.White),
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(Color(0xFF080808), RoundedCornerShape(6.dp))
-                                        .border(1.dp, LpColors.Border, RoundedCornerShape(6.dp))
-                                        .padding(10.dp)
-                                )
+                                if (notes.isEmpty()) {
+                                    Column(
+                                        modifier = Modifier.fillMaxSize(),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Text(
+                                            "BELUM ADA CATATAN",
+                                            color = LpColors.Dim,
+                                            fontSize = 10.sp,
+                                            fontFamily = FontFamily.Monospace
+                                        )
+                                        Spacer(Modifier.height(8.dp))
+                                        MonoButton("Catatan Baru", filled = true) { newNote() }
+                                    }
+                                } else {
+                                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                        itemsIndexed(notes, key = { _, note -> note.id }) { _, note ->
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .clickable {
+                                                        noteEditingId = note.id
+                                                        view = "note-edit"
+                                                    }
+                                                    .padding(start = 10.dp, end = 2.dp, top = 8.dp, bottom = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = Notes.title(note.text),
+                                                        color = LpColors.White,
+                                                        fontSize = 16.sp,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    val sub = listOf(Notes.whenText(note.updatedAt), Notes.preview(note.text))
+                                                        .filter { it.isNotBlank() }
+                                                        .joinToString(" · ")
+                                                    if (sub.isNotBlank()) {
+                                                        Text(
+                                                            text = sub,
+                                                            color = LpColors.Dim,
+                                                            fontSize = 9.sp,
+                                                            fontFamily = FontFamily.Monospace,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                }
+                                                Text(
+                                                    text = "×",
+                                                    color = LpColors.Dim,
+                                                    fontSize = 16.sp,
+                                                    modifier = Modifier
+                                                        .clickable { deleteNote(note.id) }
+                                                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            "note-edit" -> {
+                                val draft = notes.firstOrNull { it.id == noteEditingId }
+                                if (draft == null) {
+                                    LaunchedEffect(Unit) { view = "notes" }
+                                } else {
+                                    Column(modifier = Modifier.fillMaxSize()) {
+                                        Text(
+                                            text = Notes.whenText(draft.updatedAt).uppercase(Locale("id", "ID")),
+                                            color = LpColors.Dim,
+                                            fontSize = 9.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                        BasicTextField(
+                                            value = draft.text,
+                                            onValueChange = { text -> updateNote(draft.id, text) },
+                                            textStyle = TextStyle(color = LpColors.White, fontSize = 15.sp, lineHeight = 22.sp),
+                                            cursorBrush = SolidColor(LpColors.White),
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .background(Color(0xFF080808), RoundedCornerShape(6.dp))
+                                                .border(1.dp, LpColors.Border, RoundedCornerShape(6.dp))
+                                                .padding(10.dp),
+                                            decorationBox = { inner ->
+                                                if (draft.text.isEmpty()) {
+                                                    Text("Tulis catatan…", color = LpColors.Dim, fontSize = 15.sp)
+                                                }
+                                                inner()
+                                            }
+                                        )
+                                    }
+                                }
                             }
                             "calc" -> {
                                 Column(modifier = Modifier.fillMaxSize()) {
+                                    calcHistory.takeLast(3).forEach { line ->
+                                        Text(
+                                            line,
+                                            color = LpColors.Dim,
+                                            fontSize = 11.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            textAlign = TextAlign.End,
+                                            maxLines = 1,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
                                     Text(
                                         calcVal,
                                         color = LpColors.White,
@@ -2429,10 +2600,11 @@ fun LightOSApp() {
                                         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
                                     )
                                     val rows = listOf(
-                                        listOf("7", "8", "9", "÷"),
-                                        listOf("4", "5", "6", "×"),
-                                        listOf("1", "2", "3", "−"),
-                                        listOf("0", ".", "=", "+")
+                                        listOf("⌫", "%", "±", "÷"),
+                                        listOf("7", "8", "9", "×"),
+                                        listOf("4", "5", "6", "−"),
+                                        listOf("1", "2", "3", "+"),
+                                        listOf("0", ".", "00", "=")
                                     )
                                     rows.forEach { row ->
                                         Row(
@@ -2447,11 +2619,35 @@ fun LightOSApp() {
                                                         .background(Color(0xFF101010), RoundedCornerShape(6.dp))
                                                         .border(1.dp, LpColors.Border, RoundedCornerShape(6.dp))
                                                         .clickable {
-                                                            calcVal = if (key == "=") evalSimple(calcVal)
-                                                            else if (calcVal == "0" || calcVal == "Error") key
-                                                            else calcVal + key
+                                                            calcVal = when {
+                                                                key == "=" -> {
+                                                                    val result = evalSimple(calcVal)
+                                                                    if (result != "Error") {
+                                                                        calcHistory = (calcHistory + "$calcVal = $result").takeLast(3)
+                                                                    }
+                                                                    result
+                                                                }
+                                                                key == "⌫" -> calcVal.dropLast(1).ifBlank { "0" }
+                                                                key == "%" -> {
+                                                                    val result = evalSimple(calcVal)
+                                                                    evalSimple("$result/100")
+                                                                }
+                                                                key == "±" -> {
+                                                                    val parts = Regex("[+\\-*/]").findAll(calcVal).toList()
+                                                                    if (parts.isEmpty()) {
+                                                                        if (calcVal.startsWith("-")) calcVal.drop(1) else "-$calcVal"
+                                                                    } else {
+                                                                        val last = parts.last()
+                                                                        val head = calcVal.substring(0, last.range.last + 1)
+                                                                        val tail = calcVal.substring(last.range.last + 1)
+                                                                        if (tail.startsWith("-")) head + tail.drop(1) else head + "-" + tail
+                                                                    }
+                                                                }
+                                                                calcVal == "0" || calcVal == "Error" -> if (key == "00") "0" else key
+                                                                else -> calcVal + key
+                                                            }
                                                         }
-                                                        .padding(vertical = 12.dp),
+                                                        .padding(vertical = 9.dp),
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Text(key, color = LpColors.White, fontFamily = FontFamily.Monospace)
@@ -2470,18 +2666,49 @@ fun LightOSApp() {
                                     verticalArrangement = Arrangement.Center
                                 ) {
                                     Text(
-                                        "$mm:$ss",
-                                        color = LpColors.White,
-                                        fontSize = 46.sp,
+                                        if (timerFinished) "SELESAI" else "$mm:$ss",
+                                        color = if (timerFinished) LpColors.Gray else LpColors.White,
+                                        fontSize = if (timerFinished) 34.sp else 46.sp,
                                         fontWeight = FontWeight.Light,
                                         fontFamily = FontFamily.Monospace
                                     )
                                     Spacer(Modifier.height(14.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        MonoButton(if (timerRunning) "Jeda" else "Mulai", filled = true) {
-                                            timerRunning = !timerRunning
+                                        MonoButton(
+                                            when {
+                                                timerFinished -> "Ulangi"
+                                                timerRunning -> "Jeda"
+                                                else -> "Mulai"
+                                            },
+                                            filled = true
+                                        ) {
+                                            if (timerFinished) {
+                                                timerSeconds = 300
+                                                timerFinished = false
+                                                timerRunning = true
+                                            } else {
+                                                timerRunning = !timerRunning
+                                            }
                                         }
-                                        MonoButton("+1 mnt", filled = false) { timerSeconds += 60 }
+                                        MonoButton("+1 mnt", filled = false) {
+                                            timerFinished = false
+                                            timerSeconds += 60
+                                        }
+                                        MonoButton("Reset", filled = false) {
+                                            timerRunning = false
+                                            timerFinished = false
+                                            timerSeconds = 300
+                                        }
+                                    }
+                                    Spacer(Modifier.height(16.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        listOf(5, 10, 25, 45).forEach { minutes ->
+                                            MonoButton("$minutes mnt", filled = false) {
+                                                timerRunning = false
+                                                timerFinished = false
+                                                timerSeconds = minutes * 60
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -3071,14 +3298,17 @@ fun LightOSApp() {
                                                     }
                                                 )
                                             }
-                                        if (noteText.contains(q, ignoreCase = true)) {
-                                            hits.add(
-                                                UniHit(noteText.trim().replace("\n", " ").take(40), "Catatan") {
-                                                    settingsQuery = ""
-                                                    view = "notes"
-                                                }
-                                            )
-                                        }
+                                        notes.filter { it.text.contains(q, ignoreCase = true) }
+                                            .take(3)
+                                            .forEach { note ->
+                                                hits.add(
+                                                    UniHit(Notes.title(note.text), "Catatan") {
+                                                        settingsQuery = ""
+                                                        noteEditingId = note.id
+                                                        view = "note-edit"
+                                                    }
+                                                )
+                                            }
                                         smsThreads.filter {
                                             it.body.contains(q, ignoreCase = true) || it.address.contains(q, ignoreCase = true)
                                         }.take(3).forEach { t ->
@@ -4389,7 +4619,7 @@ fun LightOSApp() {
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         when (view) {
                             "home", "folder", "folder-pick", "all", "app-menu", "pause",
-                            "notes", "calc", "timer", "blocked" -> contentSimple()
+                            "notes", "note-edit", "calc", "timer", "blocked" -> contentSimple()
                             "layout", "folder-edit", "folder-add" -> contentEditor()
                             "settings", "settings-sub" -> contentSettings()
                             else -> contentSystem()
@@ -4444,6 +4674,7 @@ fun LightOSApp() {
                                 "layout" -> "+ FOLDER"
                                 "folder-edit" -> "← TATA LETAK"
                                 "ai-model" -> "← AI"
+                                "note-edit" -> "← CATATAN"
                                 "folder-pick" -> "← FOLDER"
                                 "settings-sub" -> "← PENGATURAN"
                                 "folder-add", "app-menu" -> "← KEMBALI"
@@ -4458,6 +4689,10 @@ fun LightOSApp() {
                                     "home" -> runShortcut(bottomLeft)
                                     "layout" -> addFolder()
                                     "folder-edit", "folder-pick" -> navigateBack()
+                                    "note-edit" -> {
+                                        noteEditingId = 0L
+                                        view = "notes"
+                                    }
                                     "settings-sub", "folder-add", "app-menu" -> navigateBack()
                                     else -> goHome()
                                 }
@@ -4531,6 +4766,8 @@ fun LightOSApp() {
                                 "layout" -> "SELESAI"
                                 "folder-edit" -> "PILIH APP"
                                 "folder-pick" -> "SELESAI"
+                                "notes" -> "BARU"
+                                "note-edit" -> "SELESAI"
                                 "folder" -> if (reorderMode) "SELESAI" else "+ TAMBAH"
                                 "all" -> if (allReorder) "SELESAI" else "URUTKAN"
                                 "folder-add" -> "SELESAI"
@@ -4550,6 +4787,11 @@ fun LightOSApp() {
                                     "folder-pick" -> view = "folder-edit"
                                     "folder" -> {
                                         if (reorderMode) reorderMode = false else view = "folder-add"
+                                    }
+                                    "notes" -> newNote()
+                                    "note-edit" -> {
+                                        noteEditingId = 0L
+                                        view = "notes"
                                     }
                                     "all" -> {
                                         allReorder = !allReorder
