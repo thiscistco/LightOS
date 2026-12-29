@@ -61,7 +61,10 @@ data class LightOsPrefs(
     val lookProfilesRaw: String = "",
     val autoProfile: Boolean = false,
     val lastBackup: Long = 0L,
-    val wifiTrigger: String = ""
+    val wifiTrigger: String = "",
+    val oneHand: Boolean = false,
+    val lastSearch: String = "",
+    val reminderAt: Long = 0L
 )
 
 class LightOsStore(private val context: Context) {
@@ -109,6 +112,9 @@ class LightOsStore(private val context: Context) {
         val AUTO_PROFILE = booleanPreferencesKey("auto_profile")
         val LAST_BACKUP = longPreferencesKey("last_backup")
         val WIFI_TRIGGER = stringPreferencesKey("wifi_trigger")
+        val ONE_HAND = booleanPreferencesKey("one_hand")
+        val LAST_SEARCH = stringPreferencesKey("last_search")
+        val REMINDER_AT = longPreferencesKey("reminder_at")
     }
 
     val prefsFlow: Flow<LightOsPrefs> = context.lightOsDataStore.data.map { p ->
@@ -159,7 +165,10 @@ class LightOsStore(private val context: Context) {
             lookProfilesRaw = p[Keys.LOOK_PROFILES] ?: "",
             autoProfile = p[Keys.AUTO_PROFILE] ?: false,
             lastBackup = p[Keys.LAST_BACKUP] ?: 0L,
-            wifiTrigger = p[Keys.WIFI_TRIGGER] ?: ""
+            wifiTrigger = p[Keys.WIFI_TRIGGER] ?: "",
+            oneHand = p[Keys.ONE_HAND] ?: false,
+            lastSearch = p[Keys.LAST_SEARCH] ?: "",
+            reminderAt = p[Keys.REMINDER_AT] ?: 0L
         )
     }
 
@@ -269,6 +278,18 @@ class LightOsStore(private val context: Context) {
 
     suspend fun saveLookProfiles(raw: String) {
         context.lightOsDataStore.edit { it[Keys.LOOK_PROFILES] = raw }
+    }
+
+    suspend fun saveOneHand(enabled: Boolean) {
+        context.lightOsDataStore.edit { it[Keys.ONE_HAND] = enabled }
+    }
+
+    suspend fun saveLastSearch(text: String) {
+        context.lightOsDataStore.edit { it[Keys.LAST_SEARCH] = text }
+    }
+
+    suspend fun saveReminderAt(at: Long) {
+        context.lightOsDataStore.edit { it[Keys.REMINDER_AT] = at }
     }
 
     suspend fun saveWifiTrigger(raw: String) {

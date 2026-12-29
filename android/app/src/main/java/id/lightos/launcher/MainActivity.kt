@@ -235,6 +235,9 @@ fun LightOSApp() {
     var lastBackupAt by remember { mutableStateOf(0L) }
     var wifiTrigger by remember { mutableStateOf("") }
     var wifiNow by remember { mutableStateOf("") }
+    var oneHand by remember { mutableStateOf(false) }
+    var lastSearch by remember { mutableStateOf("") }
+    var reminderAt by remember { mutableStateOf(0L) }
     var settingsTab by remember { mutableStateOf("all") } // all | display | function
     var shortcutSlot by remember { mutableIntStateOf(0) }
     var undoFolder by remember { mutableStateOf<FolderDef?>(null) }
@@ -373,6 +376,9 @@ fun LightOSApp() {
         customProfiles = LookProfiles.decode(saved.lookProfilesRaw)
         autoProfile = saved.autoProfile
         wifiTrigger = saved.wifiTrigger
+        oneHand = saved.oneHand
+        lastSearch = saved.lastSearch
+        reminderAt = saved.reminderAt
         setupDone = saved.setupDone
         if (!saved.setupDone) view = "setup"
         notifAccessOn = NotificationManagerCompat
@@ -661,6 +667,20 @@ fun LightOSApp() {
             ) == PackageManager.PERMISSION_GRANTED
             unreadSms = if (granted) SmsBox.unreadCount(context) else 0
             delay(60_000L)
+        }
+    }
+
+    // Pengingat: bunyi HUD + notifikasi saat waktunya tiba
+    LaunchedEffect(reminderAt, now) {
+        if (reminderAt <= 0L) return@LaunchedEffect
+        if (System.currentTimeMillis() >= reminderAt) {
+            reminderAt = 0L
+            scope.launch { store.saveReminderAt(0L) }
+            hudLabel = "PENGINGAT"
+            hudPercent = 1f
+            hudTrigger++
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            postReminderNotification(context, "Pengingat LightOS")
         }
     }
 
@@ -1860,6 +1880,15 @@ fun LightOSApp() {
                             "sleep" -> SleepScreen(
                                 now = now,
                                 battery = batteryPct,
+                                reminderAt = reminderAt,
+                                onSetReminder = { menit ->
+                                    reminderAt = System.currentTimeMillis() + menit * 60_000L
+                                    scope.launch { store.saveReminderAt(reminderAt) }
+                                },
+                                onClearReminder = {
+                                    reminderAt = 0L
+                                    scope.launch { store.saveReminderAt(0L) }
+                                },
                                 onExit = { goHome() }
                             )
                             "phone" -> {
@@ -2345,7 +2374,11 @@ fun LightOSApp() {
                                         }
                                         SettingsSearchResults(
                                             hits = hits,
-                                            modifier = Modifier.weight(1f)
+                                            modifier = Modifier.weight(1f),
+                                            onUsed = {
+                                                lastSearch = q
+                                                scope.launch { store.saveLastSearch(q) }
+                                            }
                                         )
                                     } else {
                                         SettingsTabs(
@@ -2353,7 +2386,7 @@ fun LightOSApp() {
                                             onTab = { settingsTab = it }
                                         )
                                         Spacer(Modifier.height(6.dp))
-                                        SearchSuggestions { settingsQuery = it }
+                                        SearchSuggestions(last = lastSearch) { settingsQuery = it }
                                         Spacer(Modifier.height(4.dp))
                                         SettingsGroupList(
                                             showLook = settingsTab != "function",
@@ -2403,6 +2436,7 @@ fun LightOSApp() {
                                         "Mode Tidur / Malam" to if (nightMode) "Aktif" else "Mati",
                                         "Mode Malam Otomatis" to if (autoNight) "22:00–06:00" else "Mati",
                                         "Jadwal Profil Otomatis" to if (autoProfile) "06:00 / 18:00" else "Mati",
+                                        "Mode Satu Tangan" to if (oneHand) "Aktif" else "Mati",
                                         "Profil via Wi-Fi" to if (wifiTrigger.isBlank()) "Belum aktif"
                                             else wifiTriggerText() + if (wifiNow.isBlank()) "" else " · $wifiNow",
                                         "Hapus Pemicu Wi-Fi" to if (wifiTrigger.isBlank()) "—" else "Hapus",
@@ -2610,6 +2644,10 @@ fun LightOSApp() {
                                                     settingsQuery = ""
                                                     expandedSetting = null
                                                     view = "sleep"
+                                                }
+                                                "Mode Satu Tangan" -> {
+                                                    oneHand = !oneHand
+                                                    scope.launch { store.saveOneHand(oneHand) }
                                                 }
                                                 "Profil via Wi-Fi" -> {
                                                     val ssid = LightOsWifi.currentSsid(context)
@@ -3102,7 +3140,14 @@ fun LightOSApp() {
                                     "Mikrofon" to if (micOk) "AKTIF" else "Belum",
                                     "Speech Engine" to if (SpeechRecognizer.isRecognitionAvailable(context)) "Ada" else "Tidak ada",
                                     "Keyboard LightOS" to if (isKeyboardEnabled(context)) "AKTIF" else "Belum",
-                                    "Baterai XOS" to if (isIgnoringBatteryOptimizations(context)) "Dikecualikan" else "Belum"
+                                    "Baterai XOS" to if (isIgnoringBatteryOptimizations(context)) "Dikecualikan" else "Belum",
+                                    "Baterai" to "$batteryPct%",
+                                    "Pengingat" to if (reminderAt > System.currentTimeMillis()) {
+                                        val sisa = ((reminderAt - System.currentTimeMillis()) / 60_000L) + 1
+                                        "$sisa mnt"
+                                    } else "Mati",
+                                    "Cadangan" to lastBackupText(),
+                                    "Satu Tangan" to if (oneHand) "Aktif" else "Mati"
                                 )
                                 LazyColumn(modifier = Modifier.fillMaxSize()) {
                                     item {
@@ -3211,7 +3256,7 @@ fun LightOSApp() {
         ) {
             if (knobOnLeft) {
                 KnobStrip(
-                    centerWheel = knobCenter,
+                    centerWheel = if (oneHand) false else knobCenter,
                     knobMode = knobMode,
                     knobOffset = knobOffset,
                     nightMode = nightMode,
@@ -3236,7 +3281,7 @@ fun LightOSApp() {
                         .padding(horizontal = 20.dp, vertical = 14.dp)
                 ) {
                     // Area atas hanya untuk dibaca (tanpa gestur) — gestur dipindah ke bawah
-                    Box(modifier = Modifier.fillMaxWidth()) {
+                    if (!oneHand) Box(modifier = Modifier.fillMaxWidth()) {
                         Column {
                     // Status row: Clock vertically centered against Date + Battery/Screen Time
                     Row(
@@ -3355,6 +3400,34 @@ fun LightOSApp() {
                         }
                     }
 
+                    // Mode satu tangan: jam + tanggal dipindah ke bawah, dekat jempol
+                    if (oneHand) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            Text(
+                                text = clockText,
+                                color = LpColors.White,
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Light,
+                                fontFamily = FontFamily.Monospace,
+                                letterSpacing = (-0.5).sp
+                            )
+                            Text(
+                                text = dateText.uppercase(Locale("id", "ID")),
+                                color = LpColors.Dim,
+                                fontSize = 9.sp,
+                                fontFamily = FontFamily.Monospace,
+                                letterSpacing = 0.8.sp,
+                                modifier = Modifier.padding(bottom = 3.dp)
+                            )
+                        }
+                    }
+
                     // Bottom thumb navigation bar inside active zone
                     Box(
                         modifier = Modifier
@@ -3380,7 +3453,7 @@ fun LightOSApp() {
                                 else -> "← BERANDA"
                             },
                             color = LpColors.Gray,
-                            fontSize = 11.sp,
+                            fontSize = if (oneHand) 13.sp else 11.sp,
                             fontFamily = FontFamily.Monospace,
                             letterSpacing = 0.5.sp,
                             modifier = Modifier.clickable {
@@ -3541,7 +3614,7 @@ fun LightOSApp() {
 
             if (!knobOnLeft) {
                 KnobStrip(
-                    centerWheel = knobCenter,
+                    centerWheel = if (oneHand) false else knobCenter,
                     knobMode = knobMode,
                     knobOffset = knobOffset,
                     nightMode = nightMode,
@@ -4196,6 +4269,29 @@ private fun loadInstalledApps(context: Context): List<AppEntry> {
         .sortedBy { it.name.lowercase(Locale("id", "ID")) }
 }
 
+/** Notifikasi pengingat sederhana; diabaikan bila izin notifikasi belum ada. */
+private fun postReminderNotification(context: Context, text: String) {
+    runCatching {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(
+                android.app.NotificationChannel(
+                    "lightos_reminder",
+                    "Pengingat LightOS",
+                    NotificationManager.IMPORTANCE_HIGH
+                )
+            )
+        }
+        val notif = androidx.core.app.NotificationCompat.Builder(context, "lightos_reminder")
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle("Pengingat")
+            .setContentText(text)
+            .setAutoCancel(true)
+            .build()
+        androidx.core.app.NotificationManagerCompat.from(context).notify(4711, notif)
+    }
+}
+
 private fun launchApp(context: Context, packageName: String) {
     val intent = context.packageManager.getLaunchIntentForPackage(packageName)
     if (intent != null) {
@@ -4554,6 +4650,7 @@ private val SettingsIndex: List<Pair<String, String>> = listOf(
     "Mode Malam Otomatis" to "display",
     "Buka Panel Cepat" to "display",
     "Jadwal Profil Otomatis" to "display",
+    "Mode Satu Tangan" to "display",
     "Profil via Wi-Fi" to "display",
     "Hapus Pemicu Wi-Fi" to "display",
     "Layar Tidur" to "display",
@@ -5076,7 +5173,14 @@ private fun NotifScreen(
 
 /** Layar tidur: hanya jam, tanggal, baterai. Ketuk di mana saja untuk bangun. */
 @Composable
-private fun SleepScreen(now: Calendar, battery: Int, onExit: () -> Unit) {
+private fun SleepScreen(
+    now: Calendar,
+    battery: Int,
+    reminderAt: Long,
+    onSetReminder: (Int) -> Unit,
+    onClearReminder: () -> Unit,
+    onExit: () -> Unit
+) {
     val hh = String.format(Locale.US, "%02d", now.get(Calendar.HOUR_OF_DAY))
     val mm = String.format(Locale.US, "%02d", now.get(Calendar.MINUTE))
     val hari = when (now.get(Calendar.DAY_OF_WEEK)) {
@@ -5119,6 +5223,41 @@ private fun SleepScreen(now: Calendar, battery: Int, onExit: () -> Unit) {
                 fontSize = 10.sp,
                 fontFamily = FontFamily.Monospace
             )
+            if (reminderAt > now.timeInMillis) {
+                val sisa = ((reminderAt - now.timeInMillis) / 60_000L).toInt() + 1
+                Text(
+                    "PENGINGAT $sisa MNT · HAPUS",
+                    color = LpColors.Gray,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 0.8.sp,
+                    modifier = Modifier
+                        .clickable { onClearReminder() }
+                        .padding(top = 14.dp)
+                )
+            } else {
+                Row(
+                    modifier = Modifier.padding(top = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(5, 15, 30, 60).forEach { menit ->
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(99.dp))
+                                .border(1.dp, Color(0xFF1E1E20), RoundedCornerShape(99.dp))
+                                .clickable { onSetReminder(menit) }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                "$menit mnt",
+                                color = Color(0xFF8A8A88),
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+                    }
+                }
+            }
             Spacer(Modifier.height(24.dp))
             Text(
                 "KETUK UNTUK BANGUN",
@@ -5353,8 +5492,10 @@ private data class UniHit(
 
 /** Saran cepat saat kotak cari masih kosong — sekali ketuk langsung mencari. */
 @Composable
-private fun SearchSuggestions(onPick: (String) -> Unit) {
-    val items = listOf("Profil", "Pesan", "Notifikasi", "Catatan", "Timer", "Tidur")
+private fun SearchSuggestions(last: String, onPick: (String) -> Unit) {
+    val base = listOf("Profil", "Pesan", "Notifikasi", "Catatan", "Timer", "Tidur")
+    val items = if (last.isBlank() || base.any { it.equals(last, ignoreCase = true) }) base
+    else listOf(last) + base
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -5386,7 +5527,8 @@ private fun SearchSuggestions(onPick: (String) -> Unit) {
 @Composable
 private fun SettingsSearchResults(
     hits: List<UniHit>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onUsed: () -> Unit = {}
 ) {
     LazyColumn(modifier = modifier) {
         itemsIndexed(hits) { _, hit ->
@@ -5394,7 +5536,10 @@ private fun SettingsSearchResults(
                 label = hit.label,
                 sub = hit.section,
                 fontSize = 14,
-                onClick = { hit.run() }
+                onClick = {
+                    onUsed()
+                    hit.run()
+                }
             )
         }
     }

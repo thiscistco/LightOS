@@ -344,6 +344,17 @@
       gap: 2px;
     }
 
+    #screen.one-hand .status-row,
+    #screen.one-hand .focus-line { display: none; }
+    #screen.one-hand .nav-btn { font-size: 13px; padding: 10px 12px; }
+    #screen.one-hand .mini-clock {
+      display: flex; justify-content: space-between; align-items: flex-end;
+      font-family: monospace; padding: 6px 18px 2px;
+    }
+    #screen.one-hand .mini-clock .t { font-size: 22px; font-weight: 300; color: #fff; letter-spacing: -0.5px; }
+    #screen.one-hand .mini-clock .d { font-size: 9px; letter-spacing: 0.08em; color: #6e6e6c; }
+    .mini-clock { display: none; }
+
     .date-text {
       font-size: 11px;
       color: var(--lp-gray);
@@ -1271,6 +1282,11 @@
 
             <div class="view-area" id="viewArea"></div>
 
+            <div class="mini-clock" id="miniClock">
+              <span class="t" id="miniClockTime">10:42</span>
+              <span class="d" id="miniClockDate">SEN, 28 DES</span>
+            </div>
+
             <div class="bottom-nav" id="bottomNav">
               <button class="nav-btn" id="leftActionBtn">← Kembali</button>
               <div id="gestureZone" title="Geser ke atas: Semua · Ketuk 2×: Kunci" style="flex:1;height:36px;cursor:ns-resize;"></div>
@@ -1455,6 +1471,9 @@
       lastBackup: Date.now() - 9 * 86400e3,
       wifiTrigger: '',
       wifiNow: 'Rumah-5G',
+      oneHand: false,
+      lastSearch: '',
+      reminderAt: 0,
       notifs: [
         { pkg: 'WhatsApp', title: 'Dina', text: 'Sudah sampai kantor?' },
         { pkg: 'Gmail', title: 'Tagihan listrik', text: 'Jatuh tempo 30 Des' },
@@ -1500,6 +1519,10 @@
       const hh = String(now.getHours()).padStart(2, '0');
       const mm = String(now.getMinutes()).padStart(2, '0');
       clockText.textContent = `${hh}:${mm}`;
+      const miniT = document.getElementById('miniClockTime');
+      const miniD = document.getElementById('miniClockDate');
+      if (miniT) miniT.textContent = `${hh}:${mm}`;
+      if (miniD) miniD.textContent = (document.getElementById('dateText')?.textContent || '').toUpperCase();
       const days = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
       const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
       dateText.textContent = `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]}`;
@@ -1609,6 +1632,8 @@
               ['Mode Malam Otomatis', '22:00–06:00'],
               ['Buka Panel Cepat', 'Setengah layar'],
               ['Profil Otomatis 06/18', state.autoProfile ? 'Aktif' : 'Mati'],
+              ['Mode Satu Tangan', state.oneHand ? 'Aktif' : 'Mati'],
+              ['Pengingat Tidur', state.reminderAt > Date.now() ? `${Math.ceil((state.reminderAt - Date.now()) / 60000)} mnt` : 'Mati'],
               ['Profil via Wi-Fi', state.wifiTrigger ? `${state.wifiTrigger} · ${state.wifiNow}` : 'Belum aktif'],
               ['Hapus Pemicu Wi-Fi', state.wifiTrigger ? 'Hapus' : '—'],
               ['Layar Tidur', 'Jam besar'],
@@ -2153,7 +2178,29 @@
           <div style="font-family:monospace;font-size:64px;font-weight:200;letter-spacing:-2px;color:#ffffff;">${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}</div>
           <div style="font-family:monospace;font-size:11px;letter-spacing:2px;color:#6e6e6c;">${['MIN', 'SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB'][d.getDay()]} ${d.getDate()}</div>
           <div style="font-family:monospace;font-size:10px;color:#6e6e6c;">78%</div>
+          <div style="font-family:monospace;font-size:10px;color:#8a8a88;margin-top:14px;">${state.reminderAt > Date.now() ? 'PENGINGAT ' + Math.ceil((state.reminderAt - Date.now()) / 60000) + ' MNT · HAPUS' : '<span data-r="5">5 mnt</span> &nbsp; <span data-r="15">15 mnt</span> &nbsp; <span data-r="30">30 mnt</span> &nbsp; <span data-r="60">60 mnt</span>'}</div>
           <div style="font-family:monospace;font-size:9px;letter-spacing:1px;color:#2e2e30;margin-top:18px;">KETUK UNTUK BANGUN</div>`;
+
+        if (state.reminderAt > Date.now()) {
+          box.querySelectorAll('[data-r]').forEach(() => {});
+        }
+        box.querySelectorAll('[data-r]').forEach(span => {
+          span.style.cursor = 'pointer';
+          span.onclick = (e) => {
+            e.stopPropagation();
+            state.reminderAt = Date.now() + parseInt(span.dataset.r, 10) * 60000;
+            render();
+          };
+        });
+        const remLine = box.querySelector('div[style*="PENGINGAT"]');
+        if (remLine && state.reminderAt > Date.now()) {
+          remLine.style.cursor = 'pointer';
+          remLine.onclick = (e) => {
+            e.stopPropagation();
+            state.reminderAt = 0;
+            render();
+          };
+        }
         box.onclick = () => { goHome(); };
         viewArea.appendChild(box);
       }
@@ -2292,6 +2339,7 @@
             btn.style.padding = '8px';
             btn.innerHTML = `<span>${k}</span><span class="sub">${section || all[g].title}</span>`;
             btn.onclick = () => {
+              state.lastSearch = k;
               if (g === 'note') {
                 state.settingsQuery = '';
                 state.view = 'notes';
@@ -2353,11 +2401,15 @@
 
         const sugg = document.createElement('div');
         sugg.style.cssText = 'display:flex;gap:6px;overflow-x:auto;padding:0 2px 6px;';
-        ['Profil', 'Pesan', 'Notifikasi', 'Catatan', 'Timer', 'Tidur'].forEach(label => {
+        const base = ['Profil', 'Pesan', 'Notifikasi', 'Catatan', 'Timer', 'Tidur'];
+        const chips = state.lastSearch && !base.some(x => x.toLowerCase() === state.lastSearch.toLowerCase())
+          ? [state.lastSearch, ...base]
+          : base;
+        chips.forEach(label => {
           const c = document.createElement('button');
           c.textContent = label;
           c.style.cssText = 'font-family:monospace;font-size:10px;letter-spacing:.04em;padding:5px 10px;border-radius:99px;cursor:pointer;background:transparent;color:#8a8a88;border:1px solid #1e1e20;white-space:nowrap;';
-          c.onclick = () => { state.settingsQuery = label; render(); };
+          c.onclick = () => { state.settingsQuery = label; state.lastSearch = label; render(); };
           sugg.appendChild(c);
         });
         viewArea.appendChild(sugg);
@@ -2459,6 +2511,14 @@
             d.onclick = () => {
               state.expandedRow = state.expandedRow === k ? null : k;
               render();
+            };
+          }
+          if (k === 'Mode Satu Tangan') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => {
+              state.oneHand = !state.oneHand;
+              document.getElementById('screen').classList.toggle('one-hand', state.oneHand);
+              flashChanged(k);
             };
           }
           if (k === 'Profil via Wi-Fi') {

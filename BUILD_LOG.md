@@ -1,5 +1,12 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Progres Terbaru (Mode satu tangan, kata cari terakhir, pengingat di Layar Tidur, diagnostik)
+- **Mode Satu Tangan** (`Tampilan → Mode Satu Tangan`): blok jam/tanggal/agenda di atas disembunyikan, diganti **jam ringkas 22sp** yang menempel tepat di atas bar bawah; roda knob dipaksa ke posisi bawah; label bar bawah naik 11sp→13sp. Semua yang perlu dijangkau berada di separuh bawah layar.
+- **Kata cari terakhir** disimpan di pref `last_search` setiap kali sebuah hasil pencarian diketuk, lalu muncul sebagai chip pertama di baris saran (tidak diduplikasi bila sudah termasuk saran bawaan).
+- **Pengingat di Layar Tidur:** chip `5 / 15 / 30 / 60 mnt` di bawah jam. Saat aktif tampil `PENGINGAT 12 MNT · HAPUS` (ketuk untuk membatalkan). Ketika waktunya tiba: HUD `PENGINGAT` + getar + notifikasi kanal `lightos_reminder` (izin `POST_NOTIFICATIONS` ditambahkan; tanpa izin, HUD tetap muncul). Waktu pengingat disimpan di pref `reminder_at`, jadi tetap hidup setelah aplikasi ditutup-buka.
+- **Diagnostik bertambah:** `Baterai` (persen), `Pengingat` (sisa menit / Mati), `Cadangan` (tanggal & umur), `Satu Tangan` (Aktif/Mati) — memudahkan cek cepat tanpa masuk pengaturan.
+- **Pratinjau ikut:** kelas `one-hand` (jam pindah ke atas bar bawah), chip kata cari terakhir, dan chip pengingat di layar tidur.
+
 ## Progres Terbaru (Profil via Wi-Fi, ringkasan notifikasi di beranda)
 - **Profil otomatis per Wi-Fi:** baris `Profil via Wi-Fi` (grup Tampilan). Cara pakai: pilih dulu profil yang diinginkan, lalu ketuk baris itu — SSID yang sedang tersambung disimpan sebagai pemicu (`wifi_trigger` = `ssid|profil`). Pemantau berjalan tiap 2 menit: begitu kembali ke jaringan itu, profil diterapkan otomatis. `Hapus Pemicu Wi-Fi` mematikan pemicu.
 - **Izin hanya saat dipakai:** SSID butuh `ACCESS_FINE_LOCATION` di Android 10+. Izin diminta **hanya** ketika kamu mengetuk baris `Profil via Wi-Fi` dan izinnya belum ada; tanpa izin, fitur ini diam dan tidak pernah menagih.
