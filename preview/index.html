@@ -539,6 +539,109 @@
       );
     }
 
+    /* Panel pratinjau langsung di Pengaturan → Tampilan */
+    .live-preview {
+      border: 1px solid #1b1b1d;
+      background: #070708;
+      border-radius: 8px;
+      padding: 8px;
+      margin-bottom: 8px;
+      flex: 0 0 auto;
+    }
+    .lp-head {
+      display: flex;
+      justify-content: space-between;
+      font-family: monospace;
+      font-size: 8px;
+      letter-spacing: 0.07em;
+      color: var(--lp-dim);
+    }
+    .lp-body {
+      display: flex;
+      height: 102px;
+      margin-top: 6px;
+    }
+    .lp-rail {
+      position: relative;
+      width: 14px;
+      flex: 0 0 14px;
+      background: #050505;
+    }
+    .lp-moon {
+      position: absolute;
+      top: 2px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: #4a4a4c;
+    }
+    .lp-wheel {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 6px;
+      height: 44px;
+      border: 0.8px solid #343437;
+      border-radius: 2px;
+    }
+    .lp-canvas {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding-left: 6px;
+      min-width: 0;
+    }
+    .lp-bar {
+      height: 1px;
+      background: #57575a;
+    }
+    .lp-grill {
+      height: 10px;
+      margin-top: 3px;
+      background-image: radial-gradient(#2b2b2d 0.6px, transparent 0.7px);
+      background-size: 4.5px 3px;
+    }
+    .lp-focus {
+      height: 1.5px;
+      width: 78%;
+      background: #3b3b3d;
+    }
+    .lp-folders {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .lp-folder {
+      height: 2.5px;
+      width: 82%;
+      background: #ededed;
+    }
+    .lp-bottom {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 3px;
+    }
+    .lp-bottom span {
+      height: 1.5px;
+      background: #5a5a5c;
+      display: block;
+    }
+    .lp-dock {
+      display: flex;
+      gap: 2px;
+      margin-top: 3px;
+    }
+    .lp-dock span {
+      width: 1px;
+      background: #3a3a3c;
+      display: block;
+    }
+
     /* Mindful pause screen */
     .pause-box {
       flex: 1;
@@ -1170,7 +1273,7 @@
 
             <div class="bottom-nav" id="bottomNav">
               <button class="nav-btn" id="leftActionBtn">← Kembali</button>
-              <div id="gestureZone" title="Geser ke atas: Semua · Ketuk 2×: Kunci" style="flex:1;height:26px;cursor:ns-resize;"></div>
+              <div id="gestureZone" title="Geser ke atas: Semua · Ketuk 2×: Kunci" style="flex:1;height:36px;cursor:ns-resize;"></div>
               <button class="nav-btn" id="rightActionBtn">Semua</button>
             </div>
           </div>
@@ -1337,6 +1440,7 @@
       clockSize: 38,
       foldersBottom: true,
       rowPad: 13,
+      folderRows: 5,
       compactDock: false,
       bottomLeft: 'catatan',
       bottomRight: 'semua',
@@ -1438,8 +1542,65 @@
       return 0;
     }
 
+    // Miniatur beranda yang ikut berubah saat pengaturan tampilan diubah
+    function buildLivePreview() {
+      const wrap = document.createElement('div');
+      wrap.className = 'live-preview';
+      const knobLeft = document.getElementById('knobSideToggle')?.checked !== false;
+      const clockPx = Math.max(9, Math.round(state.clockSize * 0.30));
+      const gap = Math.max(1, Math.round(state.rowPad * 0.22));
+      const folderBars = Array.from({ length: state.folderRows }, () =>
+        `<div class="lp-folder" style="margin-bottom:${gap}px"></div>`
+      ).join('');
+      const barsOn = document.getElementById('grillBatToggle')?.checked !== false;
+      const bars = barsOn
+        ? `<div class="lp-bar" style="width:95%"></div><div class="lp-bar" style="width:72%;opacity:.6;margin-top:1.5px"></div>`
+        : '';
+      const dock = state.compactDock
+        ? ''
+        : `<div class="lp-dock">${[5, 3, 4, 2, 5, 3, 4, 2, 5].map(h => `<span style="height:${h}px"></span>`).join('')}</div>`;
+      const railTop = state.knobCenter ? 'calc(50% - 22px)' : 'calc(100% - 48px)';
+      const rail = `<div class="lp-rail"><div class="lp-moon"></div><div class="lp-wheel" style="top:${railTop}"></div></div>`;
+      const canvas = `<div class="lp-canvas">
+          ${bars}
+          <div class="lp-grill"></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-top:5px;">
+            <span style="font-size:${clockPx}px;font-weight:300;letter-spacing:-${(state.clockSize * 0.013).toFixed(2)}px;color:var(--lp-white);">10:42</span>
+            <span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;">
+              <span style="width:24px;height:1.5px;background:#4c4c4e;display:block;"></span>
+              <span style="width:18px;height:1.5px;background:#2b2b2e;display:block;"></span>
+            </span>
+          </div>
+          <div class="lp-focus" style="margin-top:4px;"></div>
+          <div class="lp-folders" style="justify-content:${state.foldersBottom ? 'flex-end' : 'flex-start'};margin-top:6px;">${folderBars}</div>
+          <div class="lp-bottom"><span style="width:16px"></span><span style="width:10px"></span></div>
+          ${dock}
+        </div>`;
+      wrap.innerHTML = `<div class="lp-head"><span>PRATINJAU</span><span>LANGSUNG</span></div>
+        <div class="lp-body">${knobLeft ? rail + canvas : canvas + rail}</div>`;
+      return wrap;
+    }
+
+    // HUD vertikal selalu menempel di sisi roda knob (tengah atau bawah)
+    function layoutHud() {
+      const hud = document.getElementById('knobHud');
+      const display = document.querySelector('.active-display');
+      if (!hud || !display) return;
+      const h = display.clientHeight;
+      const top = state.knobCenter
+        ? Math.max(30, (h - 170) / 2)
+        : Math.max(30, h - 170 - 128);
+      hud.style.top = `${Math.round(top)}px`;
+      hud.style.bottom = 'auto';
+    }
+
+    window.addEventListener('resize', layoutHud);
+
     function render() {
       viewArea.innerHTML = '';
+      // Beranda: daftar folder menempel bawah. Layar lain (termasuk pratinjau) rata atas agar bisa digeser.
+      viewArea.style.justifyContent =
+        state.view === 'home' && state.foldersBottom ? 'flex-end' : 'flex-start';
 
       if (state.view === 'home') {
         leftActionBtn.textContent = 'Catatan';
@@ -1452,9 +1613,12 @@
 
         const list = document.createElement('div');
         list.className = 'text-list';
+        const perRow = Math.max(44, Math.min(96, Math.round((viewArea.clientHeight || 320) / state.folderRows)));
         folders.forEach((f, idx) => {
           const btn = document.createElement('button');
           btn.className = 'list-item' + (idx === state.selectedIndex ? ' selected' : '');
+          btn.style.padding = `${state.rowPad}px 10px`;
+          btn.style.minHeight = `${perRow}px`;
           btn.innerHTML = `<span>${f.name}${f.hasNotif ? '<span class="notif-dot" title="Ada notifikasi"></span>' : ''}</span><span class="sub">${f.apps.length}</span>`;
           btn.onclick = () => {
             state.currentFolder = f;
@@ -1765,6 +1929,7 @@
               ['Ukuran Jam', `${state.clockSize}sp`],
               ['Posisi Daftar Folder', state.foldersBottom ? 'Bawah' : 'Atas'],
               ['Jarak Baris Folder', `${state.rowPad}dp`],
+              ['Jumlah Folder per Layar', `${state.folderRows}`],
               ['Mode Tidur / Malam', state.nightMode ? 'Aktif' : 'Mati'],
               ['Mode Malam Otomatis', '22:00–06:00']
             ]
@@ -1832,6 +1997,11 @@
         header.innerHTML = `<span class="section-title">${data.title}</span>`;
         viewArea.appendChild(header);
 
+        // Pratinjau langsung hanya untuk grup Tampilan & Ergonomi
+        if (state.settingsGroup === 'display') {
+          viewArea.appendChild(buildLivePreview());
+        }
+
         const list = document.createElement('div');
         list.className = 'text-list';
         data.rows.forEach(([k, v]) => {
@@ -1864,6 +2034,22 @@
             d.onclick = () => {
               state.foldersBottom = !state.foldersBottom;
               viewArea.style.justifyContent = state.foldersBottom ? 'flex-end' : 'flex-start';
+              render();
+            };
+          }
+          if (k === 'Jarak Baris Folder') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => {
+              const pads = [10, 13, 16];
+              state.rowPad = pads[(pads.indexOf(state.rowPad) + 1) % pads.length];
+              render();
+            };
+          }
+          if (k === 'Jumlah Folder per Layar') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => {
+              const opts = [4, 5, 6];
+              state.folderRows = opts[(opts.indexOf(state.folderRows) + 1) % opts.length];
               render();
             };
           }
@@ -1919,6 +2105,8 @@
       // Ensure selected item stays in view
       const sel = viewArea.querySelector('.list-item.selected');
       if (sel) sel.scrollIntoView({ block: 'nearest' });
+
+      layoutHud();
     }
 
     // Bottom navigation buttons
@@ -2214,6 +2402,11 @@
         setKnobMode(btn.dataset.mode);
       };
     });
+    // Getaran halus saat gestur dikenali (padanan performHapticFeedback di Android)
+    function hapticPulse() {
+      if (navigator.vibrate) navigator.vibrate(12);
+    }
+
     // ---- Gestur beranda ----
     function attachSwipeUp(el) {
       let startY = 0;
@@ -2226,6 +2419,7 @@
         const dy = e.clientY - startY;
         const dt = Date.now() - startT;
         if (state.gestureSwipeAll && dy < -30 && dt < 700) {
+          hapticPulse();
           state.swipeHintSeen = Math.min(3, state.swipeHintSeen + 1);
           state.view = 'all';
           state.selectedIndex = 0;
@@ -2240,6 +2434,7 @@
         const now = Date.now();
         if (now - last < 320) {
           last = 0;
+          hapticPulse();
           fn();
         } else {
           last = now;

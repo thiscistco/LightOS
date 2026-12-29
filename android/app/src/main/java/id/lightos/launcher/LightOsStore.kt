@@ -54,7 +54,8 @@ data class LightOsPrefs(
     val foldersBottom: Boolean = true,
     val clockSizeSp: Int = 38,
     val rowPadDp: Int = 13,
-    val compactDock: Boolean = false
+    val compactDock: Boolean = false,
+    val folderRows: Int = 5
 )
 
 class LightOsStore(private val context: Context) {
@@ -95,6 +96,7 @@ class LightOsStore(private val context: Context) {
         val CLOCK_SIZE_SP = intPreferencesKey("clock_size_sp")
         val ROW_PAD_DP = intPreferencesKey("row_pad_dp")
         val COMPACT_DOCK = booleanPreferencesKey("compact_dock")
+        val FOLDER_ROWS = intPreferencesKey("folder_rows")
     }
 
     val prefsFlow: Flow<LightOsPrefs> = context.lightOsDataStore.data.map { p ->
@@ -138,7 +140,8 @@ class LightOsStore(private val context: Context) {
             foldersBottom = p[Keys.FOLDERS_BOTTOM] ?: true,
             clockSizeSp = p[Keys.CLOCK_SIZE_SP] ?: 38,
             rowPadDp = p[Keys.ROW_PAD_DP] ?: 13,
-            compactDock = p[Keys.COMPACT_DOCK] ?: false
+            compactDock = p[Keys.COMPACT_DOCK] ?: false,
+            folderRows = p[Keys.FOLDER_ROWS] ?: 5
         )
     }
 
@@ -240,6 +243,10 @@ class LightOsStore(private val context: Context) {
             it[Keys.CLOCK_SIZE_SP] = clockSizeSp
             it[Keys.ROW_PAD_DP] = rowPadDp
         }
+    }
+
+    suspend fun saveFolderRows(rows: Int) {
+        context.lightOsDataStore.edit { it[Keys.FOLDER_ROWS] = rows }
     }
 
     suspend fun saveCompactDock(compact: Boolean) {

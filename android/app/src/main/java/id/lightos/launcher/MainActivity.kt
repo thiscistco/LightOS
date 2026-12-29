@@ -206,6 +206,7 @@ fun LightOSApp() {
     var clockSizeSp by remember { mutableIntStateOf(38) }
     var rowPadDp by remember { mutableIntStateOf(13) }
     var compactDock by remember { mutableStateOf(false) }
+    var folderRows by remember { mutableIntStateOf(5) }
     var shortcutSlot by remember { mutableIntStateOf(0) }
     var undoFolder by remember { mutableStateOf<FolderDef?>(null) }
     var undoFolderIndex by remember { mutableIntStateOf(0) }
@@ -337,6 +338,7 @@ fun LightOSApp() {
         clockSizeSp = saved.clockSizeSp
         rowPadDp = saved.rowPadDp
         compactDock = saved.compactDock
+        folderRows = saved.folderRows
         setupDone = saved.setupDone
         if (!saved.setupDone) view = "setup"
         notifAccessOn = NotificationManagerCompat
@@ -1204,13 +1206,25 @@ fun LightOSApp() {
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         when (view) {
                             "home" -> {
+                                val folderListState = rememberLazyListState()
+                                // Knob bisa memilih folder di luar layar → geser hanya bila perlu
+                                LaunchedEffect(selectedIndex, folders.size) {
+                                    val visible = folderListState.layoutInfo.visibleItemsInfo
+                                    if (visible.isNotEmpty() && visible.none { it.index == selectedIndex }) {
+                                        folderListState.scrollToItem(
+                                            selectedIndex.coerceIn(0, (folders.size - 1).coerceAtLeast(0))
+                                        )
+                                    }
+                                }
                                 Column(modifier = Modifier.fillMaxSize()) {
+                                  BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                    // Jumlah Folder per Layar menentukan tinggi tiap baris
+                                    val folderRowMin = (maxHeight / folderRows).coerceIn(44.dp, 96.dp)
                                     LazyColumn(
-                                        state = rememberLazyListState(),
+                                        state = folderListState,
                                         verticalArrangement = if (foldersBottom) Arrangement.Bottom else Arrangement.Top,
                                         modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxWidth()
+                                            .fillMaxSize()
                                             .nestedScroll(drawerOverscroll)
                                     ) {
                                         if (folders.isEmpty()) {
@@ -1234,6 +1248,7 @@ fun LightOSApp() {
                                                 },
                                                 selected = idx == selectedIndex,
                                                 verticalPad = rowPadDp.dp,
+                                                rowMinHeight = folderRowMin,
                                                 onClick = {
                                                     currentFolder = folder
                                                     view = "folder"
@@ -1242,6 +1257,7 @@ fun LightOSApp() {
                                             )
                                         }
                                     }
+                                  }
                                 }
                             }
                             "layout" -> {
@@ -2148,6 +2164,7 @@ fun LightOSApp() {
                                 val rows = listOf(
                                     "Launcher Default" to if (isDefaultLauncher(context)) "OK" else "Belum",
                                     "Skala Font" to "${context.resources.configuration.fontScale}",
+                                    "Tampilan" to "knob ${if (knobCenter) "tengah" else "bawah"} · ${clockSizeSp}sp · ${rowPadDp}dp · ${folderRows}/layar",
                                     "Folder" to "${foldersDef.size}: " + foldersDef.joinToString(", ") {
                                         it.name.ifBlank { "∅" }
                                     }.take(60),
@@ -2171,7 +2188,7 @@ fun LightOSApp() {
                                         Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
                                             MonoButton("Bagikan Diagnostik", filled = true) {
                                                 shareDiagnostics(
-                                                    rows.joinToString("\n") { "${'$'}{it.first}: ${'$'}{it.second}" }
+                                                    rows.joinToString("\n") { "${it.first}: ${it.second}" }
                                                 )
                                             }
                                         }
@@ -2291,6 +2308,7 @@ fun LightOSApp() {
                                         "Ukuran Jam" to "${clockSizeSp}sp",
                                         "Posisi Daftar Folder" to if (foldersBottom) "Bawah" else "Atas",
                                         "Jarak Baris Folder" to "${rowPadDp}dp",
+                                        "Jumlah Folder per Layar" to "$folderRows",
                                         "Mode Tidur / Malam" to if (nightMode) "Aktif" else "Mati",
                                         "Mode Malam Otomatis" to if (autoNight) "22:00–06:00" else "Mati"
                                     )
@@ -2336,7 +2354,21 @@ fun LightOSApp() {
                                         "Pulihkan dari JSON" to "Impor"
                                     )
                                 }
-                                LazyColumn {
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                if (settingsGroup == "display") {
+                                    LivePreviewPanel(
+                                        clockSizeSp = clockSizeSp,
+                                        foldersBottom = foldersBottom,
+                                        rowPadDp = rowPadDp,
+                                        folderRows = folderRows,
+                                        knobCenter = knobCenter,
+                                        knobOnLeft = knobOnLeft,
+                                        compactDock = compactDock,
+                                        showBars = showBars
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                }
+                                LazyColumn(modifier = Modifier.weight(1f)) {
                                     itemsIndexed(rows) { _, r ->
                                         ListRow(label = r.first, sub = r.second, fontSize = 14, onClick = {
                                             when (r.first) {
@@ -2401,6 +2433,14 @@ fun LightOSApp() {
                                                         else -> 10
                                                     }
                                                     saveAppearance()
+                                                }
+                                                "Jumlah Folder per Layar" -> {
+                                                    folderRows = when (folderRows) {
+                                                        4 -> 5
+                                                        5 -> 6
+                                                        else -> 4
+                                                    }
+                                                    scope.launch { store.saveFolderRows(folderRows) }
                                                 }
                                                 "AI Dock Ringkas" -> {
                                                     compactDock = !compactDock
@@ -2506,6 +2546,7 @@ fun LightOSApp() {
                                         })
                                     }
                                 }
+                                }
                             }
                         }
                     }
@@ -2552,11 +2593,14 @@ fun LightOSApp() {
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(26.dp)
+                                .height(36.dp)
                                 .pointerInput(gestureDoubleTapLock, view) {
                                     detectTapGestures(
                                         onDoubleTap = {
-                                            if (gestureDoubleTapLock && view == "home") lockDevice()
+                                            if (gestureDoubleTapLock && view == "home") {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                lockDevice()
+                                            }
                                         }
                                     )
                                 }
@@ -2569,6 +2613,7 @@ fun LightOSApp() {
                                             dragY += amount
                                             if (gestureSwipeAll && view == "home" && dragY < -threshold) {
                                                 dragY = 0f
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                 openAllApps()
                                             }
                                         }
@@ -2632,17 +2677,25 @@ fun LightOSApp() {
                         }
                 )
 
-                // Vertical HUD Bar right beside the knob (exact 170dp wheel height)
+                // Vertical HUD bar: selalu menempel di sisi roda knob, ikut naik/turun
                 if (hudVisible) {
-                    VerticalKnobHud(
-                        label = hudLabel,
-                        percent = hudPercent,
-                        style = hudStyle,
-                        alignStart = knobOnLeft,
-                        modifier = Modifier
-                            .align(if (knobOnLeft) Alignment.CenterStart else Alignment.CenterEnd)
-                            .padding(start = 6.dp, end = 6.dp)
-                    )
+                    BoxWithConstraints(modifier = Modifier.matchParentSize()) {
+                        // Rumus sama dengan KnobStrip: tengah (default) atau menempel bawah
+                        val hudTop = if (knobCenter) {
+                            ((maxHeight - 170.dp) / 2).coerceAtLeast(30.dp)
+                        } else {
+                            (maxHeight - 170.dp - 128.dp).coerceAtLeast(30.dp)
+                        }
+                        VerticalKnobHud(
+                            label = hudLabel,
+                            percent = hudPercent,
+                            style = hudStyle,
+                            alignStart = knobOnLeft,
+                            modifier = Modifier
+                                .align(if (knobOnLeft) Alignment.TopStart else Alignment.TopEnd)
+                                .padding(top = hudTop, start = 6.dp, end = 6.dp)
+                        )
+                    }
                 }
             }
 
@@ -3141,11 +3194,13 @@ private fun FolderRow(
     hasDot: Boolean,
     selected: Boolean,
     verticalPad: Dp = 13.dp,
+    rowMinHeight: Dp = 0.dp,
     onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = rowMinHeight)
             .clip(RoundedCornerShape(6.dp))
             .background(if (selected) Color(0xFF171717) else Color.Transparent)
             .clickable(onClick = onClick)
@@ -3401,3 +3456,225 @@ private fun evalSimple(raw: String): String = runCatching {
     }
     if (acc % 1.0 == 0.0) acc.toLong().toString() else String.format(Locale.US, "%.4f", acc).trimEnd('0').trimEnd('.')
 }.getOrDefault("Error")
+
+/* ---------------------------------------------------------------------------
+ * PRATINJAU LANGSUNG — miniatur beranda yang berubah saat pengaturan diubah.
+ * Skala ±30% dari layar asli; hanya bentuk, bukan teks, agar tetap tajam di OLED.
+ * ------------------------------------------------------------------------- */
+@Composable
+private fun LivePreviewPanel(
+    clockSizeSp: Int,
+    foldersBottom: Boolean,
+    rowPadDp: Int,
+    folderRows: Int,
+    knobCenter: Boolean,
+    knobOnLeft: Boolean,
+    compactDock: Boolean,
+    showBars: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color(0xFF070708))
+            .border(1.dp, Color(0xFF1B1B1D), RoundedCornerShape(8.dp))
+            .padding(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "PRATINJAU",
+                color = LpColors.Dim,
+                fontSize = 8.sp,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 0.7.sp
+            )
+            Text(
+                text = "LANGSUNG",
+                color = LpColors.Dim,
+                fontSize = 8.sp,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 0.7.sp
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(modifier = Modifier.fillMaxWidth().height(102.dp)) {
+            if (knobOnLeft) MiniKnobRail(knobCenter = knobCenter)
+            MiniHomeCanvas(
+                clockSizeSp = clockSizeSp,
+                foldersBottom = foldersBottom,
+                rowPadDp = rowPadDp,
+                folderRows = folderRows,
+                compactDock = compactDock,
+                showBars = showBars,
+                modifier = Modifier.weight(1f).fillMaxHeight()
+            )
+            if (!knobOnLeft) MiniKnobRail(knobCenter = knobCenter)
+        }
+    }
+}
+
+@Composable
+private fun MiniKnobRail(knobCenter: Boolean) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .width(14.dp)
+            .fillMaxHeight()
+            .background(Color(0xFF050505))
+    ) {
+        val wheelH = 44.dp
+        val top = if (knobCenter) {
+            ((maxHeight - wheelH) / 2).coerceAtLeast(10.dp)
+        } else {
+            (maxHeight - wheelH - 26.dp).coerceAtLeast(10.dp)
+        }
+        // Ikon bulan
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 2.dp)
+                .size(4.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF4A4A4C))
+        )
+        // Garis track
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 9.dp)
+                .width(0.7.dp)
+                .height((top - 9.dp).coerceAtLeast(0.dp))
+                .background(Color(0xFF232326))
+        )
+        Column(
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = top),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(6.dp)
+                    .height(wheelH)
+                    .clip(RoundedCornerShape(2.dp))
+                    .border(0.7.dp, Color(0xFF343437), RoundedCornerShape(2.dp))
+            )
+            Spacer(Modifier.height(3.dp))
+            repeat(3) {
+                Box(
+                    modifier = Modifier
+                        .padding(bottom = 3.dp)
+                        .size(3.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF2A2A2D))
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniHomeCanvas(
+    clockSizeSp: Int,
+    foldersBottom: Boolean,
+    rowPadDp: Int,
+    folderRows: Int,
+    compactDock: Boolean,
+    showBars: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
+        // Grill speaker: 2 bar tipis + pola titik
+        if (showBars) {
+            Box(Modifier.fillMaxWidth(0.95f).height(1.dp).background(Color(0xFF57575A)))
+            Spacer(Modifier.height(1.5.dp))
+            Box(Modifier.fillMaxWidth(0.75f).height(1.dp).background(Color(0xFF323235)))
+            Spacer(Modifier.height(3.dp))
+        }
+        MiniGrill(rows = 3)
+        Spacer(Modifier.height(5.dp))
+        // Jam + meta tanggal/baterai
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "10:42",
+                color = LpColors.White,
+                fontSize = (clockSizeSp * 0.30f).sp,
+                fontWeight = FontWeight.Light,
+                letterSpacing = (-(clockSizeSp * 0.013f)).sp
+            )
+            Column(horizontalAlignment = Alignment.End) {
+                Box(Modifier.width(24.dp).height(1.5.dp).background(Color(0xFF4C4C4E)))
+                Spacer(Modifier.height(2.dp))
+                Box(Modifier.width(18.dp).height(1.5.dp).background(Color(0xFF2B2B2E)))
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        // Fokus Hari Ini
+        Box(Modifier.fillMaxWidth(0.78f).height(1.5.dp).background(Color(0xFF3B3B3D)))
+        Spacer(Modifier.height(6.dp))
+        // Daftar folder: jumlah baris = Jumlah Folder per Layar, jarak = Jarak Baris Folder
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            verticalArrangement = if (foldersBottom) Arrangement.Bottom else Arrangement.Top
+        ) {
+            val gap = (rowPadDp * 0.22f).dp
+            repeat(folderRows) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.82f)
+                        .height(2.5.dp)
+                        .background(Color(0xFFEDEDED))
+                )
+                Spacer(Modifier.height(gap))
+            }
+        }
+        // Bar bawah CATATAN / SEMUA
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Box(Modifier.width(16.dp).height(1.5.dp).background(Color(0xFF5A5A5C)))
+            Box(Modifier.width(10.dp).height(1.5.dp).background(Color(0xFF5A5A5C)))
+        }
+        // Dock AI (hilang saat AI Dock Ringkas aktif)
+        if (!compactDock) {
+            Spacer(Modifier.height(3.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                repeat(9) { i ->
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(if (i % 2 == 0) 5.dp else 3.dp)
+                            .background(Color(0xFF3A3A3C))
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniGrill(rows: Int) {
+    Canvas(modifier = Modifier.fillMaxWidth().height((rows * 3).dp)) {
+        val pitchX = 4.5.dp.toPx()
+        val pitchY = 3.dp.toPx()
+        val radius = 0.55.dp.toPx()
+        for (r in 0 until rows) {
+            val y = 1.dp.toPx() + r * pitchY
+            var x = 0f
+            while (x < size.width) {
+                drawCircle(color = Color(0xFF2B2B2D), radius = radius, center = Offset(x, y))
+                x += pitchX
+            }
+        }
+    }
+}

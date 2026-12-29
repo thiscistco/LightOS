@@ -1,5 +1,12 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Progres Terbaru (Pratinjau langsung, folder per layar, HUD ikut knob, zona gestur 36dp)
+- **Pratinjau Langsung:** grup `Pengaturan → Tampilan & Ergonomi` kini punya kartu **PRATINJAU / LANGSUNG** di atas daftar. Miniatur beranda (±30% skala) langsung berubah saat `Posisi Knob Vertikal`, `Ukuran Jam`, `Posisi Daftar Folder`, `Jarak Baris Folder`, `Jumlah Folder per Layar`, `AI Dock Ringkas`, dan `Bar Baterai & Hari` diubah — tidak perlu kembali ke beranda untuk mengecek.
+- **`Jumlah Folder per Layar` (4/5/6):** tinggi tiap baris folder = `tinggi area / jumlah` (dibatasi 44–96dp), jadi 4 folder tampil lega dan 6 folder tampil padat. Karena daftar bisa melebihi satu layar, pemilihan lewat knob **otomatis menggeser daftar** hanya bila folder terpilih tidak terlihat.
+- **HUD menempel di roda knob:** bar volume/cahaya tidak lagi dipaku di tengah — posisinya memakai rumus yang sama dengan `KnobStrip`, jadi ikut turun saat `Posisi Knob Vertikal = Bawah`.
+- **Zona gestur bawah 36dp + haptik:** area ketuk-2× (kunci) dan geser-ke-atas (Semua Aplikasi) diperlebar dari 26dp ke 36dp, dan getaran halus muncul hanya ketika gestur benar-benar dikenali (bukan tiap sentuhan).
+- **Perbaikan:** `Bagikan Diagnostik` sebelumnya mengirim teks literal `${it.first}: ${it.second}`; sekarang berisi data sebenarnya. Diagnostik juga menambah baris **Tampilan** (`knob … · …sp · …dp · N/layar`) untuk verifikasi cepat.
+
 ## Progres Terbaru (Kontrol tampilan penuh + gestur di area bawah)
 - **Pengaturan → Tampilan & Ergonomi:** kini bisa langsung mengubah `Posisi Knob Vertikal` (Tengah/Bawah), `Ukuran Jam` (34/38/42/46sp), `Posisi Daftar Folder` (Bawah/Atas), `Jarak Baris Folder` (10/13/16dp), selain tinggi grill, posisi knob kiri/kanan, bar baterai, dan mode malam.
 - **`AI Dock Ringkas`** (grup AI): menyembunyikan log percakapan agar area folder lebih lega.
