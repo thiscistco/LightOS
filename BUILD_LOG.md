@@ -3,7 +3,8 @@
 ## Fase 4 — gelombang 3 (penutup fase: ringkasan izin, ukuran APK, README)
 - **Ringkasan izin di layar awal:** wizard `SIAPKAN LIGHTOS` kini punya baris `7/8 izin siap` di atas daftar langkah (putih bila lengkap) plus tautan `AUDIT LENGKAP` yang langsung membuka layar Audit Izin.
 - **Ukuran APK di Diagnostik:** baris `Ukuran APK` (`12,4 MB`) dihitung dari `PackageManager` + `apkSizeText()`, sebaris dengan `Minggu Ini`, `Satu Tangan`, dan `Cadangan`.
-- **README ditulis ulang** menjadi ringkasan produk: beranda, pengaturan, fungsional harian, ketenangan & kendali, struktur kode, dan rencana fase. Versi dikunci di `0.2.0` (APK `LightOS-v0.2.0-release.apk`).
+- **README ditulis ulang** menjadi ringkasan produk: beranda, pengaturan, fungsional harian, ketenangan & kendali, struktur kode, dan rencana fase.
+- **Penanda versi di CI:** `build-apk.yml` kini memakai satu variabel `VERSION=0.2.0` untuk tag rilis, nama berkas APK (`LightOS-v0.2.0-release.apk`), judul, dan catatan rilis — sebelumnya nama APK masih dipatok `v0.1.0`. Menaikkan versi berikutnya cukup mengubah satu baris itu (bersamaan dengan `versionName` di `build.gradle`).
 - **Fase 4 selesai** (gelombang 1–3): laporan 7 hari, audit izin + ukuran, jam tenang per app, batas pemakaian, DND otomatis, tunda 5/10/15. Berikutnya Fase 5: stabilisasi di perangkat sebelum menambah fitur.
 
 ## Fase 4 — gelombang 2 (Jam tenang per aplikasi)
