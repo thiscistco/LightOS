@@ -36,7 +36,13 @@ data class LightOsPrefs(
     val gestureDoubleTapLock: Boolean = true,
     val swipeHintSeen: Int = 0,
     val shortcutsRaw: String = "",
-    val shortcutSlots: Int = 4
+    val shortcutSlots: Int = 4,
+    val pauseNormal: Int = 5,
+    val pauseNight: Int = 10,
+    val autoNight: Boolean = false,
+    val showNotifDots: Boolean = true,
+    val sortFoldersAZ: Boolean = false,
+    val voiceAi: Boolean = true
 )
 
 class LightOsStore(private val context: Context) {
@@ -60,6 +66,12 @@ class LightOsStore(private val context: Context) {
         val SWIPE_HINT_SEEN = intPreferencesKey("swipe_hint_seen")
         val SHORTCUTS = stringPreferencesKey("shortcuts_v1")
         val SHORTCUT_SLOTS = intPreferencesKey("shortcut_slots")
+        val PAUSE_NORMAL = intPreferencesKey("pause_normal")
+        val PAUSE_NIGHT = intPreferencesKey("pause_night")
+        val AUTO_NIGHT = booleanPreferencesKey("auto_night")
+        val SHOW_NOTIF_DOTS = booleanPreferencesKey("show_notif_dots")
+        val SORT_FOLDERS_AZ = booleanPreferencesKey("sort_folders_az")
+        val VOICE_AI = booleanPreferencesKey("voice_ai")
     }
 
     val prefsFlow: Flow<LightOsPrefs> = context.lightOsDataStore.data.map { p ->
@@ -86,7 +98,13 @@ class LightOsStore(private val context: Context) {
             gestureDoubleTapLock = p[Keys.GESTURE_DOUBLE_TAP_LOCK] ?: true,
             swipeHintSeen = p[Keys.SWIPE_HINT_SEEN] ?: 0,
             shortcutsRaw = p[Keys.SHORTCUTS] ?: "",
-            shortcutSlots = p[Keys.SHORTCUT_SLOTS] ?: 4
+            shortcutSlots = p[Keys.SHORTCUT_SLOTS] ?: 4,
+            pauseNormal = p[Keys.PAUSE_NORMAL] ?: 5,
+            pauseNight = p[Keys.PAUSE_NIGHT] ?: 10,
+            autoNight = p[Keys.AUTO_NIGHT] ?: false,
+            showNotifDots = p[Keys.SHOW_NOTIF_DOTS] ?: true,
+            sortFoldersAZ = p[Keys.SORT_FOLDERS_AZ] ?: false,
+            voiceAi = p[Keys.VOICE_AI] ?: true
         )
     }
 
@@ -151,6 +169,29 @@ class LightOsStore(private val context: Context) {
 
     suspend fun saveGestureDoubleTapLock(enabled: Boolean) {
         context.lightOsDataStore.edit { it[Keys.GESTURE_DOUBLE_TAP_LOCK] = enabled }
+    }
+
+    suspend fun savePauseDurations(normal: Int, night: Int) {
+        context.lightOsDataStore.edit {
+            it[Keys.PAUSE_NORMAL] = normal
+            it[Keys.PAUSE_NIGHT] = night
+        }
+    }
+
+    suspend fun saveAutoNight(enabled: Boolean) {
+        context.lightOsDataStore.edit { it[Keys.AUTO_NIGHT] = enabled }
+    }
+
+    suspend fun saveShowNotifDots(enabled: Boolean) {
+        context.lightOsDataStore.edit { it[Keys.SHOW_NOTIF_DOTS] = enabled }
+    }
+
+    suspend fun saveVoiceAi(enabled: Boolean) {
+        context.lightOsDataStore.edit { it[Keys.VOICE_AI] = enabled }
+    }
+
+    suspend fun saveSortFoldersAZ(enabled: Boolean) {
+        context.lightOsDataStore.edit { it[Keys.SORT_FOLDERS_AZ] = enabled }
     }
 
     suspend fun saveShortcutSlots(count: Int) {

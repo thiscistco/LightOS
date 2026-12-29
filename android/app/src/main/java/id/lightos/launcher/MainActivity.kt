@@ -1,7 +1,10 @@
 package id.lightos.launcher
 
+import android.Manifest
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.net.Uri
@@ -10,6 +13,8 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -39,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -66,6 +72,8 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -166,6 +174,16 @@ fun LightOSApp() {
     var shortcutSlotCount by remember { mutableIntStateOf(4) }
     var notifAccessOn by remember { mutableStateOf(false) }
     var dragTargetIdx by remember { mutableIntStateOf(-1) }
+    // Preferensi perilaku
+    var pauseNormal by remember { mutableIntStateOf(5) }
+    var pauseNight by remember { mutableIntStateOf(10) }
+    var autoNight by remember { mutableStateOf(false) }
+    var showNotifDots by remember { mutableStateOf(true) }
+    var sortFoldersAZ by remember { mutableStateOf(false) }
+    var voiceAi by remember { mutableStateOf(true) }
+    // Kalender (Fokus Hari Ini)
+    var calendarAccess by remember { mutableStateOf(hasCalendarAccess(context)) }
+    var focusLine by remember { mutableStateOf("") }
     var shortcutSlot by remember { mutableIntStateOf(0) }
     var undoFolder by remember { mutableStateOf<FolderDef?>(null) }
     var undoFolderIndex by remember { mutableIntStateOf(0) }
@@ -186,7 +204,7 @@ fun LightOSApp() {
 
     // Folder layar utama: urutan & nama dari foldersDef, isi dari items + folderMap
     val folders: List<FolderEntry> = remember(
-        installedApps, foldersDef, folderMap, customLabels, hiddenPackages, distractPackages
+        installedApps, foldersDef, folderMap, customLabels, hiddenPackages, distractPackages, sortFoldersAZ
     ) {
         foldersDef.map { def ->
             val installedInFolder = installedApps
@@ -203,7 +221,7 @@ fun LightOSApp() {
                 apps = (fromTokens + installedInFolder)
                     .distinctBy { it.packageName.ifEmpty { it.name } }
             )
-        }
+        }.let { list -> if (sortFoldersAZ) list.sortedBy { it.name.lowercase() } else list }
     }
 
     // UI State
@@ -281,6 +299,12 @@ fun LightOSApp() {
         swipeHintSeen = saved.swipeHintSeen
         Shortcuts.decode(saved.shortcutsRaw)?.let { shortcuts = it }
         shortcutSlotCount = saved.shortcutSlots.coerceIn(3, 5)
+        pauseNormal = saved.pauseNormal
+        pauseNight = saved.pauseNight
+        autoNight = saved.autoNight
+        showNotifDots = saved.showNotifDots
+        sortFoldersAZ = saved.sortFoldersAZ
+        voiceAi = saved.voiceAi
         notifAccessOn = NotificationManagerCompat
             .getEnabledListenerPackages(context)
             .contains(context.packageName)
@@ -293,6 +317,26 @@ fun LightOSApp() {
         if (undoFolder != null) {
             delay(5000L)
             undoFolder = null
+        }
+    }
+
+    // Agenda hari ini (Kalender) -> Fokus Hari Ini
+    LaunchedEffect(calendarAccess) {
+        while (true) {
+            focusLine = readNextCalendarEvent(context)
+            delay(60_000L)
+        }
+    }
+
+    // Mode malam otomatis 22:00 - 06:00
+    LaunchedEffect(autoNight, now) {
+        if (autoNight) {
+            val hour = now.get(Calendar.HOUR_OF_DAY)
+            val shouldBeNight = hour >= 22 || hour < 6
+            if (shouldBeNight != nightMode) {
+                nightMode = shouldBeNight
+                scope.launch { store.saveNightMode(shouldBeNight) }
+            }
         }
     }
 
@@ -323,7 +367,7 @@ fun LightOSApp() {
     var pauseRemaining by remember { mutableIntStateOf(5) }
     LaunchedEffect(view, pauseApp) {
         if (view == "pause") {
-            pauseRemaining = if (nightMode) 10 else 5
+            pauseRemaining = if (nightMode) pauseNight else pauseNormal
             while (pauseRemaining > 0) {
                 delay(1000L)
                 pauseRemaining--
@@ -483,7 +527,7 @@ fun LightOSApp() {
     fun navigateBack() {
         when (view) {
             "settings-sub" -> view = "settings"
-            "hidden-pin", "hidden-apps" -> view = "settings-sub"
+            "hidden-pin", "hidden-apps", "distract-list" -> view = "settings-sub"
             "folder-add" -> view = "folder"
             "app-menu" -> view = previousView
             "folder-edit" -> view = "layout"
@@ -596,6 +640,93 @@ fun LightOSApp() {
         }
     }
 
+    // ---- Perintah suara nyata (SpeechRecognizer, id-ID) ----
+    val voice = remember {
+        VoiceRecognizer(
+            context = context,
+            onListening = { listening = it },
+            onPartial = { aiInput = it },
+            onFinal = { text ->
+                aiInput = ""
+                runAiCommand(text)
+            },
+            onError = { message -> chatMessages.add(ChatMsg(false, message)) }
+        )
+    }
+    DisposableEffect(Unit) {
+        onDispose { voice.cancel() }
+    }
+    val micLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        chatMessages.add(
+            ChatMsg(
+                false,
+                if (granted) "Mikrofon siap. Tahan tombol untuk bicara."
+                else "Izin mikrofon diperlukan untuk perintah suara."
+            )
+        )
+    }
+    val calendarLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        calendarAccess = granted
+        focusLine = if (granted) readNextCalendarEvent(context) else ""
+        if (!granted) chatMessages.add(ChatMsg(false, "Izin kalender ditolak."))
+    }
+
+    // ---- Cadangan JSON (dibagikan lewat aplikasi lain) ----
+    fun backupJson(): String = runCatching {
+        val root = JSONObject()
+        root.put("app", "LightOS")
+        root.put("version", 2)
+        root.put("savedAt", System.currentTimeMillis())
+        root.put("noteText", noteText)
+        root.put("nightMode", nightMode)
+        root.put("knobOnLeft", knobOnLeft)
+        root.put("showBars", showBars)
+        root.put("grillHeightDp", grillHeight.value.toInt())
+        root.put("brightnessPct", brightnessPct)
+        root.put("volumePct", volumePct)
+        root.put("pauseNormal", pauseNormal)
+        root.put("pauseNight", pauseNight)
+        root.put("autoNight", autoNight)
+        root.put("showNotifDots", showNotifDots)
+        root.put("sortFoldersAZ", sortFoldersAZ)
+        root.put("voiceAi", voiceAi)
+        root.put("shortcutSlots", shortcutSlotCount)
+        val hidden = JSONArray()
+        hiddenPackages.forEach { hidden.put(it) }
+        root.put("hiddenPackages", hidden)
+        val distract = JSONArray()
+        distractPackages.forEach { distract.put(it) }
+        root.put("distractPackages", distract)
+        val labels = JSONObject()
+        customLabels.forEach { (k, v) -> labels.put(k, v) }
+        root.put("customLabels", labels)
+        val assign = JSONObject()
+        folderMap.forEach { (k, v) -> assign.put(k, v) }
+        root.put("folderMap", assign)
+        root.put("folders", JSONArray(HomeLayout.encode(foldersDef)))
+        root.put("shortcuts", JSONArray(Shortcuts.encode(shortcuts)))
+        root.toString(2)
+    }.getOrElse { "{}" }
+
+    fun shareBackup() {
+        runCatching {
+            val json = backupJson()
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "LightOS-backup.json")
+                putExtra(Intent.EXTRA_TEXT, json)
+            }
+            context.startActivity(
+                Intent.createChooser(send, "Cadangkan LightOS")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
+    }
+
     fun activeItemCount(): Int = when (view) {
         "home" -> folders.size
         "folder" -> currentFolder?.apps?.size ?: 0
@@ -676,6 +807,7 @@ fun LightOSApp() {
         TopSpeakerGrill(
             height = grillHeight,
             showBars = showBars,
+            notifActive = NotifBus.counts.isNotEmpty(),
             batteryPct = batteryPct,
             dayProgress = dayProgress,
             onDoubleTap = { goHome() },
@@ -775,9 +907,13 @@ fun LightOSApp() {
                         }
                     }
 
-                    // 1-line Fokus Hari Ini
+                    // 1-line Fokus Hari Ini (dari Kalender)
                     Text(
-                        text = "14:00 · Meeting tim",
+                        text = when {
+                            !calendarAccess -> "Kalender belum diizinkan"
+                            focusLine.isEmpty() -> "Tidak ada agenda hari ini"
+                            else -> focusLine
+                        },
                         color = LpColors.Dim,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
@@ -812,7 +948,7 @@ fun LightOSApp() {
                                             ListRow(
                                                 label = folder.name,
                                                 sub = "${folder.apps.size}",
-                                                hasDot = folder.apps.any { app ->
+                                                hasDot = showNotifDots && folder.apps.any { app ->
                                                     app.packageName.isNotEmpty() &&
                                                         (NotifBus.counts[app.packageName] ?: 0) > 0
                                                 },
@@ -1199,6 +1335,8 @@ fun LightOSApp() {
                                         ListRow(
                                             label = app.name,
                                             sub = app.note,
+                                            hasDot = showNotifDots && app.packageName.isNotEmpty() &&
+                                                (NotifBus.counts[app.packageName] ?: 0) > 0,
                                             selected = idx == selectedIndex,
                                             onClick = { openEntry(app) },
                                             onLongClick = if (app.packageName.isNotEmpty()) {
@@ -1661,14 +1799,33 @@ fun LightOSApp() {
                                     }
                                 }
                             }
+                            "distract-list" -> {
+                                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                    item { MonoSectionLabel("TANDAI APLIKASI YANG BUTUH JEDA SADAR") }
+                                    itemsIndexed(installedApps) { _, app ->
+                                        val on = distractPackages.contains(app.packageName)
+                                        ToggleRow(
+                                            label = customLabels[app.packageName] ?: app.name,
+                                            on = on,
+                                            onClick = {
+                                                val next = if (on) distractPackages - app.packageName
+                                                else distractPackages + app.packageName
+                                                distractPackages = next
+                                                scope.launch { store.saveDistractPackages(next) }
+                                            }
+                                        )
+                                    }
+                                    item { Spacer(Modifier.height(12.dp)) }
+                                }
+                            }
                             "settings" -> {
                                 val groups = listOf(
                                     Triple("gesture", "Gestur & Tata Letak", "Ketuk 2× · geser"),
                                     Triple("display", "Tampilan & Ergonomi", "Grill, knob"),
                                     Triple("folders", "Folder & Aplikasi", "Urutan, sembunyikan"),
-                                    Triple("focus", "Fokus & Jeda Sadar", if (nightMode) "10d" else "5d"),
-                                    Triple("ai", "AI, Suara & Bahasa", "ID · Lokal"),
-                                    Triple("defaults", "Keyboard & Bawaan", "IME, Telepon"),
+                                    Triple("focus", "Fokus & Jeda Sadar", "${if (nightMode) pauseNight else pauseNormal}d"),
+                                    Triple("ai", "AI, Suara & Bahasa", if (voiceAi) "Suara" else "Mati"),
+                                    Triple("defaults", "Launcher & Bawaan", if (isDefaultLauncher(context)) "Default" else "Belum"),
                                     Triple("perms", "Perizinan Sistem", "Izin & XOS")
                                 )
                                 LazyColumn {
@@ -1686,6 +1843,14 @@ fun LightOSApp() {
                                 }
                             }
                             "settings-sub" -> {
+                                val isDefaultNow = isDefaultLauncher(context)
+                                val imeOn = isKeyboardEnabled(context)
+                                val writeOk = Settings.System.canWrite(context)
+                                val dndOk = (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                                    .isNotificationPolicyAccessGranted
+                                val micOk = ContextCompat.checkSelfPermission(
+                                    context, Manifest.permission.RECORD_AUDIO
+                                ) == PackageManager.PERMISSION_GRANTED
                                 val rows = when (settingsGroup) {
                                     "gesture" -> listOf(
                                         "Tata Letak Layar Utama" to "${foldersDef.size} folder",
@@ -1700,122 +1865,170 @@ fun LightOSApp() {
                                         "Tinggi Grill Atas" to "${grillHeight.value.toInt()}dp",
                                         "Posisi Knob" to if (knobOnLeft) "Kiri" else "Kanan",
                                         "Bar Baterai & Hari" to if (showBars) "Aktif" else "Mati",
-                                        "Jam Bangun–Tidur" to "06:00–22:00",
-                                        "Mode Tidur / Malam" to if (nightMode) "Aktif" else "Mati"
+                                        "Mode Tidur / Malam" to if (nightMode) "Aktif" else "Mati",
+                                        "Mode Malam Otomatis" to if (autoNight) "22:00–06:00" else "Mati"
                                     )
                                     "folders" -> listOf(
                                         "Tata Letak & Urutan" to "Ubah",
                                         "Jumlah Folder" to "${folders.size}",
+                                        "Urutan Daftar" to if (sortFoldersAZ) "Abjad A–Z" else "Manual",
+                                        "Dot Notifikasi" to if (showNotifDots) "Aktif" else "Mati",
                                         "Aplikasi Tersembunyi" to "${hiddenPackages.size} app",
-                                        "Ubah PIN (4 angka)" to "****",
-                                        "Urutan Daftar" to "Abjad A–Z",
-                                        "Dot Notifikasi" to "Halus (putih)"
+                                        "Ubah PIN (4 angka)" to "••••"
                                     )
                                     "focus" -> listOf(
-                                        "Jeda Normal" to "5 detik",
-                                        "Jeda Mode Malam" to "10 detik",
-                                        "App Terjeda" to "WA, IG, YT"
+                                        "Jeda Normal" to "$pauseNormal detik",
+                                        "Jeda Mode Malam" to "$pauseNight detik",
+                                        "App Terjeda" to "${distractPackages.size} app"
                                     )
                                     "ai" -> listOf(
-                                        "Bahasa Antarmuka" to "Indonesia",
-                                        "Model AI Offline" to "Unduh (Fase 2)",
-                                        "Penyedia Cloud" to "Opsional"
+                                        "Perintah Suara" to if (voiceAi) "Aktif · id-ID" else "Mati",
+                                        "Bahasa" to "Indonesia",
+                                        "Model AI Offline" to "Fase 2"
                                     )
                                     "defaults" -> listOf(
-                                        "LightOS Keyboard" to "Aktifkan IME",
-                                        "Dialer & SMS" to "Fase 3",
-                                        "Launcher Default" to "Pilih default"
+                                        "Jadikan Launcher Default" to if (isDefaultNow) "SUDAH" else "Belum",
+                                        "LightOS Keyboard" to if (imeOn) "AKTIF" else "Belum",
+                                        "Dialer & SMS" to "Fase 3"
                                     )
                                     else -> listOf(
-                                        "Ubah Cahaya" to "WRITE_SETTINGS",
-                                        "Volume / DND" to "AudioManager",
+                                        "Ubah Cahaya" to if (writeOk) "AKTIF" else "Belum",
+                                        "Volume / DND" to if (dndOk) "AKTIF" else "Belum",
                                         "Akses Notifikasi" to if (notifAccessOn) "AKTIF" else "Belum",
-                                        "Usage Access" to if (screenTimeText.isEmpty()) "Belum" else "AKTIF",
-                                        "Mikrofon (AI)" to "RECORD_AUDIO",
+                                        "Usage Access" to if (screenTimeText.isNotEmpty()) "AKTIF" else "Belum",
+                                        "Kalender (Fokus)" to if (calendarAccess) "AKTIF" else "Belum",
+                                        "Mikrofon (AI)" to if (micOk) "AKTIF" else "Belum",
                                         "Baterai XOS" to "Pengecualian",
-                                        "Cadangkan (JSON)" to "Ekspor/Impor"
+                                        "Cadangkan (JSON)" to "Bagikan"
                                     )
                                 }
                                 LazyColumn {
                                     itemsIndexed(rows) { _, r ->
                                         ListRow(label = r.first, sub = r.second, fontSize = 14, onClick = {
-                                            if (r.first == "Tata Letak Layar Utama") {
-                                                openLayoutEditor()
-                                            }
-                                            if (r.first == "Ketuk 2× Jam → Kunci") {
-                                                gestureDoubleTapLock = !gestureDoubleTapLock
-                                                scope.launch { store.saveGestureDoubleTapLock(gestureDoubleTapLock) }
-                                            }
-                                            if (r.first == "Geser ke Atas → Semua") {
-                                                gestureSwipeAll = !gestureSwipeAll
-                                                scope.launch { store.saveGestureSwipeAll(gestureSwipeAll) }
-                                            }
-                                            if (r.first == "Jumlah Pintasan") {
-                                                shortcutSlotCount = when (shortcutSlotCount) {
-                                                    3 -> 4
-                                                    4 -> 5
-                                                    else -> 3
+                                            when (r.first) {
+                                                "Tata Letak Layar Utama", "Tata Letak & Urutan" -> openLayoutEditor()
+                                                "Ketuk 2× Jam → Kunci" -> {
+                                                    gestureDoubleTapLock = !gestureDoubleTapLock
+                                                    scope.launch { store.saveGestureDoubleTapLock(gestureDoubleTapLock) }
                                                 }
-                                                scope.launch { store.saveShortcutSlots(shortcutSlotCount) }
-                                            }
-                                            if (r.first == "Atur Pintasan") {
-                                                shortcutSlot = 0
-                                                view = "shortcut-pick"
-                                            }
-                                            if (r.first == "Aksesibilitas Kunci") {
-                                                LockHelper.openAccessibilitySettings(context)
-                                            }
-                                            if (r.first == "Admin Perangkat") {
-                                                if (adminOn) LockHelper.removeDeviceAdmin(context)
-                                                else LockHelper.requestDeviceAdmin(context)
-                                            }
-                                            if (r.first == "Posisi Knob") {
-                                                knobOnLeft = !knobOnLeft
-                                                scope.launch { store.saveKnobOnLeft(knobOnLeft) }
-                                            }
-                                            if (r.first == "Bar Baterai & Hari") {
-                                                showBars = !showBars
-                                                scope.launch { store.saveShowBars(showBars) }
-                                            }
-                                            if (r.first == "Mode Tidur / Malam") {
-                                                nightMode = !nightMode
-                                                scope.launch { store.saveNightMode(nightMode) }
-                                            }
-                                            if (r.first == "Tata Letak & Urutan") {
-                                                openLayoutEditor()
-                                            }
-                                            if (r.first == "Aplikasi Tersembunyi") {
-                                                pinPurpose = "unlock"
-                                                pinInput = ""
-                                                pinError = ""
-                                                view = "hidden-pin"
-                                            }
-                                            if (r.first == "Ubah PIN (4 angka)") {
-                                                pinPurpose = "change"
-                                                pinInput = ""
-                                                pinError = ""
-                                                view = "hidden-pin"
-                                            }
-                                            if (r.first == "LightOS Keyboard") {
-                                                openSystemSettings(context, Settings.ACTION_INPUT_METHOD_SETTINGS)
-                                            }
-                                            if (r.first == "Launcher Default") {
-                                                openSystemSettings(context, Settings.ACTION_HOME_SETTINGS)
-                                            }
-                                            if (r.first == "Ubah Cahaya") {
-                                                openSystemSettings(context, Settings.ACTION_MANAGE_WRITE_SETTINGS, packageUri = true)
-                                            }
-                                            if (r.first == "Volume / DND") {
-                                                openSystemSettings(context, Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
-                                            }
-                                            if (r.first == "Akses Notifikasi") {
-                                                openSystemSettings(context, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                                            }
-                                            if (r.first == "Usage Access") {
-                                                openSystemSettings(context, Settings.ACTION_USAGE_ACCESS_SETTINGS)
-                                            }
-                                            if (r.first == "Baterai XOS") {
-                                                openSystemSettings(context, Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                                "Geser ke Atas → Semua" -> {
+                                                    gestureSwipeAll = !gestureSwipeAll
+                                                    scope.launch { store.saveGestureSwipeAll(gestureSwipeAll) }
+                                                }
+                                                "Jumlah Pintasan" -> {
+                                                    shortcutSlotCount = when (shortcutSlotCount) {
+                                                        3 -> 4
+                                                        4 -> 5
+                                                        else -> 3
+                                                    }
+                                                    scope.launch { store.saveShortcutSlots(shortcutSlotCount) }
+                                                }
+                                                "Atur Pintasan" -> {
+                                                    shortcutSlot = 0
+                                                    view = "shortcut-pick"
+                                                }
+                                                "Aksesibilitas Kunci" -> LockHelper.openAccessibilitySettings(context)
+                                                "Admin Perangkat" -> if (adminOn) {
+                                                    LockHelper.removeDeviceAdmin(context)
+                                                } else {
+                                                    LockHelper.requestDeviceAdmin(context)
+                                                }
+                                                "Tinggi Grill Atas" -> {
+                                                    val next = when (grillHeight.value.toInt()) {
+                                                        140 -> 155
+                                                        155 -> 165
+                                                        165 -> 180
+                                                        else -> 140
+                                                    }
+                                                    grillHeight = next.dp
+                                                    scope.launch { store.saveGrillHeight(next.toFloat()) }
+                                                }
+                                                "Posisi Knob" -> {
+                                                    knobOnLeft = !knobOnLeft
+                                                    scope.launch { store.saveKnobOnLeft(knobOnLeft) }
+                                                }
+                                                "Bar Baterai & Hari" -> {
+                                                    showBars = !showBars
+                                                    scope.launch { store.saveShowBars(showBars) }
+                                                }
+                                                "Mode Tidur / Malam" -> {
+                                                    nightMode = !nightMode
+                                                    scope.launch { store.saveNightMode(nightMode) }
+                                                }
+                                                "Mode Malam Otomatis" -> {
+                                                    autoNight = !autoNight
+                                                    scope.launch { store.saveAutoNight(autoNight) }
+                                                }
+                                                "Urutan Daftar" -> {
+                                                    sortFoldersAZ = !sortFoldersAZ
+                                                    scope.launch { store.saveSortFoldersAZ(sortFoldersAZ) }
+                                                }
+                                                "Dot Notifikasi" -> {
+                                                    showNotifDots = !showNotifDots
+                                                    scope.launch { store.saveShowNotifDots(showNotifDots) }
+                                                }
+                                                "Aplikasi Tersembunyi" -> {
+                                                    pinPurpose = "unlock"
+                                                    pinInput = ""
+                                                    pinError = ""
+                                                    view = "hidden-pin"
+                                                }
+                                                "Ubah PIN (4 angka)" -> {
+                                                    pinPurpose = "change"
+                                                    pinInput = ""
+                                                    pinError = ""
+                                                    view = "hidden-pin"
+                                                }
+                                                "Jeda Normal" -> {
+                                                    pauseNormal = when (pauseNormal) {
+                                                        3 -> 5
+                                                        5 -> 10
+                                                        else -> 3
+                                                    }
+                                                    scope.launch { store.savePauseDurations(pauseNormal, pauseNight) }
+                                                }
+                                                "Jeda Mode Malam" -> {
+                                                    pauseNight = when (pauseNight) {
+                                                        5 -> 10
+                                                        10 -> 15
+                                                        else -> 5
+                                                    }
+                                                    scope.launch { store.savePauseDurations(pauseNormal, pauseNight) }
+                                                }
+                                                "App Terjeda" -> view = "distract-list"
+                                                "Perintah Suara" -> {
+                                                    voiceAi = !voiceAi
+                                                    scope.launch { store.saveVoiceAi(voiceAi) }
+                                                }
+                                                "Jadikan Launcher Default" -> requestDefaultLauncher(context)
+                                                "LightOS Keyboard" -> openSystemSettings(
+                                                    context, Settings.ACTION_INPUT_METHOD_SETTINGS
+                                                )
+                                                "Dialer & SMS" -> openSystemSettings(
+                                                    context, Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS
+                                                )
+                                                "Ubah Cahaya" -> openSystemSettings(
+                                                    context, Settings.ACTION_MANAGE_WRITE_SETTINGS, packageUri = true
+                                                )
+                                                "Volume / DND" -> openSystemSettings(
+                                                    context, Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS
+                                                )
+                                                "Akses Notifikasi" -> openSystemSettings(
+                                                    context, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS
+                                                )
+                                                "Usage Access" -> openSystemSettings(
+                                                    context, Settings.ACTION_USAGE_ACCESS_SETTINGS
+                                                )
+                                                "Kalender (Fokus)" -> calendarLauncher.launch(
+                                                    Manifest.permission.READ_CALENDAR
+                                                )
+                                                "Mikrofon (AI)" -> micLauncher.launch(
+                                                    Manifest.permission.RECORD_AUDIO
+                                                )
+                                                "Baterai XOS" -> openSystemSettings(
+                                                    context, Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
+                                                )
+                                                "Cadangkan (JSON)" -> shareBackup()
                                             }
                                         })
                                     }
@@ -1955,15 +2168,19 @@ fun LightOSApp() {
                 runAiCommand(aiInput)
                 aiInput = ""
             },
-            onStartListen = { listening = true },
-            onStopListen = {
-                if (listening) {
-                    listening = false
-                    val samples = listOf("Catat beli kopi hitam", "Pasang timer 10 menit", "Buka catatan", "Beranda")
-                    runAiCommand(samples[voiceSampleIdx % samples.size])
-                    voiceSampleIdx++
+            onStartListen = {
+                if (!voiceAi) {
+                    chatMessages.add(ChatMsg(false, "Perintah suara dimatikan di Pengaturan."))
+                } else if (
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                    PackageManager.PERMISSION_GRANTED
+                ) {
+                    voice.start()
+                } else {
+                    micLauncher.launch(Manifest.permission.RECORD_AUDIO)
                 }
             },
+            onStopListen = { voice.stop() },
             modifier = Modifier.alpha(contentAlpha)
         )
     }
@@ -1973,6 +2190,7 @@ fun LightOSApp() {
 private fun TopSpeakerGrill(
     height: Dp,
     showBars: Boolean,
+    notifActive: Boolean,
     batteryPct: Int,
     dayProgress: Float,
     onDoubleTap: () -> Unit,
@@ -2035,6 +2253,14 @@ private fun TopSpeakerGrill(
                     x += step
                 }
                 y += step
+            }
+            // Satu titik grill menyala halus saat ada notifikasi
+            if (notifActive) {
+                drawCircle(
+                    color = LpColors.White.copy(alpha = 0.9f),
+                    radius = radius * 1.7f,
+                    center = Offset(size.width / 2f, size.height * 0.72f)
+                )
             }
         }
     }

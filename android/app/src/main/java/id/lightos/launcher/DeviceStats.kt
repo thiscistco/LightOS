@@ -1,9 +1,19 @@
 package id.lightos.launcher
 
+import android.Manifest
 import android.app.AppOpsManager
+import android.app.role.RoleManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ResolveInfo
+import android.provider.CalendarContract
+import android.provider.Settings
+import android.text.format.DateFormat
 import android.os.Build
 import android.os.Process
+import androidx.core.content.ContextCompat
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
@@ -56,3 +66,91 @@ fun readScreenTimeToday(context: Context): String {
     val mins = minutes % 60
     return if (hours > 0) "${hours}j ${mins}m" else "${mins}m"
 }
+
+
+/** Apakah LightOS sudah menjadi launcher (Home) default. */
+fun isDefaultLauncher(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val roles = context.getSystemService(RoleManager::class.java)
+        if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_HOME)) {
+            return roles.isRoleHeld(RoleManager.ROLE_HOME)
+        }
+    }
+    val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+    val resolved: ResolveInfo? = context.packageManager
+        .resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)
+    return resolved?.activityInfo?.packageName == context.packageName
+}
+
+/** Minta jadi launcher default: dialog Role (Android 10+) atau halaman Beranda sistem. */
+fun requestDefaultLauncher(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val roles = context.getSystemService(RoleManager::class.java)
+        if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_HOME)) {
+            if (roles.isRoleHeld(RoleManager.ROLE_HOME)) return
+            val request = roles.createRequestRoleIntent(RoleManager.ROLE_HOME)
+            runCatching {
+                context.startActivity(request.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            return
+        }
+    }
+    runCatching {
+        context.startActivity(
+            Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }
+}
+
+fun hasCalendarAccess(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) ==
+        PackageManager.PERMISSION_GRANTED
+
+/** Agenda berikutnya hari ini: "14:00 · Meeting tim". Kosong bila tidak ada / belum diizinkan. */
+fun readNextCalendarEvent(context: Context): String {
+    if (!hasCalendarAccess(context)) return ""
+    return runCatching {
+        val dayStart = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val startMillis = maxOf(dayStart.timeInMillis, System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(30))
+        val endMillis = dayStart.timeInMillis + TimeUnit.DAYS.toMillis(1)
+        val uri = CalendarContract.Instances.CONTENT_URI.buildUpon()
+            .appendPath(startMillis.toString())
+            .appendPath(endMillis.toString())
+            .build()
+        val projection = arrayOf(
+            CalendarContract.Instances.TITLE,
+            CalendarContract.Instances.BEGIN,
+            CalendarContract.Instances.ALL_DAY
+        )
+        context.contentResolver.query(
+            uri,
+            projection,
+            null,
+            null,
+            CalendarContract.Instances.BEGIN + " ASC"
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val title = cursor.getString(0) ?: "Agenda"
+                val begin = cursor.getLong(1)
+                val allDay = cursor.getInt(2) == 1
+                if (allDay) title else DateFormat.format("HH:mm", begin).toString() + " · " + title
+            } else null
+        }
+    }.getOrNull() ?: ""
+}
+
+
+/** Apakah LightOS Keyboard sudah diaktifkan sebagai IME. */
+fun isKeyboardEnabled(context: Context): Boolean = runCatching {
+    val id = ComponentName(context, LightOsKeyboardService::class.java)
+    val enabled = Settings.Secure.getString(
+        context.contentResolver,
+        Settings.Secure.ENABLED_INPUT_METHODS
+    ) ?: return false
+    enabled.contains(id.flattenToShortString()) || enabled.contains(id.flattenToString())
+}.getOrDefault(false)
