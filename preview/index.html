@@ -1371,8 +1371,8 @@
         name: 'Komunikasi',
         hasNotif: true,
         apps: [
-          { name: 'Telepon', type: 'app', note: 'Dialer' },
-          { name: 'Pesan SMS', type: 'app', note: 'Pesan' },
+          { name: 'Telepon', type: 'tool-phone', note: 'Bawaan' },
+          { name: 'Pesan', type: 'tool-sms', note: 'Bawaan' },
           { name: 'WhatsApp', type: 'distract', note: 'Jeda 5d' },
           { name: 'Kontak', type: 'app', note: 'Daftar' }
         ]
@@ -1448,6 +1448,16 @@
       appearanceProfile: 'siang',
       lastChanged: null,
       settingsQuery: '',
+      lookProfiles: [],
+      autoProfile: false,
+      undoSnap: null,
+      dialNumber: '',
+      smsThreads: [
+        { from: '+62 812 3456 7890', body: 'Oke, besok jam 9 di kantor ya.', date: Date.now() - 3600e3 },
+        { from: 'BANK', body: 'Transaksi Rp 45.000 berhasil. Saldo Rp 1.204.000.', date: Date.now() - 8600e3 },
+        { from: '+62 878 1122 3344', body: 'Paket sudah sampai di pos keamanan.', date: Date.now() - 26000e3 },
+        { from: 'GOJEK', body: 'Driver tiba dalam 3 menit.', date: Date.now() - 41000e3 }
+      ],
       sheetOpen: false,
       sheetFrac: 0.58,
       gesturePanel: true,
@@ -1524,6 +1534,11 @@
         state.view = 'timer';
       } else if (item.type === 'settings') {
         state.view = 'settings';
+      } else if (item.type === 'tool-phone') {
+        state.dialNumber = '';
+        state.view = 'phone';
+      } else if (item.type === 'tool-sms') {
+        state.view = 'sms';
       } else if (item.type === 'distract') {
         state.pauseApp = item.name;
         state.pauseRemaining = state.nightMode ? 10 : 5;
@@ -1585,6 +1600,8 @@
               ['Mode Tidur / Malam', state.nightMode ? 'Aktif' : 'Mati'],
               ['Mode Malam Otomatis', '22:00–06:00'],
               ['Buka Panel Cepat', 'Setengah layar'],
+              ['Profil Otomatis 06/18', state.autoProfile ? 'Aktif' : 'Mati'],
+              ...(state.undoSnap ? [['Batalkan Perubahan Terakhir', 'Batal']] : []),
               ['Kembalikan Tampilan Awal', 'Reset']
             ]
           },
@@ -1625,7 +1642,7 @@
             rows: [
               ['Jadikan Launcher Default', 'Belum'],
               ['LightOS Keyboard', 'AKTIF'],
-              ['Dialer & SMS', 'Fase 3']
+              ['Dialer & SMS', 'Aktif']
             ]
           },
           perms: {
@@ -1749,8 +1766,16 @@
       head.lastChild.onclick = () => { state.sheetOpen = false; render(); };
       el.appendChild(head);
 
+      if (state.undoSnap) {
+        const undo = document.createElement('div');
+        undo.style.cssText = 'flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;margin:2px 14px 6px;padding:8px 10px;border:1px solid #1e1e20;border-radius:6px;font-family:monospace;font-size:10px;letter-spacing:.06em;color:#ffffff;cursor:pointer;';
+        undo.innerHTML = '<span>KEMBALIKAN TAMPILAN</span><span>BATAL</span>';
+        undo.onclick = () => { undoLastLook(); };
+        el.appendChild(undo);
+      }
+
       const rows = [
-        ['Profil Tampilan', 'Profil', profileLabel(state.appearanceProfile), ['Siang', 'Malam', 'Fokus']],
+        ['Profil Tampilan', 'Profil', profileLabel(state.appearanceProfile), profileOptions()],
         ['Ukuran Jam', 'Jam', `${state.clockSize}sp`, ['34sp', '38sp', '42sp', '46sp']],
         ['Jumlah Folder per Layar', 'Folder / layar', `${state.folderRows}`, ['4', '5', '6']],
         ['Jarak Baris Folder', 'Jarak baris', `${state.rowPad}dp`, ['10dp', '13dp', '16dp']],
@@ -2057,6 +2082,79 @@
         };
       }
 
+      else if (state.view === 'phone') {
+        leftActionBtn.textContent = '← Beranda';
+        rightActionBtn.textContent = '';
+
+        const header = document.createElement('div');
+        header.className = 'section-header';
+        header.innerHTML = '<span class="section-title">Telepon</span><span class="section-title" style="color:#6e6e6c">Ketuk angka</span>';
+        viewArea.appendChild(header);
+
+        const num = document.createElement('div');
+        num.style.cssText = 'font-family:monospace;font-size:24px;font-weight:300;letter-spacing:.04em;padding:6px 10px 12px;color:' + (state.dialNumber ? '#ffffff' : '#4f4f4d') + ';min-height:34px;';
+        num.textContent = state.dialNumber || 'NOMOR';
+        viewArea.appendChild(num);
+
+        const pad = document.createElement('div');
+        pad.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:0 8px;';
+        ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'].forEach(k => {
+          const b = document.createElement('button');
+          b.textContent = k;
+          b.style.cssText = 'font-family:monospace;font-size:18px;padding:14px 0;border-radius:6px;cursor:pointer;background:#101010;color:#ffffff;border:1px solid #1e1e20;';
+          b.onclick = () => {
+            if (state.dialNumber.length < 18) state.dialNumber += k;
+            render();
+          };
+          pad.appendChild(b);
+        });
+        viewArea.appendChild(pad);
+
+        const acts = document.createElement('div');
+        acts.style.cssText = 'display:flex;gap:6px;padding:10px 8px 0;';
+        const mkBtn = (label, filled, fn) => {
+          const b = document.createElement('button');
+          b.textContent = label;
+          b.style.cssText = `flex:1;font-family:monospace;font-size:11px;padding:9px 6px;border-radius:6px;cursor:pointer;background:${filled ? '#ffffff' : 'transparent'};color:${filled ? '#000000' : '#ffffff'};border:1px solid ${filled ? '#ffffff' : '#3a3a3c'};`;
+          b.onclick = fn;
+          acts.appendChild(b);
+        };
+        mkBtn('HAPUS', false, () => { state.dialNumber = state.dialNumber.slice(0, -1); render(); });
+        mkBtn('KOSONG', false, () => { state.dialNumber = ''; render(); });
+        mkBtn('TELEPON', true, () => {
+          state.launchedApp = state.dialNumber ? `Memanggil ${state.dialNumber}` : 'Nomor kosong';
+          state.view = 'launched';
+          render();
+        });
+        viewArea.appendChild(acts);
+      }
+      else if (state.view === 'sms') {
+        leftActionBtn.textContent = '← Beranda';
+        rightActionBtn.textContent = '';
+
+        const header = document.createElement('div');
+        header.className = 'section-header';
+        header.innerHTML = `<span class="section-title">Pesan</span><span class="section-title" style="color:#6e6e6c">${state.smsThreads.length}</span>`;
+        viewArea.appendChild(header);
+
+        const list = document.createElement('div');
+        list.className = 'text-list';
+        state.smsThreads.forEach(t => {
+          const row = document.createElement('div');
+          row.className = 'list-item';
+          row.style.cssText = 'display:flex;flex-direction:column;gap:3px;padding:9px 8px;cursor:pointer;';
+          const d = new Date(t.date);
+          const jam = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+          row.innerHTML = `<div style="display:flex;justify-content:space-between;font-family:monospace;font-size:13px;"><span>${t.from}</span><span style="color:#4f4f4d;font-size:10px">${jam}</span></div><div style="color:#8a8a88;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${t.body}</div>`;
+          row.onclick = () => {
+            state.launchedApp = `Balas · ${t.from}`;
+            state.view = 'launched';
+            render();
+          };
+          list.appendChild(row);
+        });
+        viewArea.appendChild(list);
+      }
       else if (state.view === 'settings') {
         leftActionBtn.textContent = '← Beranda';
         rightActionBtn.textContent = '';
@@ -2088,8 +2186,15 @@
           const all = settingsData();
           const hits = [];
           Object.keys(all).forEach(g => (all[g].rows || []).forEach(([k]) => {
-            if (k.toLowerCase().includes(q)) hits.push([k, g]);
+            if (k.toLowerCase().includes(q)) hits.push([k, g, 'Pengaturan']);
           }));
+          allAppsList.filter(a => a.name.toLowerCase().includes(q)).slice(0, 6)
+            .forEach(a => hits.push([a.name, 'app:' + a.name, 'Aplikasi']));
+          folders.filter(f => f.name.toLowerCase().includes(q)).slice(0, 4)
+            .forEach(f => hits.push([f.name, 'folder:' + f.id, 'Folder']));
+          [['Kunci Perangkat', 'lock'], ['Timer 10 Menit', 'timer'], ['Mode Malam', 'night'], ['Jeda Sadar', 'jeda']]
+            .filter(([label]) => label.toLowerCase().includes(q))
+            .forEach(([label, act]) => hits.push([label, 'act:' + act, 'Aksi']));
           const list = document.createElement('div');
           list.className = 'text-list';
           if (!hits.length) {
@@ -2098,15 +2203,40 @@
             empty.style.cssText = 'padding:10px;font-family:monospace;font-size:11px;color:var(--lp-dim);';
             list.appendChild(empty);
           }
-          hits.forEach(([k, g]) => {
+          hits.forEach(([k, g, section]) => {
             const btn = document.createElement('button');
             btn.className = 'list-item';
             btn.style.fontSize = '14px';
             btn.style.padding = '8px';
-            btn.innerHTML = `<span>${k}</span><span class="sub">${all[g].title}</span>`;
+            btn.innerHTML = `<span>${k}</span><span class="sub">${section || all[g].title}</span>`;
             btn.onclick = () => {
+              if (g.startsWith('app:')) {
+                const item = allAppsList.find(a => a.name === g.slice(4));
+                state.settingsQuery = '';
+                if (item) openItem(item);
+                return;
+              }
+              if (g.startsWith('folder:')) {
+                const f = folders.find(x => x.id === g.slice(7));
+                state.settingsQuery = '';
+                if (f) {
+                  state.currentFolder = f;
+                  state.view = 'folder';
+                  render();
+                }
+                return;
+              }
+              if (g.startsWith('act:')) {
+                const act = g.slice(4);
+                state.settingsQuery = '';
+                if (act === 'lock') { showHud('KUNCI', 100); }
+                else if (act === 'timer') { state.timerSeconds = 600; state.view = 'timer'; render(); }
+                else if (act === 'night') { setNightMode(!state.nightMode); goHome(); }
+                else if (act === 'jeda') { state.pauseApp = 'Jeda Sadar'; state.pauseRemaining = state.nightMode ? 10 : 5; state.view = 'pause'; render(); }
+                return;
+              }
               state.settingsGroup = g;
-              state.expandedRow = (choiceDefs[k] || []).length ? k : null;
+              state.expandedRow = optionsFor(k).length ? k : null;
               state.view = 'settings-sub';
               render();
             };
@@ -2217,7 +2347,7 @@
             d.style.background = '#141416';
             d.style.borderRadius = '6px';
           }
-          const rowOpts = choiceDefs[k] || [];
+          const rowOpts = optionsFor(k);
           d.innerHTML = `<span>${k}</span><span class="sub">${v}${rowOpts.length ? '  ▾' : ''}</span>`;
           if (rowOpts.length) {
             d.style.cursor = 'pointer';
@@ -2225,6 +2355,21 @@
               state.expandedRow = state.expandedRow === k ? null : k;
               render();
             };
+          }
+          if (k === 'Profil Otomatis 06/18') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => {
+              state.autoProfile = !state.autoProfile;
+              if (state.autoProfile) {
+                const h = new Date().getHours();
+                applyHtmlProfile(h >= 6 && h < 18 ? 'siang' : 'malam');
+              }
+              flashChanged(k);
+            };
+          }
+          if (k === 'Batalkan Perubahan Terakhir') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => undoLastLook();
           }
           if (k === 'Buka Panel Cepat') {
             d.style.cursor = 'pointer';
@@ -2635,7 +2780,77 @@
     };
 
     function profileLabel(id) {
+      const custom = state.lookProfiles.find(p => p.id === id);
+      if (custom) return custom.label;
       return id === 'siang' ? 'Siang' : id === 'malam' ? 'Malam' : id === 'fokus' ? 'Fokus' : 'Khusus';
+    }
+
+    // Profil: bawaan + buatan sendiri + aksi simpan
+    function profileOptions() {
+      return ['Siang', 'Malam', 'Fokus', ...state.lookProfiles.map(p => p.label), 'Simpan Profil Ini'];
+    }
+
+    function optionsFor(key) {
+      return key === 'Profil Tampilan' ? profileOptions() : (choiceDefs[key] || []);
+    }
+
+    // Nilai desain sekarang → objek profil (dipakai untuk simpan & batal)
+    function captureLook(label = 'Sekarang', id = 'snap') {
+      return {
+        id,
+        label,
+        grill: parseInt(speakerGrill.style.height || '155', 10),
+        knobOnLeft: document.getElementById('knobSideToggle').checked,
+        knobCenter: state.knobCenter,
+        foldersBottom: state.foldersBottom,
+        clockSize: state.clockSize,
+        rowPad: state.rowPad,
+        folderRows: state.folderRows,
+        compactDock: state.compactDock,
+        night: state.nightMode
+      };
+    }
+
+    function applyLook(p) {
+      speakerGrill.style.height = `${p.grill}px`;
+      const gr = document.getElementById('grillRange');
+      if (gr) {
+        gr.value = p.grill;
+        const gv = document.getElementById('grillVal');
+        if (gv) gv.textContent = `${p.grill}px`;
+      }
+      document.getElementById('knobSideToggle').checked = p.knobOnLeft;
+      document.getElementById('activeWrapper').classList.toggle('knob-right', !p.knobOnLeft);
+      state.knobCenter = p.knobCenter;
+      knobStrip.style.justifyContent = p.knobCenter ? 'center' : 'flex-end';
+      state.foldersBottom = p.foldersBottom;
+      state.clockSize = p.clockSize;
+      document.getElementById('clockText').style.fontSize = `${p.clockSize}px`;
+      state.rowPad = p.rowPad;
+      state.folderRows = p.folderRows;
+      state.compactDock = p.compactDock;
+      const chat = document.getElementById('aiChat');
+      if (chat) chat.style.display = p.compactDock ? 'none' : '';
+      setNightMode(p.night);
+    }
+
+    function saveLookAsNew() {
+      const n = state.lookProfiles.length + 1;
+      const p = captureLook(`Profil ${n}`, `p${n}-${Date.now().toString().slice(-4)}`);
+      state.lookProfiles.push(p);
+      state.appearanceProfile = p.id;
+      state.undoSnap = null;
+      flashChanged('Profil Tampilan');
+      render();
+    }
+
+    function undoLastLook() {
+      if (!state.undoSnap) return;
+      const snap = state.undoSnap;
+      state.undoSnap = null;
+      applyLook(snap);
+      state.appearanceProfile = snap.id;
+      render();
     }
 
     const appearanceKeys = [
@@ -2682,13 +2897,36 @@
       }, 1600);
     }
 
+    function armUndo() {
+      state.undoSnap = captureLook(profileLabel(state.appearanceProfile), state.appearanceProfile);
+      clearTimeout(window._undoTimer);
+      window._undoTimer = setTimeout(() => {
+        state.undoSnap = null;
+        if (state.sheetOpen || state.view === 'settings-sub') render();
+      }, 10000);
+    }
+
     function applyHtmlChoice(key, val) {
       if (key === 'Profil Tampilan') {
-        applyHtmlProfile(val.toLowerCase());
+        if (val === 'Simpan Profil Ini') {
+          saveLookAsNew();
+          return;
+        }
+        armUndo();
+        const custom = state.lookProfiles.find(p => p.label === val);
+        if (custom) {
+          applyLook(custom);
+          state.appearanceProfile = custom.id;
+        } else {
+          applyHtmlProfile(val.toLowerCase());
+        }
         flashChanged(key);
         return;
       }
-      if (appearanceKeys.includes(key)) state.appearanceProfile = 'custom';
+      if (appearanceKeys.includes(key)) {
+        armUndo();
+        state.appearanceProfile = 'custom';
+      }
       if (key === 'Tinggi Grill Atas') {
         speakerGrill.style.height = val;
         const gr = document.getElementById('grillRange');

@@ -66,6 +66,8 @@ object Shortcuts {
             "tool:timer" -> "Timer"
             "tool:notes" -> "Catatan"
             "tool:settings" -> "Setelan"
+            "tool:phone" -> "Telepon"
+            "tool:sms" -> "Pesan"
             else -> HomeLayout.builtInTokens.firstOrNull { it.first == s.value }
                 ?.second?.name?.take(9) ?: "Bawaan"
         }
@@ -151,8 +153,8 @@ object HomeLayout {
         "tool:calc" to AppEntry("Kalkulator", note = "Bawaan", type = "tool-calc"),
         "tool:timer" to AppEntry("Timer", note = "Bawaan", type = "tool-timer"),
         "tool:settings" to AppEntry("Pengaturan", note = "LightOS", type = "settings"),
-        "sys:dialer" to AppEntry("Telepon", note = "Dialer"),
-        "sys:sms" to AppEntry("Pesan SMS", note = "Pesan"),
+        "sys:dialer" to AppEntry("Telepon", note = "Bawaan", type = "tool-phone"),
+        "sys:sms" to AppEntry("Pesan", note = "Bawaan", type = "tool-sms"),
         "sys:contacts" to AppEntry("Kontak", note = "Daftar"),
         "sys:camera" to AppEntry("Kamera", note = "Sistem"),
         "sys:music" to AppEntry("Musik", note = "Lokal"),

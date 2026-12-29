@@ -57,7 +57,9 @@ data class LightOsPrefs(
     val compactDock: Boolean = false,
     val folderRows: Int = 5,
     val appearanceProfile: String = "siang",
-    val gesturePanel: Boolean = true
+    val gesturePanel: Boolean = true,
+    val lookProfilesRaw: String = "",
+    val autoProfile: Boolean = false
 )
 
 class LightOsStore(private val context: Context) {
@@ -101,6 +103,8 @@ class LightOsStore(private val context: Context) {
         val FOLDER_ROWS = intPreferencesKey("folder_rows")
         val APPEARANCE_PROFILE = stringPreferencesKey("appearance_profile")
         val GESTURE_PANEL = booleanPreferencesKey("gesture_panel")
+        val LOOK_PROFILES = stringPreferencesKey("look_profiles")
+        val AUTO_PROFILE = booleanPreferencesKey("auto_profile")
     }
 
     val prefsFlow: Flow<LightOsPrefs> = context.lightOsDataStore.data.map { p ->
@@ -147,7 +151,9 @@ class LightOsStore(private val context: Context) {
             compactDock = p[Keys.COMPACT_DOCK] ?: false,
             folderRows = p[Keys.FOLDER_ROWS] ?: 5,
             appearanceProfile = p[Keys.APPEARANCE_PROFILE] ?: "siang",
-            gesturePanel = p[Keys.GESTURE_PANEL] ?: true
+            gesturePanel = p[Keys.GESTURE_PANEL] ?: true,
+            lookProfilesRaw = p[Keys.LOOK_PROFILES] ?: "",
+            autoProfile = p[Keys.AUTO_PROFILE] ?: false
         )
     }
 
@@ -253,6 +259,14 @@ class LightOsStore(private val context: Context) {
 
     suspend fun saveAppearanceProfile(id: String) {
         context.lightOsDataStore.edit { it[Keys.APPEARANCE_PROFILE] = id }
+    }
+
+    suspend fun saveLookProfiles(raw: String) {
+        context.lightOsDataStore.edit { it[Keys.LOOK_PROFILES] = raw }
+    }
+
+    suspend fun saveAutoProfile(enabled: Boolean) {
+        context.lightOsDataStore.edit { it[Keys.AUTO_PROFILE] = enabled }
     }
 
     suspend fun saveGesturePanel(enabled: Boolean) {

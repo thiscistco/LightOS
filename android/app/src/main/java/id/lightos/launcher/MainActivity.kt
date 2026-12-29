@@ -103,6 +103,9 @@ private const val FOCUS_DURATION_MS = 30L * 60L * 1000L
 enum class KnobMode { NAV, VOLUME, BRIGHTNESS }
 enum class RingerState(val label: String) { AKTIF("AKTIF"), GETAR("GETAR"), HENING("HENING") }
 
+/** Tipe entri bawaan yang membuka layar di dalam LightOS. */
+private val ToolTypes = setOf("tool-notes", "tool-calc", "tool-timer", "tool-phone", "tool-sms", "settings")
+
 data class AppEntry(
     val name: String,
     val packageName: String = "",
@@ -215,6 +218,14 @@ fun LightOSApp() {
     var lastChanged by remember { mutableStateOf<String?>(null) }
     var lastChangedTick by remember { mutableIntStateOf(0) }
     var settingsQuery by remember { mutableStateOf("") }
+    var customProfiles by remember { mutableStateOf<List<LookProfile>>(emptyList()) }
+    var autoProfile by remember { mutableStateOf(false) }
+    var undoSnapshot by remember { mutableStateOf<LookProfile?>(null) }
+    var undoTick by remember { mutableIntStateOf(0) }
+    var dialNumber by remember { mutableStateOf("") }
+    var smsThreads by remember { mutableStateOf<List<SmsThread>>(emptyList()) }
+    var smsLoaded by remember { mutableStateOf(false) }
+    var smsDenied by remember { mutableStateOf(false) }
     var sheetOpen by remember { mutableStateOf(false) }
     var sheetFraction by remember { mutableFloatStateOf(0.58f) }
     var gesturePanel by remember { mutableStateOf(true) }
@@ -353,6 +364,8 @@ fun LightOSApp() {
         folderRows = saved.folderRows
         appearanceProfile = saved.appearanceProfile
         gesturePanel = saved.gesturePanel
+        customProfiles = LookProfiles.decode(saved.lookProfilesRaw)
+        autoProfile = saved.autoProfile
         setupDone = saved.setupDone
         if (!saved.setupDone) view = "setup"
         notifAccessOn = NotificationManagerCompat
@@ -649,6 +662,14 @@ fun LightOSApp() {
         sheetOpen = false
     }
 
+    val smsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        smsThreads = if (granted) SmsBox.loadThreads(context) else emptyList()
+        smsLoaded = true
+        smsDenied = !granted
+    }
+
     fun openEntry(entry: AppEntry) {
         if (entry.packageName.isNotEmpty() && blockedPackages.contains(entry.packageName)) {
             blockedApp = entry
@@ -659,6 +680,23 @@ fun LightOSApp() {
             "tool-notes" -> view = "notes"
             "tool-calc" -> view = "calc"
             "tool-timer" -> view = "timer"
+            "tool-phone" -> {
+                dialNumber = ""
+                view = "phone"
+            }
+            "tool-sms" -> {
+                val granted = ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.READ_SMS
+                ) == PackageManager.PERMISSION_GRANTED
+                if (granted) {
+                    smsThreads = SmsBox.loadThreads(context)
+                    smsLoaded = true
+                    smsDenied = false
+                } else {
+                    smsLauncher.launch(Manifest.permission.READ_SMS)
+                }
+                view = "sms"
+            }
             "settings" -> view = "settings"
             "distract" -> {
                 pauseApp = entry
@@ -686,41 +724,65 @@ fun LightOSApp() {
         scope.launch { store.saveAppearance(knobCenter, foldersBottom, clockSizeSp, rowPadDp) }
     }
 
-    fun profileLabel(id: String): String = when (id) {
-        "siang" -> "Siang"
-        "malam" -> "Malam"
-        "fokus" -> "Fokus"
-        else -> "Khusus"
+    fun profileLabel(id: String): String {
+        LookProfiles.builtIn(id)?.let { return it.label }
+        customProfiles.firstOrNull { it.id == id }?.let { return it.label }
+        return "Khusus"
+    }
+
+    // Nilai desain saat ini, dibungkus sebagai profil (dipakai untuk simpan & undo)
+    fun currentLook(label: String = "Sekarang", id: String = "snap"): LookProfile = LookProfile(
+        id = id,
+        label = label,
+        grillDp = grillHeight.value.toInt(),
+        knobCenter = knobCenter,
+        knobOnLeft = knobOnLeft,
+        foldersBottom = foldersBottom,
+        clockSizeSp = clockSizeSp,
+        rowPadDp = rowPadDp,
+        folderRows = folderRows,
+        compactDock = compactDock,
+        nightMode = nightMode
+    )
+
+    fun applyLook(p: LookProfile, markAs: String = p.id) {
+        grillHeight = p.grillDp.dp
+        knobCenter = p.knobCenter
+        knobOnLeft = p.knobOnLeft
+        foldersBottom = p.foldersBottom
+        clockSizeSp = p.clockSizeSp
+        rowPadDp = p.rowPadDp
+        folderRows = p.folderRows
+        compactDock = p.compactDock
+        nightMode = p.nightMode
+        appearanceProfile = markAs
+        saveAppearance()
+        scope.launch {
+            store.saveGrillHeight(grillHeight.value)
+            store.saveKnobOnLeft(knobOnLeft)
+            store.saveFolderRows(folderRows)
+            store.saveCompactDock(compactDock)
+            store.saveNightMode(nightMode)
+            store.saveAppearanceProfile(markAs)
+        }
     }
 
     // Profil tampilan: satu ketukan mengubah seluruh nilai desain sekaligus
     fun applyProfile(id: String) {
-        when (id) {
-            "siang" -> {
-                grillHeight = 155.dp; knobCenter = true; foldersBottom = true
-                clockSizeSp = 38; rowPadDp = 13; folderRows = 5
-                compactDock = false; nightMode = false
-            }
-            "malam" -> {
-                grillHeight = 165.dp; knobCenter = true; foldersBottom = true
-                clockSizeSp = 46; rowPadDp = 16; folderRows = 4
-                compactDock = true; nightMode = true
-            }
-            "fokus" -> {
-                grillHeight = 140.dp; knobCenter = false; foldersBottom = true
-                clockSizeSp = 34; rowPadDp = 10; folderRows = 6
-                compactDock = true; nightMode = false
-            }
-        }
-        appearanceProfile = id
-        saveAppearance()
-        scope.launch {
-            store.saveGrillHeight(grillHeight.value)
-            store.saveFolderRows(folderRows)
-            store.saveCompactDock(compactDock)
-            store.saveNightMode(nightMode)
-            store.saveAppearanceProfile(id)
-        }
+        val profile = LookProfiles.builtIn(id) ?: customProfiles.firstOrNull { it.id == id }
+        if (profile != null) applyLook(profile, id)
+    }
+
+    // Simpan nilai desain sekarang sebagai profil buatan sendiri
+    fun saveProfileAsNew() {
+        val n = customProfiles.size + 1
+        val label = "Profil $n"
+        val p = currentLook(label = label, id = "p$n-${System.currentTimeMillis() % 10000}")
+        customProfiles = customProfiles + p
+        scope.launch { store.saveLookProfiles(LookProfiles.encode(customProfiles)) }
+        appearanceProfile = p.id
+        scope.launch { store.saveAppearanceProfile(p.id) }
+        markChanged("Profil Tampilan")
     }
 
     // Sorot baris yang baru diubah supaya jelas mana yang barusan dipakai
@@ -740,16 +802,26 @@ fun LightOSApp() {
         "Jumlah Folder per Layar" -> listOf("4", "5", "6")
         "Jeda Normal" -> listOf("3 detik", "5 detik", "10 detik")
         "Jeda Mode Malam" -> listOf("5 detik", "10 detik", "15 detik")
-        "Profil Tampilan" -> listOf("Siang", "Malam", "Fokus")
+        "Profil Tampilan" -> listOf("Siang", "Malam", "Fokus") +
+            customProfiles.map { it.label } + listOf("Simpan Profil Ini")
         else -> emptyList()
     }
 
     fun applyChoice(title: String, value: String) {
         if (title == "Profil Tampilan") {
-            applyProfile(value.lowercase())
+            undoSnapshot = currentLook()
+            undoTick++
+            if (value == "Simpan Profil Ini") {
+                saveProfileAsNew()
+                return
+            }
+            val custom = customProfiles.firstOrNull { it.label == value }
+            if (custom != null) applyLook(custom, custom.id) else applyProfile(value.lowercase())
             markChanged(title)
             return
         }
+        undoSnapshot = currentLook()
+        undoTick++
         when (title) {
             "Tinggi Grill Atas" -> {
                 val dp = value.removeSuffix("dp").toFloat()
@@ -800,6 +872,32 @@ fun LightOSApp() {
     fun pickQuick(title: String, opt: String) {
         applyChoice(title, opt)
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
+    // Kembalikan nilai desain sebelum perubahan terakhir (berlaku 10 detik)
+    fun undoLastChange() {
+        val snap = undoSnapshot ?: return
+        undoSnapshot = null
+        applyLook(snap.copy(id = appearanceProfile, label = profileLabel(appearanceProfile)), appearanceProfile)
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
+    // Undo tampilan hanya berlaku 10 detik
+    LaunchedEffect(undoTick) {
+        if (undoTick > 0) {
+            delay(10_000L)
+            undoSnapshot = null
+        }
+    }
+
+    // Jadwal profil: Siang 06:00–17:59, Malam 18:00–05:59 (opsional)
+    LaunchedEffect(autoProfile, now) {
+        if (!autoProfile) return@LaunchedEffect
+        val hour = now.get(Calendar.HOUR_OF_DAY)
+        val want = if (hour in 6..17) "siang" else "malam"
+        if (appearanceProfile == "siang" || appearanceProfile == "malam") {
+            if (appearanceProfile != want) applyProfile(want)
+        }
     }
 
     fun cycleBottom(target: String) {
@@ -1580,6 +1678,51 @@ fun LightOSApp() {
                                     }
                                 }
                             }
+                            "phone" -> {
+                                PhoneScreen(
+                                    number = dialNumber,
+                                    onDigit = { d -> if (dialNumber.length < 18) dialNumber += d },
+                                    onErase = { dialNumber = dialNumber.dropLast(1) },
+                                    onClear = { dialNumber = "" },
+                                    onHome = { goHome() },
+                                    onCall = {
+                                        if (dialNumber.isNotBlank()) {
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent(
+                                                        Intent.ACTION_DIAL,
+                                                        Uri.parse("tel:" + dialNumber.filter { it.isDigit() || it == '+' || it == '*' || it == '#' })
+                                                    )
+                                                )
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                            "sms" -> {
+                                SmsScreen(
+                                    threads = smsThreads,
+                                    denied = smsDenied,
+                                    onOpen = { t ->
+                                        runCatching {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("sms:${t.address}")))
+                                        }
+                                    },
+                                    onRetry = {
+                                        val granted = ContextCompat.checkSelfPermission(
+                                            context, Manifest.permission.READ_SMS
+                                        ) == PackageManager.PERMISSION_GRANTED
+                                        if (granted) {
+                                            smsThreads = SmsBox.loadThreads(context)
+                                            smsLoaded = true
+                                            smsDenied = false
+                                        } else {
+                                            smsLauncher.launch(Manifest.permission.READ_SMS)
+                                        }
+                                    },
+                                    onHome = { goHome() }
+                                )
+                            }
                             "blocked" -> {
                                 Column(
                                     modifier = Modifier.fillMaxSize(),
@@ -1928,12 +2071,69 @@ fun LightOSApp() {
                                     )
                                     Spacer(Modifier.height(8.dp))
                                     if (settingsQuery.isNotBlank()) {
-                                        val hits = SettingsIndex.filter {
-                                            it.first.contains(settingsQuery, ignoreCase = true)
+                                        val q = settingsQuery
+                                        val hits = mutableListOf<UniHit>()
+                                        SettingsIndex.filter { it.first.contains(q, ignoreCase = true) }
+                                            .take(6)
+                                            .forEach { hit ->
+                                                hits.add(
+                                                    UniHit(hit.first, "Pengaturan") {
+                                                        settingsGroup = hit.second
+                                                        expandedSetting = if (choiceOptions(hit.first).isNotEmpty()) {
+                                                            hit.first
+                                                        } else {
+                                                            null
+                                                        }
+                                                        view = "settings-sub"
+                                                    }
+                                                )
+                                            }
+                                        Shortcuts.actions.filter { it.second.contains(q, ignoreCase = true) }
+                                            .take(3)
+                                            .forEach { act ->
+                                                hits.add(
+                                                    UniHit(act.second, "Aksi") {
+                                                        settingsQuery = ""
+                                                        runShortcut(ShortcutDef("action", act.first))
+                                                    }
+                                                )
+                                            }
+                                        HomeLayout.builtInTokens.filter {
+                                            it.second.type in ToolTypes && it.second.name.contains(q, ignoreCase = true)
                                         }
+                                            .take(4)
+                                            .forEach { token ->
+                                                hits.add(
+                                                    UniHit(token.second.name, "Alat") {
+                                                        settingsQuery = ""
+                                                        openEntry(token.second)
+                                                    }
+                                                )
+                                            }
+                                        installedApps.filter { it.name.contains(q, ignoreCase = true) }
+                                            .take(6)
+                                            .forEach { app ->
+                                                hits.add(
+                                                    UniHit(app.name, "Aplikasi") {
+                                                        searchQuery = ""
+                                                        openEntry(app)
+                                                    }
+                                                )
+                                            }
+                                        folders.filter { it.name.contains(q, ignoreCase = true) }
+                                            .take(4)
+                                            .forEach { f ->
+                                                hits.add(
+                                                    UniHit(f.name, "Folder") {
+                                                        currentFolder = f
+                                                        selectedIndex = 0
+                                                        view = "folder"
+                                                    }
+                                                )
+                                            }
                                         if (hits.isEmpty()) {
                                             Text(
-                                                text = "Tidak ada pengaturan yang cocok.",
+                                                text = "Tidak ada yang cocok: \"$q\"",
                                                 color = LpColors.Dim,
                                                 fontSize = 11.sp,
                                                 fontFamily = FontFamily.Monospace,
@@ -1942,16 +2142,7 @@ fun LightOSApp() {
                                         }
                                         SettingsSearchResults(
                                             hits = hits,
-                                            modifier = Modifier.weight(1f),
-                                            onOpen = { hit ->
-                                                settingsGroup = hit.second
-                                                expandedSetting = if (choiceOptions(hit.first).isNotEmpty()) {
-                                                    hit.first
-                                                } else {
-                                                    null
-                                                }
-                                                view = "settings-sub"
-                                            }
+                                            modifier = Modifier.weight(1f)
                                         )
                                     } else {
                                         SettingsTabs(
@@ -2006,6 +2197,7 @@ fun LightOSApp() {
                                         "Jumlah Folder per Layar" to "$folderRows",
                                         "Mode Tidur / Malam" to if (nightMode) "Aktif" else "Mati",
                                         "Mode Malam Otomatis" to if (autoNight) "22:00–06:00" else "Mati",
+                                        "Jadwal Profil Otomatis" to if (autoProfile) "06:00 / 18:00" else "Mati",
                                         "Buka Panel Cepat" to "Setengah layar",
                                         "Kembalikan Tampilan Awal" to "Reset"
                                     )
@@ -2035,7 +2227,9 @@ fun LightOSApp() {
                                     "defaults" -> listOf(
                                         "Jadikan Launcher Default" to if (isDefaultNow) "SUDAH" else "Belum",
                                         "LightOS Keyboard" to if (imeOn) "AKTIF" else "Belum",
-                                        "Dialer & SMS" to "Fase 3"
+                                        "Telepon" to "Papan angka",
+                                        "Pesan" to "Kotak masuk",
+                                        "Aplikasi Bawaan Sistem" to "Kelola"
                                     )
                                     else -> listOf(
                                         "Ubah Cahaya" to if (writeOk) "AKTIF" else "Belum",
@@ -2195,6 +2389,10 @@ fun LightOSApp() {
                                                     }
                                                     saveAppearance()
                                                 }
+                                                "Jadwal Profil Otomatis" -> {
+                                                    autoProfile = !autoProfile
+                                                    scope.launch { store.saveAutoProfile(autoProfile) }
+                                                }
                                                 "Buka Panel Cepat" -> {
                                                     settingsQuery = ""
                                                     expandedSetting = null
@@ -2298,7 +2496,24 @@ fun LightOSApp() {
                                                 "LightOS Keyboard" -> openSystemSettings(
                                                     context, Settings.ACTION_INPUT_METHOD_SETTINGS
                                                 )
-                                                "Dialer & SMS" -> openSystemSettings(
+                                                "Telepon" -> {
+                                                    dialNumber = ""
+                                                    view = "phone"
+                                                }
+                                                "Pesan" -> {
+                                                    val granted = ContextCompat.checkSelfPermission(
+                                                        context, Manifest.permission.READ_SMS
+                                                    ) == PackageManager.PERMISSION_GRANTED
+                                                    if (granted) {
+                                                        smsThreads = SmsBox.loadThreads(context)
+                                                        smsLoaded = true
+                                                        smsDenied = false
+                                                    } else {
+                                                        smsLauncher.launch(Manifest.permission.READ_SMS)
+                                                    }
+                                                    view = "sms"
+                                                }
+                                                "Aplikasi Bawaan Sistem" -> openSystemSettings(
                                                     context, Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS
                                                 )
                                                 "Ubah Cahaya" -> openSystemSettings(
@@ -3036,11 +3251,14 @@ fun LightOSApp() {
                         onFractionChange = { sheetFraction = it },
                         onClose = { sheetOpen = false },
                         profileText = profileLabel(appearanceProfile),
+                        profileOptions = listOf("Siang", "Malam", "Fokus") + customProfiles.map { it.label },
                         clockText = "${clockSizeSp}sp",
                         folderText = "$folderRows",
                         rowPadText = "${rowPadDp}dp",
                         knobText = if (knobCenter) "Tengah" else "Bawah",
                         foldersText = if (foldersBottom) "Bawah" else "Atas",
+                        undoVisible = undoSnapshot != null,
+                        onUndo = { undoLastChange() },
                         onPick = { title, opt -> pickQuick(title, opt) },
                         onOpenSettings = {
                             sheetOpen = false
@@ -3669,9 +3887,15 @@ private fun ToggleRow(label: String, on: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MonoButton(label: String, filled: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+private fun MonoButton(
+    label: String,
+    filled: Boolean,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .alpha(if (enabled) 1f else 0.35f)
             .clip(RoundedCornerShape(6.dp))
             .background(if (filled) LpColors.White else Color.Transparent)
@@ -4060,6 +4284,7 @@ private val SettingsIndex: List<Pair<String, String>> = listOf(
     "Mode Tidur / Malam" to "display",
     "Mode Malam Otomatis" to "display",
     "Buka Panel Cepat" to "display",
+    "Jadwal Profil Otomatis" to "display",
     "Kembalikan Tampilan Awal" to "display",
     "Pintasan Kiri (bawah)" to "gesture",
     "Pintasan Kanan (bawah)" to "gesture",
@@ -4086,7 +4311,9 @@ private val SettingsIndex: List<Pair<String, String>> = listOf(
     "Model AI Offline" to "ai",
     "Jadikan Launcher Default" to "defaults",
     "LightOS Keyboard" to "defaults",
-    "Dialer & SMS" to "defaults",
+    "Telepon" to "defaults",
+    "Pesan" to "defaults",
+    "Aplikasi Bawaan Sistem" to "defaults",
     "Ubah Cahaya" to "perms",
     "Volume / DND" to "perms",
     "Akses Notifikasi" to "perms",
@@ -4170,11 +4397,14 @@ private fun QuickLookSheet(
     onFractionChange: (Float) -> Unit,
     onClose: () -> Unit,
     profileText: String,
+    profileOptions: List<String>,
     clockText: String,
     folderText: String,
     rowPadText: String,
     knobText: String,
     foldersText: String,
+    undoVisible: Boolean,
+    onUndo: () -> Unit,
     onPick: (String, String) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
@@ -4241,8 +4471,35 @@ private fun QuickLookSheet(
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
             ) {
-                QuickSettingRow("Profil", profileText, listOf("Siang", "Malam", "Fokus")) {
+                QuickSettingRow("Profil", profileText, profileOptions) {
                     onPick("Profil Tampilan", it)
+                }
+                if (undoVisible) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .border(1.dp, LpColors.Border, RoundedCornerShape(6.dp))
+                            .clickable { onUndo() }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "KEMBALIKAN TAMPILAN",
+                            color = LpColors.White,
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            letterSpacing = 0.6.sp
+                        )
+                        Text(
+                            "BATAL",
+                            color = LpColors.White,
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
                 }
                 QuickSettingRow("Jam", clockText, listOf("34sp", "38sp", "42sp", "46sp")) {
                     onPick("Ukuran Jam", it)
@@ -4427,20 +4684,238 @@ private fun SettingsGroupList(
     }
 }
 
-/* Hasil pencarian pengaturan: nama baris + grup asalnya. */
+/** Telepon: papan angka besar, mono, tanpa warna. */
+@Composable
+private fun PhoneScreen(
+    number: String,
+    onDigit: (String) -> Unit,
+    onErase: () -> Unit,
+    onClear: () -> Unit,
+    onCall: () -> Unit,
+    onHome: () -> Unit = {}
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 18.dp, vertical = 10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "TELEPON",
+                color = LpColors.Dim,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 1.sp
+            )
+            Text(
+                "BERANDA",
+                color = LpColors.Dim,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier
+                    .clickable { onHome() }
+                    .padding(6.dp)
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = if (number.isEmpty()) "NOMOR" else number,
+            color = if (number.isEmpty()) LpColors.Dim else LpColors.White,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.Light,
+            fontFamily = FontFamily.Monospace,
+            maxLines = 1,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(12.dp))
+        val keys = listOf(
+            listOf("1", "2", "3"),
+            listOf("4", "5", "6"),
+            listOf("7", "8", "9"),
+            listOf("*", "0", "#")
+        )
+        keys.forEach { row ->
+            Row(modifier = Modifier.fillMaxWidth()) {
+                row.forEach { key ->
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(3.dp)
+                            .background(Color(0xFF101010), RoundedCornerShape(6.dp))
+                            .border(1.dp, LpColors.Border, RoundedCornerShape(6.dp))
+                            .clickable { onDigit(key) }
+                            .padding(vertical = 14.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            key,
+                            color = LpColors.White,
+                            fontSize = 20.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MonoButton("Hapus", filled = false, modifier = Modifier.weight(1f)) { onErase() }
+            MonoButton("Kosong", filled = false, modifier = Modifier.weight(1f)) { onClear() }
+            MonoButton("Telepon", filled = true, modifier = Modifier.weight(1.4f)) { onCall() }
+        }
+    }
+}
+
+/** Kotak masuk SMS: pengirim, potongan pesan, jam. Ketuk untuk balas di aplikasi bawaan. */
+@Composable
+private fun SmsScreen(
+    threads: List<SmsThread>,
+    denied: Boolean,
+    onOpen: (SmsThread) -> Unit,
+    onRetry: () -> Unit,
+    onHome: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "PESAN",
+                color = LpColors.Dim,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 1.sp
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${threads.size}",
+                    color = LpColors.Dim,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    "BERANDA",
+                    color = LpColors.Dim,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier
+                        .clickable { onHome() }
+                        .padding(6.dp)
+                )
+            }
+        }
+        when {
+            denied -> Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    "Izin SMS belum aktif.",
+                    color = LpColors.White,
+                    fontSize = 14.sp
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "LightOS hanya membaca pesan masuk untuk daftar ini, tidak mengirim apa pun.",
+                    color = LpColors.Gray,
+                    fontSize = 11.sp
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MonoButton("Izinkan", filled = true) { onRetry() }
+                    MonoButton("Beranda", filled = false) { onHome() }
+                }
+            }
+            threads.isEmpty() -> Text(
+                "Belum ada pesan masuk.",
+                color = LpColors.Dim,
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier.padding(16.dp)
+            )
+            else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+                itemsIndexed(threads) { _, t ->
+                    val jam = remember(t.date) {
+                        val cal = java.util.Calendar.getInstance()
+                        cal.timeInMillis = t.date
+                        String.format(
+                            Locale.US,
+                            "%02d/%02d %02d:%02d",
+                            cal.get(java.util.Calendar.DAY_OF_MONTH),
+                            cal.get(java.util.Calendar.MONTH) + 1,
+                            cal.get(java.util.Calendar.HOUR_OF_DAY),
+                            cal.get(java.util.Calendar.MINUTE)
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpen(t) }
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                t.address,
+                                color = LpColors.White,
+                                fontSize = 14.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                            Text(
+                                jam,
+                                color = LpColors.Dim,
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            t.body.replace("\n", " "),
+                            color = LpColors.Gray,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(LpColors.Border)
+                    )
+                }
+            }
+        }
+    }
+}
+
+private data class UniHit(
+    val label: String,
+    val section: String,
+    val run: () -> Unit
+)
+
+/** Hasil pencarian universal: pengaturan, alat, aplikasi, folder, aksi. */
 @Composable
 private fun SettingsSearchResults(
-    hits: List<Pair<String, String>>,
-    onOpen: (Pair<String, String>) -> Unit,
+    hits: List<UniHit>,
     modifier: Modifier = Modifier
 ) {
     LazyColumn(modifier = modifier) {
         itemsIndexed(hits) { _, hit ->
             ListRow(
-                label = hit.first,
-                sub = groupTitle(hit.second),
+                label = hit.label,
+                sub = hit.section,
                 fontSize = 14,
-                onClick = { onOpen(hit) }
+                onClick = { hit.run() }
             )
         }
     }
