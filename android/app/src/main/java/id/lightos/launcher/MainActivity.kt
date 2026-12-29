@@ -2139,7 +2139,7 @@ fun LightOSApp() {
                                         decorationBox = { inner ->
                                             if (restoreDraft.isEmpty()) {
                                                 Text(
-                                                    "{ "app": "LightOS", ... }",
+                                                    text = "Tempel JSON cadangan di sini",
                                                     color = LpColors.Dim,
                                                     fontSize = 10.sp,
                                                     fontFamily = FontFamily.Monospace
