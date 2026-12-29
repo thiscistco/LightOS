@@ -232,6 +232,7 @@ fun LightOSApp() {
     var sheetOpen by remember { mutableStateOf(false) }
     var sheetFraction by remember { mutableFloatStateOf(0.58f) }
     var gesturePanel by remember { mutableStateOf(true) }
+    var lastBackupAt by remember { mutableStateOf(0L) }
     var settingsTab by remember { mutableStateOf("all") } // all | display | function
     var shortcutSlot by remember { mutableIntStateOf(0) }
     var undoFolder by remember { mutableStateOf<FolderDef?>(null) }
@@ -1250,6 +1251,36 @@ fun LightOSApp() {
         "Profil ditambahkan: ${incoming.size}"
     }.getOrElse { "Gagal: ${it.message ?: "format salah"}" }
 
+    // Cadangan otomatis: satu file JSON di penyimpanan aplikasi, diperbarui tiap 7 hari
+    fun writeAutoBackup(): Long {
+        runCatching {
+            val dir = context.getExternalFilesDir(null) ?: context.filesDir
+            java.io.File(dir, "lightos-cadangan.json").writeText(backupJson())
+        }
+        return System.currentTimeMillis()
+    }
+
+    fun lastBackupText(): String {
+        if (lastBackupAt <= 0L) return "Belum pernah"
+        val cal = Calendar.getInstance()
+        cal.timeInMillis = lastBackupAt
+        val hari = (System.currentTimeMillis() - lastBackupAt) / (24L * 3600L * 1000L)
+        val tgl = String.format(
+            Locale.US, "%02d/%02d",
+            cal.get(Calendar.DAY_OF_MONTH), cal.get(Calendar.MONTH) + 1
+        )
+        return "$tgl · ${if (hari <= 0) "hari ini" else "$hari hari lalu"}"
+    }
+
+    LaunchedEffect(Unit) {
+        val at = runCatching { store.prefsFlow.first().lastBackup }.getOrDefault(0L)
+        lastBackupAt = at
+        if (at == 0L || System.currentTimeMillis() - at > 7L * 24L * 3600L * 1000L) {
+            lastBackupAt = writeAutoBackup()
+            runCatching { store.saveLastBackup(lastBackupAt) }
+        }
+    }
+
     fun setAppLevel(pkg: String, level: Int) {
         distractPackages = if (level >= 1) distractPackages + pkg else distractPackages - pkg
         blockedPackages = if (level >= 2) blockedPackages + pkg else blockedPackages - pkg
@@ -1772,6 +1803,7 @@ fun LightOSApp() {
                                 onOpen = { pkg ->
                                     if (pkg.isNotEmpty()) launchApp(context, pkg)
                                 },
+                                onDismiss = { key -> NotifBus.dismiss(key) },
                                 onHome = { goHome() }
                             )
                             "sleep" -> SleepScreen(
@@ -2360,6 +2392,7 @@ fun LightOSApp() {
                                         "Ubah Cahaya" to if (writeOk) "AKTIF" else "Belum",
                                         "Volume / DND" to if (dndOk) "AKTIF" else "Belum",
                                         "Notifikasi Masuk" to "${NotifBus.rows.size} aktif",
+                                        "Cadangan Otomatis" to "Mingguan · ${lastBackupText()}",
                                         "Akses Notifikasi" to if (notifAccessOn) "AKTIF" else "Belum",
                                         "Usage Access" to if (screenTimeText.isNotEmpty()) "AKTIF" else "Belum",
                                         "Kalender (Fokus)" to if (calendarAccess) "AKTIF" else "Belum",
@@ -2660,6 +2693,11 @@ fun LightOSApp() {
                                                     context, Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS
                                                 )
                                                 "Notifikasi Masuk" -> view = "notif"
+                                                "Cadangan Otomatis" -> {
+                                                    lastBackupAt = writeAutoBackup()
+                                                    scope.launch { store.saveLastBackup(lastBackupAt) }
+                                                    markChanged("Cadangan Otomatis")
+                                                }
                                                 "Akses Notifikasi" -> openSystemSettings(
                                                     context, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS
                                                 )
@@ -4466,6 +4504,7 @@ private val SettingsIndex: List<Pair<String, String>> = listOf(
     "Ubah Cahaya" to "perms",
     "Volume / DND" to "perms",
     "Notifikasi Masuk" to "perms",
+    "Cadangan Otomatis" to "perms",
     "Akses Notifikasi" to "perms",
     "Usage Access" to "perms",
     "Kalender (Fokus)" to "perms",
@@ -4835,11 +4874,13 @@ private fun SettingsGroupList(
 }
 
 /** Notifikasi masuk: satu baris per app, teks saja, ketuk untuk membuka app-nya. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun NotifScreen(
     rows: List<NotifRow>,
     appName: (String) -> String,
     onOpen: (String) -> Unit,
+    onDismiss: (String) -> Unit,
     onHome: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -4891,7 +4932,10 @@ private fun NotifScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onOpen(r.pkg) }
+                            .combinedClickable(
+                                onClick = { onOpen(r.pkg) },
+                                onLongClick = { onDismiss(r.key) }
+                            )
                             .padding(horizontal = 14.dp, vertical = 10.dp)
                     ) {
                         Row(
@@ -4906,7 +4950,7 @@ private fun NotifScreen(
                                 letterSpacing = 0.8.sp
                             )
                             Text(
-                                "BUKA",
+                                "TEKAN LAMA = HAPUS",
                                 color = Color(0xFF3A3A3C),
                                 fontSize = 9.sp,
                                 fontFamily = FontFamily.Monospace

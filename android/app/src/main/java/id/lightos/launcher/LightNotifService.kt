@@ -11,7 +11,7 @@ import androidx.compose.runtime.setValue
  * sehingga dot folder bisa berubah tanpa polling.
  */
 /** Satu notifikasi aktif, diringkas jadi teks saja (tanpa ikon). */
-data class NotifRow(val pkg: String, val title: String, val text: String)
+data class NotifRow(val pkg: String, val title: String, val text: String, val key: String = "")
 
 object NotifBus {
     var counts by mutableStateOf<Map<String, Int>>(emptyMap())
@@ -27,6 +27,19 @@ object NotifBus {
         connected = isConnected
     }
 
+    /** Listener aktif, dipakai untuk menghapus satu notifikasi dari layar Notifikasi. */
+    var listener: LightNotifService? = null
+        private set
+
+    fun attach(service: LightNotifService?) {
+        listener = service
+    }
+
+    fun dismiss(key: String) {
+        if (key.isBlank()) return
+        runCatching { listener?.cancelNotification(key) }
+    }
+
     fun reset() {
         counts = emptyMap()
         rows = emptyList()
@@ -37,7 +50,13 @@ object NotifBus {
 class LightNotifService : NotificationListenerService() {
 
     override fun onListenerConnected() {
+        NotifBus.attach(this)
         NotifBus.publish(countActive(), true, listActive())
+    }
+
+    override fun onDestroy() {
+        NotifBus.attach(null)
+        super.onDestroy()
     }
 
     override fun onListenerDisconnected() {
@@ -62,7 +81,7 @@ class LightNotifService : NotificationListenerService() {
                 val title = n.extras.getCharSequence("android.title")?.toString() ?: ""
                 val text = (n.extras.getCharSequence("android.text")?.toString()
                     ?: n.extras.getCharSequence("android.bigText")?.toString() ?: "")
-                NotifRow(sbn.packageName, title.ifBlank { "Notifikasi" }, text)
+                NotifRow(sbn.packageName, title.ifBlank { "Notifikasi" }, text, sbn.key)
             }
     }.getOrDefault(emptyList())
 

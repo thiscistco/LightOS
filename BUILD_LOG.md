@@ -1,5 +1,10 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Progres Terbaru (Hapus notifikasi, cadangan otomatis mingguan)
+- **Hapus satu notifikasi:** `NotifBus` kini memegang referensi listener (`attach`/`dismiss`) dan menyimpan `sbn.key` di tiap `NotifRow`. Di layar Notifikasi, **tekan lama** satu baris untuk membuang notifikasi itu saja (`cancelNotification`), sementara ketuk biasa tetap membuka app-nya. Petunjuk `TEKAN LAMA = HAPUS` ada di kanan tiap baris.
+- **Cadangan otomatis mingguan:** berkas `lightos-cadangan.json` ditulis ke `getExternalFilesDir()` berisi seluruh `backupJson()`. Pemeriksaan berjalan sekali saat aplikasi dibuka: bila belum pernah ada cadangan atau sudah lewat 7 hari, cadangan dibuat dan waktunya disimpan di pref `last_backup`. Baris `Cadangan Otomatis` di `Perizinan Sistem` menampilkan `Mingguan · 27/12 · 1 hari lalu` dan bisa diketuk untuk mencadangkan sekarang.
+- **Pratinjau ikut:** tombol `HAPUS` per notifikasi dan baris cadangan otomatis (menulis ke `localStorage`).
+
 ## Progres Terbaru (Notifikasi ringkas, saran cari, data notifikasi nyata)
 - **`NotifBus` menyimpan isi**, bukan cuma jumlah: `NotifRow(pkg, title, text)` diambil dari `NotificationListenerService.activeNotifications` (judul + teks, maks 12, urut terbaru). Dot folder & titik grill tetap memakai hitungan yang sama.
 - **Layar `Notifikasi`** (teks saja, tanpa ikon): satu baris per notifikasi berisi nama app (huruf kecil semua, 9sp), judul, dan potongan teks; ketuk untuk membuka app-nya. Ada juga status `Akses notifikasi belum aktif` bila listener belum tersambung. Dibuka dari `Pengaturan → Perizinan Sistem → Notifikasi Masuk (N aktif)`.

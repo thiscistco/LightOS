@@ -59,7 +59,8 @@ data class LightOsPrefs(
     val appearanceProfile: String = "siang",
     val gesturePanel: Boolean = true,
     val lookProfilesRaw: String = "",
-    val autoProfile: Boolean = false
+    val autoProfile: Boolean = false,
+    val lastBackup: Long = 0L
 )
 
 class LightOsStore(private val context: Context) {
@@ -105,6 +106,7 @@ class LightOsStore(private val context: Context) {
         val GESTURE_PANEL = booleanPreferencesKey("gesture_panel")
         val LOOK_PROFILES = stringPreferencesKey("look_profiles")
         val AUTO_PROFILE = booleanPreferencesKey("auto_profile")
+        val LAST_BACKUP = longPreferencesKey("last_backup")
     }
 
     val prefsFlow: Flow<LightOsPrefs> = context.lightOsDataStore.data.map { p ->
@@ -153,7 +155,8 @@ class LightOsStore(private val context: Context) {
             appearanceProfile = p[Keys.APPEARANCE_PROFILE] ?: "siang",
             gesturePanel = p[Keys.GESTURE_PANEL] ?: true,
             lookProfilesRaw = p[Keys.LOOK_PROFILES] ?: "",
-            autoProfile = p[Keys.AUTO_PROFILE] ?: false
+            autoProfile = p[Keys.AUTO_PROFILE] ?: false,
+            lastBackup = p[Keys.LAST_BACKUP] ?: 0L
         )
     }
 
@@ -263,6 +266,10 @@ class LightOsStore(private val context: Context) {
 
     suspend fun saveLookProfiles(raw: String) {
         context.lightOsDataStore.edit { it[Keys.LOOK_PROFILES] = raw }
+    }
+
+    suspend fun saveLastBackup(at: Long) {
+        context.lightOsDataStore.edit { it[Keys.LAST_BACKUP] = at }
     }
 
     suspend fun saveAutoProfile(enabled: Boolean) {

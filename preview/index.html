@@ -1452,6 +1452,7 @@
       autoProfile: false,
       undoSnap: null,
       dialNumber: '',
+      lastBackup: Date.now() - 9 * 86400e3,
       notifs: [
         { pkg: 'WhatsApp', title: 'Dina', text: 'Sudah sampai kantor?' },
         { pkg: 'Gmail', title: 'Tagihan listrik', text: 'Jatuh tempo 30 Des' },
@@ -1660,6 +1661,7 @@
               ['Ubah Cahaya', 'AKTIF'],
               ['Volume / DND', 'AKTIF'],
               ['Notifikasi Masuk', `${state.notifs.length} aktif`],
+              ['Cadangan Otomatis', `Mingguan · ${Math.max(0, Math.round((Date.now() - state.lastBackup) / 86400e3))} hari lalu`],
               ['Akses Notifikasi', 'AKTIF'],
               ['Usage Access', 'AKTIF'],
               ['Kalender (Fokus)', 'Belum'],
@@ -2114,7 +2116,12 @@
           const row = document.createElement('div');
           row.className = 'list-item';
           row.style.cssText = 'display:flex;flex-direction:column;gap:3px;padding:9px 8px;cursor:pointer;';
-          row.innerHTML = `<div style="display:flex;justify-content:space-between;font-family:monospace;font-size:9px;letter-spacing:.08em;color:#8a8a88;"><span>${n.pkg.toUpperCase()}</span><span style="color:#3a3a3c">BUKA</span></div><div style="font-size:14px;color:#ffffff;">${n.title}</div><div style="font-size:11px;color:#8a8a88;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${n.text}</div>`;
+          row.innerHTML = `<div style="display:flex;justify-content:space-between;font-family:monospace;font-size:9px;letter-spacing:.08em;color:#8a8a88;"><span>${n.pkg.toUpperCase()}</span><span class="notif-del" style="color:#3a3a3c;cursor:pointer;padding:0 4px;">HAPUS</span></div><div style="font-size:14px;color:#ffffff;">${n.title}</div><div style="font-size:11px;color:#8a8a88;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${n.text}</div>`;
+          row.querySelector('.notif-del').onclick = (e) => {
+            e.stopPropagation();
+            state.notifs = state.notifs.filter(x => x !== n);
+            render();
+          };
           row.onclick = () => {
             state.launchedApp = n.pkg + ' · ' + n.title;
             state.view = 'launched';
@@ -2451,6 +2458,18 @@
                 applyHtmlProfile(h >= 6 && h < 18 ? 'siang' : 'malam');
               }
               flashChanged(k);
+            };
+          }
+          if (k === 'Cadangan Otomatis') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => {
+              try {
+                localStorage.setItem('lightos-backup', JSON.stringify({
+                  at: Date.now(), state, folders
+                }));
+              } catch (err) { /* penyimpanan penuh */ }
+              state.lastBackup = Date.now();
+              render();
             };
           }
           if (k === 'Notifikasi Masuk') {
