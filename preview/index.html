@@ -323,9 +323,9 @@
     }
 
     .clock {
-      font-size: 36px;
+      font-size: 38px;
       font-weight: 300;
-      letter-spacing: -0.04em;
+      letter-spacing: -0.042em;
       line-height: 1;
       font-variant-numeric: tabular-nums;
     }
@@ -389,7 +389,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 11px 10px;
+      padding: 12px 10px;
       width: 100%;
       border-radius: 6px;
       background: transparent;
@@ -428,7 +428,7 @@
     .bottom-nav {
       margin-top: auto;
       padding-top: 10px;
-      border-top: 1px solid #181818;
+      border-top: 1px solid #141414;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -929,6 +929,24 @@
     }
 
     /* 1-line Fokus Hari Ini under clock */
+    .focus-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: monospace;
+      font-size: 10px;
+      letter-spacing: 0.05em;
+      color: var(--lp-white, #f5f5f3);
+      margin-bottom: 10px;
+    }
+
+    .focus-end {
+      font-size: 9px;
+      color: var(--lp-dim);
+      cursor: pointer;
+      padding-left: 10px;
+    }
+
     .focus-line {
       font-size: 11px;
       color: var(--lp-dim);
@@ -1135,6 +1153,10 @@
             </div>
 
             <div class="focus-line" id="focusLine">14:00 · Meeting tim</div>
+            <div class="focus-banner" id="focusBanner" style="display:none;">
+              <span id="focusBannerText">● FOKUS 30 mnt</span>
+              <span id="focusEndBtn" class="focus-end">AKHIRI</span>
+            </div>
 
             <div class="view-area" id="viewArea"></div>
 
@@ -1302,6 +1324,8 @@
       pauseInterval: null,
       launchedApp: '',
       nightMode: false,
+      focusUntil: 0,
+      focusSchedule: false,
       gestureSwipeAll: true,
       gestureDoubleTapLock: true,
       swipeHintSeen: 0
@@ -1794,6 +1818,8 @@
           focus: {
             title: 'Fokus & Jeda Sadar',
             rows: [
+              ['Fokus Sekarang', state.focusUntil > Date.now() ? 'Aktif' : 'Mulai 30 mnt'],
+              ['Jadwal Fokus Malam', '22:00–06:00'],
               ['Jeda Normal', '5 detik'],
               ['Jeda Mode Malam', '10 detik'],
               ['App Terjeda', '3 level'],
@@ -1849,6 +1875,14 @@
           d.style.padding = '8px 8px';
           d.style.cursor = 'default';
           d.innerHTML = `<span>${k}</span><span class="sub">${v}</span>`;
+          if (k === 'Fokus Sekarang') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => {
+              if (state.focusUntil > Date.now()) stopFocus();
+              else startFocus(30);
+              render();
+            };
+          }
           if (k === 'Jadikan Launcher Default') {
             d.style.cursor = 'pointer';
             d.onclick = () => {
@@ -2197,6 +2231,32 @@
         }
       });
     }
+
+    function startFocus(minutes = 30) {
+      state.focusUntil = Date.now() + minutes * 60000;
+      renderFocusBanner();
+    }
+
+    function stopFocus() {
+      state.focusUntil = 0;
+      renderFocusBanner();
+    }
+
+    function renderFocusBanner() {
+      const banner = document.getElementById('focusBanner');
+      const text = document.getElementById('focusBannerText');
+      if (!banner || !text) return;
+      const remaining = state.focusUntil - Date.now();
+      if (remaining > 0) {
+        banner.style.display = 'flex';
+        text.textContent = `● FOKUS ${Math.ceil(remaining / 60000)} mnt`;
+      } else {
+        banner.style.display = 'none';
+      }
+    }
+
+    setInterval(renderFocusBanner, 5000);
+    document.getElementById('focusEndBtn').onclick = stopFocus;
 
     function lockDevice() {
       if (!state.gestureDoubleTapLock) return;

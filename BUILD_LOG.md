@@ -1,5 +1,11 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Progres Terbaru (Mode Fokus, Poles Tipografi)
+- **`FOKUS 30 MENIT`:** aksi pintasan baru + baris `Fokus Sekarang` di Pengaturan. Selama fokus: Jeda Sadar naik ke 15 detik, dot notifikasi & titik grill dimatikan, dan beranda menampilkan `● FOKUS 24 mnt · AKHIRI`.
+- **Jadwal Fokus Malam 22:00–06:00:** toggle di grup Fokus; otomatis menyalakan Mode Malam saat masuk jendela.
+- **Bagikan Diagnostik:** halaman Diagnostik kini punya tombol untuk membagikan seluruh status sistem sebagai teks.
+- **Poles tipografi:** jam 38sp (`-1.6sp`), baris daftar 12dp, garis pemisah lebih halus (`#141414`), letter-spacing pada label kecil & navigasi bawah.
+
 ## Progres Terbaru (Impor JSON, Voice+, Wizard Izin, Level Blokir, Diagnostik)
 - **Pulihkan dari JSON:** `Pengaturan → Perizinan Sistem → Pulihkan dari JSON` — tempel teks atau pilih file (`ACTION_OPEN_DOCUMENT`), lalu seluruh konfigurasi (catatan, folder, pintasan, label, hidden, app terjeda, preferensi) dipulihkan dan disimpan ke DataStore.
 - **Perintah suara lebih luas:** `buka <app>`, `cari <kata>`, `volume <0-100>`, `kunci`, `senter`, `mode malam` (selain catat/timer/catatan/kalkulator/beranda).
