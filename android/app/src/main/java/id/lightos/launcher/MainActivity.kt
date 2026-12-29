@@ -123,6 +123,7 @@ fun LightOSApp() {
     // Clock, date, battery, day progress
     var now by remember { mutableStateOf(Calendar.getInstance()) }
     var batteryPct by remember { mutableIntStateOf(readBatteryPct(context)) }
+    var screenTimeText by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         while (true) {
             now = Calendar.getInstance()
@@ -163,7 +164,6 @@ fun LightOSApp() {
     var swipeHintSeen by remember { mutableIntStateOf(0) }
     var shortcuts by remember { mutableStateOf(Shortcuts.defaults()) }
     var shortcutSlotCount by remember { mutableIntStateOf(4) }
-    var screenTimeText by remember { mutableStateOf("") }
     var notifAccessOn by remember { mutableStateOf(false) }
     var dragTargetIdx by remember { mutableIntStateOf(-1) }
     var shortcutSlot by remember { mutableIntStateOf(0) }
