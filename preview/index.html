@@ -1170,6 +1170,7 @@
 
             <div class="bottom-nav" id="bottomNav">
               <button class="nav-btn" id="leftActionBtn">← Kembali</button>
+              <div id="gestureZone" title="Geser ke atas: Semua · Ketuk 2×: Kunci" style="flex:1;height:26px;cursor:ns-resize;"></div>
               <button class="nav-btn" id="rightActionBtn">Semua</button>
             </div>
           </div>
@@ -1332,6 +1333,11 @@
       pauseInterval: null,
       launchedApp: '',
       nightMode: false,
+      knobCenter: true,
+      clockSize: 38,
+      foldersBottom: true,
+      rowPad: 13,
+      compactDock: false,
       bottomLeft: 'catatan',
       bottomRight: 'semua',
       focusUntil: 0,
@@ -1755,6 +1761,10 @@
               ['Garis Earpiece', document.getElementById('earpieceToggle').checked ? 'Aktif' : 'Mati'],
               ['Bar Baterai & Hari', document.getElementById('grillBatToggle').checked ? 'Aktif' : 'Mati'],
               ['Jam Bangun–Tidur', '06:00–22:00'],
+              ['Posisi Knob Vertikal', state.knobCenter ? 'Tengah' : 'Bawah'],
+              ['Ukuran Jam', `${state.clockSize}sp`],
+              ['Posisi Daftar Folder', state.foldersBottom ? 'Bawah' : 'Atas'],
+              ['Jarak Baris Folder', `${state.rowPad}dp`],
               ['Mode Tidur / Malam', state.nightMode ? 'Aktif' : 'Mati'],
               ['Mode Malam Otomatis', '22:00–06:00']
             ]
@@ -1784,6 +1794,7 @@
           ai: {
             title: 'AI, Suara & Bahasa',
             rows: [
+              ['AI Dock Ringkas', state.compactDock ? 'Aktif' : 'Mati'],
               ['Bahasa Antarmuka', 'Indonesia'],
               ['Model AI Offline', 'Unduh (180 MB)'],
               ['Paket Suara ID', 'Terpasang'],
@@ -1830,6 +1841,41 @@
           d.style.padding = '8px 8px';
           d.style.cursor = 'default';
           d.innerHTML = `<span>${k}</span><span class="sub">${v}</span>`;
+          if (k === 'Posisi Knob Vertikal') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => {
+              state.knobCenter = !state.knobCenter;
+              document.getElementById('knobStrip').style.justifyContent =
+                state.knobCenter ? 'center' : 'flex-end';
+              render();
+            };
+          }
+          if (k === 'Ukuran Jam') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => {
+              const sizes = [34, 38, 42, 46];
+              state.clockSize = sizes[(sizes.indexOf(state.clockSize) + 1) % sizes.length];
+              document.getElementById('clockText').style.fontSize = `${state.clockSize}px`;
+              render();
+            };
+          }
+          if (k === 'Posisi Daftar Folder') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => {
+              state.foldersBottom = !state.foldersBottom;
+              viewArea.style.justifyContent = state.foldersBottom ? 'flex-end' : 'flex-start';
+              render();
+            };
+          }
+          if (k === 'AI Dock Ringkas') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => {
+              state.compactDock = !state.compactDock;
+              const chat = document.getElementById('aiChat');
+              if (chat) chat.style.display = state.compactDock ? 'none' : '';
+              render();
+            };
+          }
           if (k === 'Pintasan Kiri (bawah)' || k === 'Pintasan Kanan (bawah)') {
             const options = ['catatan', 'kalk', 'timer', 'semua', 'fokus', 'kunci', 'setelan'];
             d.style.cursor = 'pointer';
@@ -1837,6 +1883,10 @@
               const key = k === 'Pintasan Kiri (bawah)' ? 'bottomLeft' : 'bottomRight';
               const idx = options.indexOf(state[key]);
               state[key] = options[(idx + 1) % options.length];
+              if (state.view === 'home') {
+                leftActionBtn.textContent = state.bottomLeft.toUpperCase();
+                rightActionBtn.textContent = state.bottomRight.toUpperCase();
+              }
               render();
             };
           }
@@ -2242,12 +2292,9 @@
       });
     }
 
-    const clockTextEl = document.getElementById('clockText');
-    const focusLineEl = document.getElementById('focusLine');
-    [clockTextEl, focusLineEl].forEach((el) => {
-      attachSwipeUp(el);
-      onDoubleTap(el, lockDevice);
-    });
+    const gestureZone = document.getElementById('gestureZone');
+    attachSwipeUp(gestureZone);
+    onDoubleTap(gestureZone, lockDevice);
 
     const knobSettingsBtn = document.getElementById('knobSettingsBtn');
     let settingsPressTimer = null;

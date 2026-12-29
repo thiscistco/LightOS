@@ -1,5 +1,11 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Progres Terbaru (Kontrol tampilan penuh + gestur di area bawah)
+- **Pengaturan → Tampilan & Ergonomi:** kini bisa langsung mengubah `Posisi Knob Vertikal` (Tengah/Bawah), `Ukuran Jam` (34/38/42/46sp), `Posisi Daftar Folder` (Bawah/Atas), `Jarak Baris Folder` (10/13/16dp), selain tinggi grill, posisi knob kiri/kanan, bar baterai, dan mode malam.
+- **`AI Dock Ringkas`** (grup AI): menyembunyikan log percakapan agar area folder lebih lega.
+- **Dua pintasan bawah bisa diganti lewat pemilih**, bukan siklus: `Gestur & Tata Letak → Pintasan Kiri/Kanan (bawah)` membuka daftar Aksi / Bawaan LightOS / Folder / Aplikasi terpasang.
+- **Gestur dipindah ke bawah:** ketuk 2× (kunci) dan geser ke atas (Semua Aplikasi) kini bekerja di **zona tengah bar bawah**; area jam/atas tidak lagi menerima gestur, jadi tidak ada salah-kunci saat meraih jam.
+
 ## Progres Terbaru (Ergonomi satu tangan: knob di tengah, daftar folder rata bawah)
 - **Knob di tengah vertikal:** `KnobStrip` kini memakai `BoxWithConstraints`; roda 170dp diletakkan tepat di `maxHeight/2`, dan 3 ikon mode + `⚙` mengikuti di bawahnya. Ikon bulan tetap di ujung atas, garis track mengisi ruang di antaranya. HUD vertikal ikut pindah ke tengah (`Alignment.CenterStart/End`).
 - **Daftar folder rata bawah:** `LazyColumn` beranda memakai `verticalArrangement = Arrangement.Bottom`, sehingga 4 folder menempel di atas bar `CATATAN`/`SEMUA` — semua target sentuh berada di jangkauan jempol.
