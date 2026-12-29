@@ -250,6 +250,9 @@ fun LightOSApp() {
     var dndSchedule by remember { mutableStateOf(false) }
     var dndAuto by remember { mutableStateOf(false) }
     var warnedLimits by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var quietHours by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var quietEditing by remember { mutableStateOf<String?>(null) }
+    var blockedReason by remember { mutableStateOf("") }
     var settingsTab by remember { mutableStateOf("all") } // all | display | function
     var shortcutSlot by remember { mutableIntStateOf(0) }
     var undoFolder by remember { mutableStateOf<FolderDef?>(null) }
@@ -397,6 +400,7 @@ fun LightOSApp() {
         snoozeMinutes = saved.snoozeMinutes.coerceIn(1, 60)
         usageLimits = LightOsStore.decodeMap(saved.usageLimitsRaw)
         dndSchedule = saved.dndSchedule
+        quietHours = LightOsStore.decodeMap(saved.quietHoursRaw)
         setupDone = saved.setupDone
         if (!saved.setupDone) view = "setup"
         notifAccessOn = NotificationManagerCompat
@@ -815,9 +819,25 @@ fun LightOSApp() {
         smsDenied = !granted
     }
 
+    // Jam tenang per app: nilai "mulai-selesai" dalam jam (mis. "21-06")
+    fun inQuietHours(pkg: String, hour: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)): Boolean {
+        val raw = quietHours[pkg] ?: return false
+        val mulai = raw.substringBefore("-").toIntOrNull() ?: return false
+        val selesai = raw.substringAfter("-", "").toIntOrNull() ?: return false
+        return if (mulai <= selesai) hour in mulai until selesai
+        else hour >= mulai || hour < selesai
+    }
+
     fun openEntry(entry: AppEntry) {
+        if (entry.packageName.isNotEmpty() && inQuietHours(entry.packageName)) {
+            blockedApp = entry
+            blockedReason = "Jam tenang"
+            view = "blocked"
+            return
+        }
         if (entry.packageName.isNotEmpty() && blockedPackages.contains(entry.packageName)) {
             blockedApp = entry
+            blockedReason = "Blokir"
             view = "blocked"
             return
         }
@@ -1129,7 +1149,20 @@ fun LightOSApp() {
             "builtin" -> HomeLayout.builtInTokens
                 .firstOrNull { it.first == s.value }
                 ?.let { openEntry(it.second) }
-            "app" -> launchApp(context, s.value)
+            "app" -> {
+                if (inQuietHours(s.value)) {
+                    blockedApp = AppEntry(
+                        customLabels[s.value]
+                            ?: installedApps.firstOrNull { it.packageName == s.value }?.name
+                            ?: s.value,
+                        s.value
+                    )
+                    blockedReason = "Jam tenang"
+                    view = "blocked"
+                } else {
+                    launchApp(context, s.value)
+                }
+            }
         }
     }
 
@@ -1962,6 +1995,21 @@ fun LightOSApp() {
                                     }
                                 }
                             }
+                            "quiet" -> QuietHoursScreen(
+                                apps = installedApps.map { app ->
+                                    (customLabels[app.packageName] ?: app.name) to app.packageName
+                                },
+                                windows = quietHours,
+                                editing = quietEditing,
+                                onEdit = { pkg -> quietEditing = if (quietEditing == pkg) null else pkg },
+                                onSet = { pkg, win ->
+                                    quietHours = if (win == null) quietHours - pkg
+                                    else quietHours + (pkg to win)
+                                    quietEditing = null
+                                    scope.launch { store.saveQuietHours(LightOsStore.encodeMap(quietHours)) }
+                                },
+                                onHome = { goHome() }
+                            )
                             "report" -> WeeklyReportScreen(
                                 rows = dailyUsage(context, 7),
                                 onHome = { goHome() }
@@ -2145,7 +2193,8 @@ fun LightOSApp() {
                                     )
                                     Spacer(Modifier.height(8.dp))
                                     Text(
-                                        "Aplikasi ini kamu blokir lewat Jeda Sadar.",
+                                        if (blockedReason == "Jam tenang") "Aplikasi ini masuk jam tenang."
+                                        else "Aplikasi ini kamu blokir lewat Jeda Sadar.",
                                         color = LpColors.Gray,
                                         fontSize = 12.sp,
                                         textAlign = TextAlign.Center
@@ -2666,6 +2715,7 @@ fun LightOSApp() {
                                         "Jeda Mode Malam" to "$pauseNight detik",
                                         "Batas Pemakaian" to if (usageLimits.isEmpty()) "Belum ada" else "${usageLimits.size} app",
                                         "Jangan Ganggu Otomatis" to if (dndSchedule) "22:00–06:00" else "Mati",
+                                        "Jam Tenang per App" to if (quietHours.isEmpty()) "Belum ada" else "${quietHours.size} app",
                                         "App Terjeda" to "${distractPackages.size} app"
                                     )
                                     "ai" -> listOf(
@@ -3012,6 +3062,10 @@ fun LightOSApp() {
                                                 "Batas Pemakaian" -> {
                                                     limitEditing = null
                                                     view = "limits"
+                                                }
+                                                "Jam Tenang per App" -> {
+                                                    quietEditing = null
+                                                    view = "quiet"
                                                 }
                                                 "Jangan Ganggu Otomatis" -> {
                                                     dndSchedule = !dndSchedule
@@ -4972,6 +5026,7 @@ private val SettingsIndex: List<Pair<String, String>> = listOf(
     "Audit Izin & Ukuran" to "perms",
     "Batas Pemakaian" to "focus",
     "Jangan Ganggu Otomatis" to "focus",
+    "Jam Tenang per App" to "focus",
     "Cadangan Otomatis" to "perms",
     "Akses Notifikasi" to "perms",
     "Usage Access" to "perms",
@@ -5339,6 +5394,143 @@ private fun SettingsGroupList(
             }
         }
     }
+}
+
+/** Jam tenang per aplikasi: blokir sementara pada rentang jam tertentu. */
+@Composable
+private fun QuietHoursScreen(
+    apps: List<Pair<String, String>>,
+    windows: Map<String, String>,
+    editing: String?,
+    onEdit: (String) -> Unit,
+    onSet: (String, String?) -> Unit,
+    onHome: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "JAM TENANG",
+                color = LpColors.Dim,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 1.sp
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${windows.size} app",
+                    color = LpColors.Dim,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    "BERANDA",
+                    color = LpColors.Dim,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier
+                        .clickable { onHome() }
+                        .padding(6.dp)
+                )
+            }
+        }
+        Text(
+            "Ketuk app lalu pilih rentang jamnya. Di luar rentang, app kembali normal.",
+            color = Color(0xFF4F4F4D),
+            fontSize = 9.sp,
+            fontFamily = FontFamily.Monospace,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp)
+        )
+        LazyColumn(modifier = Modifier.fillMaxSize()) {
+            itemsIndexed(apps) { _, row ->
+                val nama = row.first
+                val pkg = row.second
+                val win = windows[pkg]
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onEdit(pkg) }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            nama,
+                            color = LpColors.White,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            win?.let { jamLabel(it) } ?: "—",
+                            color = if (win == null) LpColors.Dim else LpColors.White,
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                    if (editing == pkg) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf("09-17", "17-21", "21-06").forEach { w ->
+                                val on = win == w
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(99.dp))
+                                        .background(if (on) LpColors.White else Color.Transparent)
+                                        .border(
+                                            1.dp,
+                                            if (on) LpColors.White else Color(0xFF242426),
+                                            RoundedCornerShape(99.dp)
+                                        )
+                                        .clickable { onSet(pkg, w) }
+                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                ) {
+                                    Text(
+                                        jamLabel(w),
+                                        color = if (on) LpColors.Black else Color(0xFF8A8A88),
+                                        fontSize = 10.sp,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .border(1.dp, Color(0xFF242426), RoundedCornerShape(99.dp))
+                                    .clickable { onSet(pkg, null) }
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Text(
+                                    "Mati",
+                                    color = Color(0xFF8A8A88),
+                                    fontSize = 10.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** "21-06" → "21:00–06:00". */
+private fun jamLabel(win: String): String {
+    val a = win.substringBefore("-")
+    val b = win.substringAfter("-", "")
+    return "$a:00–$b:00"
 }
 
 /** Laporan 7 hari: satu baris per hari dengan porsi pemakaian + total & rata-rata. */

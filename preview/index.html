@@ -1486,6 +1486,9 @@
       limitEditing: null,
       dndSchedule: false,
       dndAuto: false,
+      quiet: { Instagram: '21-06' },
+      quietEditing: null,
+      blockedReason: '',
       week: [['SEN 23', 96], ['SEL 24', 74], ['RAB 25', 132], ['KAM 26', 88], ['JUM 27', 61], ['SAB 28', 45], ['MIN 29', 112]],
       notifs: [
         { pkg: 'WhatsApp', title: 'Dina', text: 'Sudah sampai kantor?' },
@@ -1702,6 +1705,7 @@
               ['App Terjeda', '3 level'],
               ['Batas Pemakaian', Object.keys(state.limits).length ? `${Object.keys(state.limits).length} app` : 'Belum ada'],
               ['Jangan Ganggu Otomatis', state.dndSchedule ? '22:00–06:00' : 'Mati'],
+              ['Jam Tenang per App', Object.keys(state.quiet).length ? `${Object.keys(state.quiet).length} app` : 'Belum ada'],
               ['Batas Harian', 'Nonaktif']
             ]
           },
@@ -2212,6 +2216,54 @@
         };
       }
 
+      else if (state.view === 'quiet') {
+        leftActionBtn.textContent = '← Beranda';
+        rightActionBtn.textContent = '';
+        const header = document.createElement('div');
+        header.className = 'section-header';
+        header.innerHTML = `<span class="section-title">Jam Tenang</span><span class="section-title">${Object.keys(state.quiet).length} app</span>`;
+        viewArea.appendChild(header);
+        const list = document.createElement('div');
+        list.className = 'text-list';
+        allAppsList.forEach(a => {
+          const win = state.quiet[a.name];
+          const row = document.createElement('div');
+          row.className = 'list-item';
+          row.style.cssText = 'display:flex;flex-direction:column;gap:6px;padding:9px 8px;';
+          const jam = win ? win.replace('-', ':00–') + ':00' : '—';
+          row.innerHTML = `<div style="display:flex;justify-content:space-between;cursor:pointer;"><span style="font-size:13px;">${a.name}</span><span style="font-family:monospace;font-size:10px;color:${win ? '#fff' : '#6e6e6c'}">${jam}</span></div>`;
+          row.firstChild.onclick = () => {
+            state.quietEditing = state.quietEditing === a.name ? null : a.name;
+            render();
+          };
+          if (state.quietEditing === a.name) {
+            const chips = document.createElement('div');
+            chips.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
+            ['09-17', '17-21', '21-06'].forEach(w => {
+              const on = win === w;
+              const b = document.createElement('button');
+              b.textContent = w.replace('-', ':00–') + ':00';
+              b.style.cssText = `font-family:monospace;font-size:10px;padding:5px 10px;border-radius:99px;cursor:pointer;background:${on ? '#fff' : 'transparent'};color:${on ? '#000' : '#8a8a88'};border:1px solid ${on ? '#fff' : '#242426'};`;
+              b.onclick = () => { state.quiet = { ...state.quiet, [a.name]: w }; state.quietEditing = null; render(); };
+              chips.appendChild(b);
+            });
+            const off = document.createElement('button');
+            off.textContent = 'Mati';
+            off.style.cssText = 'font-family:monospace;font-size:10px;padding:5px 10px;border-radius:99px;cursor:pointer;background:transparent;color:#8a8a88;border:1px solid #242426;';
+            off.onclick = () => {
+              const next = { ...state.quiet };
+              delete next[a.name];
+              state.quiet = next;
+              state.quietEditing = null;
+              render();
+            };
+            chips.appendChild(off);
+            row.appendChild(chips);
+          }
+          list.appendChild(row);
+        });
+        viewArea.appendChild(list);
+      }
       else if (state.view === 'report') {
         leftActionBtn.textContent = '← Beranda';
         rightActionBtn.textContent = '';
@@ -2828,6 +2880,10 @@
               }
               flashChanged(k);
             };
+          }
+          if (k === 'Jam Tenang per App') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => { state.quietEditing = null; state.view = 'quiet'; render(); };
           }
           if (k === 'Batas Pemakaian') {
             d.style.cursor = 'pointer';

@@ -1,5 +1,11 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Fase 4 — gelombang 2 (Jam tenang per aplikasi)
+- **Layar `Jam Tenang per App`** (`Fokus & Jeda Sadar → Jam Tenang per App`): ketuk app → chip rentang `09:00–17:00`, `17:00–21:00`, `21:00–06:00`, atau `Mati`. Tersimpan di `quiet_hours` (`pkg=mulai-selesai` per baris).
+- **Penegakan di pintu masuk:** `openEntry()` dan pintasan bawah bertipe `app` memeriksa `inQuietHours()` lebih dulu. Di dalam rentang → layar blokir dengan alasan `Aplikasi ini masuk jam tenang.` (bukan pesan Jeda Sadar). Rentang yang melewati tengah malam (`21-06`) didukung.
+- **Alasan blokir eksplisit:** state `blockedReason` membedakan `Blokir` vs `Jam tenang`, jadi pesan di layar blokir selalu sesuai penyebabnya.
+- **Pratinjau ikut:** layar jam tenang dengan chip rentang + data contoh.
+
 ## Fase 4 — gelombang 1 (Laporan 7 hari, Audit izin & ukuran APK)
 - **Layar `Laporan 7 Hari`** (`Perizinan Sistem → Laporan Mingguan`): satu baris per hari dengan label hari + tanggal, durasi `2j 10m`, dan garis porsi terhadap hari terberat. Kepala layar menampilkan total 7 hari (mis. `13j 8m`) dan rata-rata harian. Data dari `DeviceStats.dailyUsage()` (7 kueri `UsageStatsManager`, satu per hari).
 - **Layar `Audit Izin & Ukuran`** (`Perizinan Sistem → Audit Izin & Ukuran`): 13 baris status (`OK`/`Belum`) untuk Launcher Default, Aksesibilitas, Admin, Akses Notifikasi, Izin Notifikasi, Usage Access, Kalender, Mikrofon, SMS, Lokasi (Wi-Fi), Ubah Cahaya, Kebijakan Notifikasi, Baterai XOS; ditambah **Ukuran APK** dari `PackageManager` + `apkSizeText()` dan tombol `Buka Panduan Izin`. Angka `belum` di kepala layar jadi daftar tugas singkat.

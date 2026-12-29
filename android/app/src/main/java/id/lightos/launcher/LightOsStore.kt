@@ -70,7 +70,8 @@ data class LightOsPrefs(
     val alarmDaily: Boolean = true,
     val snoozeMinutes: Int = 5,
     val usageLimitsRaw: String = "",
-    val dndSchedule: Boolean = false
+    val dndSchedule: Boolean = false,
+    val quietHoursRaw: String = ""
 )
 
 class LightOsStore(private val context: Context) {
@@ -127,6 +128,7 @@ class LightOsStore(private val context: Context) {
         val SNOOZE_MINUTES = intPreferencesKey("snooze_minutes")
         val USAGE_LIMITS = stringPreferencesKey("usage_limits")
         val DND_SCHEDULE = booleanPreferencesKey("dnd_schedule")
+        val QUIET_HOURS = stringPreferencesKey("quiet_hours")
     }
 
     val prefsFlow: Flow<LightOsPrefs> = context.lightOsDataStore.data.map { p ->
@@ -186,7 +188,8 @@ class LightOsStore(private val context: Context) {
             alarmDaily = p[Keys.ALARM_DAILY] ?: true,
             snoozeMinutes = p[Keys.SNOOZE_MINUTES] ?: 5,
             usageLimitsRaw = p[Keys.USAGE_LIMITS] ?: "",
-            dndSchedule = p[Keys.DND_SCHEDULE] ?: false
+            dndSchedule = p[Keys.DND_SCHEDULE] ?: false,
+            quietHoursRaw = p[Keys.QUIET_HOURS] ?: ""
         )
     }
 
@@ -312,6 +315,10 @@ class LightOsStore(private val context: Context) {
 
     suspend fun saveUsageLimits(raw: String) {
         context.lightOsDataStore.edit { it[Keys.USAGE_LIMITS] = raw }
+    }
+
+    suspend fun saveQuietHours(raw: String) {
+        context.lightOsDataStore.edit { it[Keys.QUIET_HOURS] = raw }
     }
 
     suspend fun saveDndSchedule(enabled: Boolean) {
