@@ -26,6 +26,8 @@ object Shortcuts {
         "lock" to "Kunci Perangkat",
         "all" to "Semua Aplikasi",
         "night" to "Mode Malam",
+        "jeda" to "Jeda Sadar",
+        "torch" to "Senter",
         "settings" to "Pengaturan LightOS"
     )
 
@@ -45,6 +47,8 @@ object Shortcuts {
             "lock" -> "◉"
             "all" -> "▦"
             "night" -> "☾"
+            "jeda" -> "◐"
+            "torch" -> "✦"
             else -> "⚙"
         }
         s.kind == "folder" -> "▤"

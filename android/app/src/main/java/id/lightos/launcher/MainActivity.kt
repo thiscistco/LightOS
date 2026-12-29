@@ -38,10 +38,12 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.core.app.NotificationManagerCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -129,6 +131,14 @@ fun LightOSApp() {
         }
     }
 
+    // Screen time nyata (UsageStatsManager), diperbarui tiap menit
+    LaunchedEffect(Unit) {
+        while (true) {
+            screenTimeText = readScreenTimeToday(context)
+            delay(60_000L)
+        }
+    }
+
     val clockText = remember(now) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(now.time) }
     val dateText = remember(now) {
         SimpleDateFormat("EEE, d MMM", Locale("id", "ID")).format(now.time)
@@ -152,6 +162,10 @@ fun LightOSApp() {
     var gestureDoubleTapLock by remember { mutableStateOf(true) }
     var swipeHintSeen by remember { mutableIntStateOf(0) }
     var shortcuts by remember { mutableStateOf(Shortcuts.defaults()) }
+    var shortcutSlotCount by remember { mutableIntStateOf(4) }
+    var screenTimeText by remember { mutableStateOf("") }
+    var notifAccessOn by remember { mutableStateOf(false) }
+    var dragTargetIdx by remember { mutableIntStateOf(-1) }
     var shortcutSlot by remember { mutableIntStateOf(0) }
     var undoFolder by remember { mutableStateOf<FolderDef?>(null) }
     var undoFolderIndex by remember { mutableIntStateOf(0) }
@@ -266,6 +280,10 @@ fun LightOSApp() {
         gestureDoubleTapLock = saved.gestureDoubleTapLock
         swipeHintSeen = saved.swipeHintSeen
         Shortcuts.decode(saved.shortcutsRaw)?.let { shortcuts = it }
+        shortcutSlotCount = saved.shortcutSlots.coerceIn(3, 5)
+        notifAccessOn = NotificationManagerCompat
+            .getEnabledListenerPackages(context)
+            .contains(context.packageName)
         a11yOn = LockHelper.isAccessibilityEnabled(context)
         adminOn = LockHelper.isDeviceAdminActive(context)
     }
@@ -283,6 +301,10 @@ fun LightOSApp() {
         if (view == "settings" || view == "settings-sub") {
             a11yOn = LockHelper.isAccessibilityEnabled(context)
             adminOn = LockHelper.isDeviceAdminActive(context)
+            notifAccessOn = NotificationManagerCompat
+                .getEnabledListenerPackages(context)
+                .contains(context.packageName)
+            screenTimeText = readScreenTimeToday(context)
         }
     }
     var calcVal by remember { mutableStateOf("0") }
@@ -422,7 +444,7 @@ fun LightOSApp() {
 
     fun setShortcut(slot: Int, value: ShortcutDef?) {
         val next = shortcuts.toMutableList()
-        while (next.size < 4) next.add(null)
+        while (next.size < 5) next.add(null)
         if (slot in next.indices) next[slot] = value
         saveShortcuts(next)
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -509,6 +531,14 @@ fun LightOSApp() {
                     hudLabel = if (nightMode) "MALAM" else "SIANG"
                     hudPercent = if (nightMode) 0.35f else 0.85f
                     hudTrigger++
+                }
+                "jeda" -> {
+                    pauseApp = null
+                    view = "pause"
+                }
+                "torch" -> {
+                    torchOn = !torchOn
+                    toggleTorch(context, torchOn)
                 }
                 "settings" -> view = "settings"
             }
@@ -737,7 +767,7 @@ fun LightOSApp() {
                                 fontSize = 11.sp
                             )
                             Text(
-                                text = "$batteryPct% · 1j 20m",
+                                text = if (screenTimeText.isEmpty()) "$batteryPct% · —" else "$batteryPct% · $screenTimeText",
                                 color = LpColors.Dim,
                                 fontSize = 10.sp,
                                 fontFamily = FontFamily.Monospace
@@ -782,7 +812,10 @@ fun LightOSApp() {
                                             ListRow(
                                                 label = folder.name,
                                                 sub = "${folder.apps.size}",
-                                                hasDot = folder.hasNotif,
+                                                hasDot = folder.apps.any { app ->
+                                                    app.packageName.isNotEmpty() &&
+                                                        (NotifBus.counts[app.packageName] ?: 0) > 0
+                                                },
                                                 selected = idx == selectedIndex,
                                                 onClick = {
                                                     currentFolder = folder
@@ -799,7 +832,7 @@ fun LightOSApp() {
                                             .padding(top = 4.dp),
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        shortcuts.forEachIndexed { slot, sc ->
+                                        shortcuts.take(shortcutSlotCount).forEachIndexed { slot, sc ->
                                             Column(
                                                 modifier = Modifier
                                                     .weight(1f)
@@ -925,27 +958,48 @@ fun LightOSApp() {
                                                 .zIndex(if (dragging) 2f else 0f)
                                                 .clip(RoundedCornerShape(6.dp))
                                                 .background(if (dragging) Color(0xFF16161A) else Color.Transparent)
+                                                .drawBehind {
+                                                    if (dragFolderIdx >= 0 && dragTargetIdx == idx) {
+                                                        drawLine(
+                                                            color = LpColors.White.copy(alpha = 0.9f),
+                                                            start = Offset(0f, 0f),
+                                                            end = Offset(size.width, 0f),
+                                                            strokeWidth = 1.dp.toPx()
+                                                        )
+                                                    }
+                                                }
                                                 .pointerInput(def.id, foldersDef.size) {
+                                                    val rowPx = 44.dp.toPx()
                                                     detectDragGesturesAfterLongPress(
                                                         onDragStart = {
                                                             dragFolderIdx = idx
+                                                            dragTargetIdx = idx
                                                             dragOffsetY = 0f
                                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                         },
                                                         onDrag = { change, amount ->
                                                             change.consume()
                                                             dragOffsetY += amount.y
+                                                            val target = (idx + (dragOffsetY / rowPx).roundToInt())
+                                                                .coerceIn(0, (foldersDef.size - 1).coerceAtLeast(0))
+                                                            if (target != dragTargetIdx) {
+                                                                dragTargetIdx = target
+                                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                            }
                                                         },
                                                         onDragEnd = {
-                                                            val rowPx = 44.dp.toPx()
                                                             val from = dragFolderIdx
-                                                            val shift = (dragOffsetY / rowPx).roundToInt()
+                                                            val target = dragTargetIdx
                                                             dragFolderIdx = -1
+                                                            dragTargetIdx = -1
                                                             dragOffsetY = 0f
-                                                            if (from >= 0) moveFolder(from, shift)
+                                                            if (from >= 0 && target >= 0 && target != from) {
+                                                                moveFolder(from, target - from)
+                                                            }
                                                         },
                                                         onDragCancel = {
                                                             dragFolderIdx = -1
+                                                            dragTargetIdx = -1
                                                             dragOffsetY = 0f
                                                         }
                                                     )
@@ -1459,7 +1513,8 @@ fun LightOSApp() {
                                     )
                                     Spacer(Modifier.height(10.dp))
                                     Text(
-                                        "Tarik napas sejenak. Ingin membuka ${pauseApp?.name ?: ""}?",
+                                        if (pauseApp == null) "Tarik napas sejenak."
+                                        else "Tarik napas sejenak. Ingin membuka ${pauseApp?.name}?",
                                         color = LpColors.Gray,
                                         fontSize = 13.sp,
                                         textAlign = TextAlign.Center
@@ -1636,7 +1691,8 @@ fun LightOSApp() {
                                         "Tata Letak Layar Utama" to "${foldersDef.size} folder",
                                         "Ketuk 2× Jam → Kunci" to if (gestureDoubleTapLock) "Aktif" else "Mati",
                                         "Geser ke Atas → Semua" to if (gestureSwipeAll) "Aktif" else "Mati",
-                                        "Atur Pintasan (4 slot)" to "Ketuk/tahan",
+                                        "Jumlah Pintasan" to "$shortcutSlotCount slot",
+                                        "Atur Pintasan" to "Ketuk/tahan",
                                         "Aksesibilitas Kunci" to if (a11yOn) "AKTIF" else "Belum",
                                         "Admin Perangkat" to if (adminOn) "AKTIF" else "Belum"
                                     )
@@ -1673,8 +1729,8 @@ fun LightOSApp() {
                                     else -> listOf(
                                         "Ubah Cahaya" to "WRITE_SETTINGS",
                                         "Volume / DND" to "AudioManager",
-                                        "Akses Notifikasi" to "Listener",
-                                        "Usage Access" to "Screen Time",
+                                        "Akses Notifikasi" to if (notifAccessOn) "AKTIF" else "Belum",
+                                        "Usage Access" to if (screenTimeText.isEmpty()) "Belum" else "AKTIF",
                                         "Mikrofon (AI)" to "RECORD_AUDIO",
                                         "Baterai XOS" to "Pengecualian",
                                         "Cadangkan (JSON)" to "Ekspor/Impor"
@@ -1694,7 +1750,15 @@ fun LightOSApp() {
                                                 gestureSwipeAll = !gestureSwipeAll
                                                 scope.launch { store.saveGestureSwipeAll(gestureSwipeAll) }
                                             }
-                                            if (r.first == "Atur Pintasan (4 slot)") {
+                                            if (r.first == "Jumlah Pintasan") {
+                                                shortcutSlotCount = when (shortcutSlotCount) {
+                                                    3 -> 4
+                                                    4 -> 5
+                                                    else -> 3
+                                                }
+                                                scope.launch { store.saveShortcutSlots(shortcutSlotCount) }
+                                            }
+                                            if (r.first == "Atur Pintasan") {
                                                 shortcutSlot = 0
                                                 view = "shortcut-pick"
                                             }
