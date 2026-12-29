@@ -5312,7 +5312,7 @@ private fun UsageScreen(
 private fun AlarmRingingOverlay(label: String, onSnooze: () -> Unit, onStop: () -> Unit) {
     Box(
         modifier = Modifier
-            .matchParentSize()
+            .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.92f))
             .clickable(enabled = false) {},
         contentAlignment = Alignment.Center
@@ -5359,8 +5359,8 @@ private fun nextAlarmText(hour: Int, minute: Int): String {
     val sisa = mins % 60
     val besok = next.get(Calendar.DAY_OF_YEAR) != now.get(Calendar.DAY_OF_YEAR)
     return buildString {
-        if (jam > 0) append("$jam jam ")
-        if (sisa > 0 || jam == 0) append("$sisa mnt ")
+        if (jam > 0L) append("$jam jam ")
+        if (sisa > 0L || jam == 0L) append("$sisa mnt ")
         append("lagi")
         if (besok) append(" · besok")
     }
