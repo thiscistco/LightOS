@@ -4616,6 +4616,7 @@ private fun jsonToStringMap(obj: JSONObject?): Map<String, String> {
     return out
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FolderRow(
     name: String,
