@@ -105,6 +105,16 @@ object Shortcuts {
         else -> HomeLayout.builtInTokens.firstOrNull { it.first == s.value }?.second?.name ?: s.value
     }
 
+    fun encodeOne(s: ShortcutDef?): String = if (s == null) "" else "${s.kind}|${s.value}"
+
+    fun decodeOne(raw: String): ShortcutDef? {
+        if (raw.isBlank() || !raw.contains("|")) return null
+        val kind = raw.substringBefore("|")
+        val value = raw.substringAfter("|")
+        if (kind.isBlank() || value.isBlank()) return null
+        return ShortcutDef(kind, value)
+    }
+
     fun encode(list: List<ShortcutDef?>): String {
         val arr = JSONArray()
         list.forEach { s ->
@@ -197,7 +207,7 @@ object HomeLayout {
         list.forEach { f ->
             val o = JSONObject()
             o.put("id", f.id)
-            o.put("name", f.name)
+            o.put("name", f.name.ifBlank { "Folder" })
             o.put("glyph", f.glyph)
             o.put("items", JSONArray(f.items))
             arr.put(o)
@@ -218,7 +228,7 @@ object HomeLayout {
                 out.add(
                     FolderDef(
                         id = o.optString("id", "f$i"),
-                        name = o.optString("name", "Folder"),
+                        name = o.optString("name", "").ifBlank { "Folder" },
                         glyph = o.optString("glyph", "▤"),
                         items = items
                     )

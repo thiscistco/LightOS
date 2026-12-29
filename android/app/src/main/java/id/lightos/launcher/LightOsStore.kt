@@ -47,7 +47,9 @@ data class LightOsPrefs(
     val blockedPackages: Set<String> = emptySet(),
     val setupDone: Boolean = false,
     val focusUntil: Long = 0L,
-    val focusSchedule: Boolean = false
+    val focusSchedule: Boolean = false,
+    val bottomLeft: String = "builtin|tool:notes",
+    val bottomRight: String = "action|all"
 )
 
 class LightOsStore(private val context: Context) {
@@ -81,6 +83,8 @@ class LightOsStore(private val context: Context) {
         val SETUP_DONE = booleanPreferencesKey("setup_done")
         val FOCUS_UNTIL = longPreferencesKey("focus_until")
         val FOCUS_SCHEDULE = booleanPreferencesKey("focus_schedule")
+        val BOTTOM_LEFT = stringPreferencesKey("bottom_left")
+        val BOTTOM_RIGHT = stringPreferencesKey("bottom_right")
     }
 
     val prefsFlow: Flow<LightOsPrefs> = context.lightOsDataStore.data.map { p ->
@@ -117,7 +121,9 @@ class LightOsStore(private val context: Context) {
             blockedPackages = p[Keys.BLOCKED_PACKAGES] ?: emptySet(),
             setupDone = p[Keys.SETUP_DONE] ?: false,
             focusUntil = p[Keys.FOCUS_UNTIL] ?: 0L,
-            focusSchedule = p[Keys.FOCUS_SCHEDULE] ?: false
+            focusSchedule = p[Keys.FOCUS_SCHEDULE] ?: false,
+            bottomLeft = p[Keys.BOTTOM_LEFT] ?: "builtin|tool:notes",
+            bottomRight = p[Keys.BOTTOM_RIGHT] ?: "action|all"
         )
     }
 
@@ -205,6 +211,13 @@ class LightOsStore(private val context: Context) {
 
     suspend fun saveFocusUntil(until: Long) {
         context.lightOsDataStore.edit { it[Keys.FOCUS_UNTIL] = until }
+    }
+
+    suspend fun saveBottomShortcuts(left: String, right: String) {
+        context.lightOsDataStore.edit {
+            it[Keys.BOTTOM_LEFT] = left
+            it[Keys.BOTTOM_RIGHT] = right
+        }
     }
 
     suspend fun saveFocusSchedule(enabled: Boolean) {

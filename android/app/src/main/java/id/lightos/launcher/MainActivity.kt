@@ -196,6 +196,9 @@ fun LightOSApp() {
     // Fokus
     var focusUntil by remember { mutableLongStateOf(0L) }
     var focusSchedule by remember { mutableStateOf(false) }
+    // Dua pintasan bar bawah (bisa diganti)
+    var bottomLeft by remember { mutableStateOf(ShortcutDef("builtin", "tool:notes")) }
+    var bottomRight by remember { mutableStateOf(ShortcutDef("action", "all")) }
     var shortcutSlot by remember { mutableIntStateOf(0) }
     var undoFolder by remember { mutableStateOf<FolderDef?>(null) }
     var undoFolderIndex by remember { mutableIntStateOf(0) }
@@ -320,6 +323,8 @@ fun LightOSApp() {
         blockedPackages = saved.blockedPackages
         focusUntil = if (saved.focusUntil > System.currentTimeMillis()) saved.focusUntil else 0L
         focusSchedule = saved.focusSchedule
+        Shortcuts.decodeOne(saved.bottomLeft)?.let { bottomLeft = it }
+        Shortcuts.decodeOne(saved.bottomRight)?.let { bottomRight = it }
         setupDone = saved.setupDone
         if (!saved.setupDone) view = "setup"
         notifAccessOn = NotificationManagerCompat
@@ -613,6 +618,31 @@ fun LightOSApp() {
                 }
             }
         }
+    }
+
+    fun bottomOptions(): List<ShortcutDef> = listOf(
+        ShortcutDef("builtin", "tool:notes"),
+        ShortcutDef("builtin", "tool:calc"),
+        ShortcutDef("builtin", "tool:timer"),
+        ShortcutDef("action", "all"),
+        ShortcutDef("action", "focus"),
+        ShortcutDef("action", "lock"),
+        ShortcutDef("action", "settings")
+    )
+
+    fun cycleBottom(target: String) {
+        val options = bottomOptions()
+        val current = if (target == "left") bottomLeft else bottomRight
+        val idx = options.indexOfFirst { it.kind == current.kind && it.value == current.value }
+        val next = options[(idx + 1).mod(options.size)]
+        if (target == "left") bottomLeft = next else bottomRight = next
+        scope.launch { store.saveBottomShortcuts(Shortcuts.encodeOne(bottomLeft), Shortcuts.encodeOne(bottomRight)) }
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
+    fun bottomLabel(target: String): String {
+        val def = if (target == "left") bottomLeft else bottomRight
+        return Shortcuts.shortLabel(def, foldersDef, installedApps, customLabels).uppercase(Locale("id", "ID"))
     }
 
     fun startFocus(minutes: Int = 30) {
@@ -1177,9 +1207,20 @@ fun LightOSApp() {
                                             .fillMaxWidth()
                                             .nestedScroll(drawerOverscroll)
                                     ) {
+                                        if (folders.isEmpty()) {
+                                            item {
+                                                Text(
+                                                    text = "Belum ada folder. Buka Pengaturan → Tata Letak.",
+                                                    color = LpColors.Dim,
+                                                    fontSize = 11.sp,
+                                                    fontFamily = FontFamily.Monospace,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp)
+                                                )
+                                            }
+                                        }
                                         itemsIndexed(folders) { idx, folder ->
                                             ListRow(
-                                                label = folder.name,
+                                                label = folder.name.trim().ifBlank { "Folder ${idx + 1}" },
                                                 sub = "${folder.apps.size}",
                                                 hasDot = showNotifDots && !focusActive && folder.apps.any { app ->
                                                     app.packageName.isNotEmpty() &&
@@ -2099,6 +2140,9 @@ fun LightOSApp() {
                                 ) == PackageManager.PERMISSION_GRANTED
                                 val rows = listOf(
                                     "Launcher Default" to if (isDefaultLauncher(context)) "OK" else "Belum",
+                                    "Folder" to "${foldersDef.size}: " + foldersDef.joinToString(", ") {
+                                        it.name.ifBlank { "∅" }
+                                    }.take(60),
                                     "Aksesibilitas" to if (a11yOn) "AKTIF" else "Belum",
                                     "Service A11y Hidup" to if (LockHelper.isAccessibilityEnabled(context)) "Terdaftar" else "Mati",
                                     "Admin Perangkat" to if (adminOn) "AKTIF" else "Belum",
@@ -2223,6 +2267,8 @@ fun LightOSApp() {
                                 ) == PackageManager.PERMISSION_GRANTED
                                 val rows = when (settingsGroup) {
                                     "gesture" -> listOf(
+                                        "Pintasan Kiri (bawah)" to bottomLabel("left"),
+                                        "Pintasan Kanan (bawah)" to bottomLabel("right"),
                                         "Tata Letak Layar Utama" to "${foldersDef.size} folder",
                                         "Ketuk 2× Jam → Kunci" to if (gestureDoubleTapLock) "Aktif" else "Mati",
                                         "Geser ke Atas → Semua" to if (gestureSwipeAll) "Aktif" else "Mati",
@@ -2281,6 +2327,8 @@ fun LightOSApp() {
                                     itemsIndexed(rows) { _, r ->
                                         ListRow(label = r.first, sub = r.second, fontSize = 14, onClick = {
                                             when (r.first) {
+                                                "Pintasan Kiri (bawah)" -> cycleBottom("left")
+                                                "Pintasan Kanan (bawah)" -> cycleBottom("right")
                                                 "Tata Letak Layar Utama", "Tata Letak & Urutan" -> openLayoutEditor()
                                                 "Ketuk 2× Jam → Kunci" -> {
                                                     gestureDoubleTapLock = !gestureDoubleTapLock
@@ -2427,7 +2475,7 @@ fun LightOSApp() {
                     ) {
                         Text(
                             text = when (view) {
-                                "home" -> "CATATAN"
+                                "home" -> bottomLabel("left")
                                 "layout" -> "+ FOLDER"
                                 "folder-edit" -> "← TATA LETAK"
                                 "folder-pick" -> "← FOLDER"
@@ -2436,12 +2484,12 @@ fun LightOSApp() {
                                 else -> "← BERANDA"
                             },
                             color = LpColors.Gray,
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             letterSpacing = 0.5.sp,
                             modifier = Modifier.clickable {
                                 when (view) {
-                                    "home" -> view = "notes"
+                                    "home" -> runShortcut(bottomLeft)
                                     "layout" -> addFolder()
                                     "folder-edit", "folder-pick" -> navigateBack()
                                     "settings-sub", "folder-add", "app-menu" -> navigateBack()
@@ -2451,7 +2499,7 @@ fun LightOSApp() {
                         )
                         Text(
                             text = when (view) {
-                                "home" -> "SEMUA"
+                                "home" -> bottomLabel("right")
                                 "layout" -> "SELESAI"
                                 "folder-edit" -> "PILIH APP"
                                 "folder-pick" -> "SELESAI"
@@ -2462,12 +2510,12 @@ fun LightOSApp() {
                                 else -> ""
                             },
                             color = LpColors.Gray,
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             letterSpacing = 0.5.sp,
                             modifier = Modifier.clickable {
                                 when (view) {
-                                    "home" -> openAllApps()
+                                    "home" -> runShortcut(bottomRight)
                                     "layout" -> goHome()
                                     "folder-edit" -> view = "folder-pick"
                                     "folder-pick" -> view = "folder-edit"
