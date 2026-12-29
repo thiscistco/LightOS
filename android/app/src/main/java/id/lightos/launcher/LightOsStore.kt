@@ -77,7 +77,9 @@ data class LightOsPrefs(
     val allOrderRaw: String = "",
     val aiModel: String = "",
     val aiDownloadId: Long = 0L,
-    val notesItemsRaw: String = ""
+    val notesItemsRaw: String = "",
+    val settingsSimple: Boolean = true,
+    val timerEndAt: Long = 0L
 )
 
 class LightOsStore(private val context: Context) {
@@ -139,6 +141,8 @@ class LightOsStore(private val context: Context) {
         val FOLDER_ORDER = stringPreferencesKey("folder_order")
         val ALL_ORDER = stringPreferencesKey("all_order")
         val NOTES_ITEMS = stringPreferencesKey("notes_items")
+        val SETTINGS_SIMPLE = booleanPreferencesKey("settings_simple")
+        val TIMER_END_AT = longPreferencesKey("timer_end_at")
         val AI_MODEL = stringPreferencesKey("ai_model")
         val AI_DOWNLOAD_ID = longPreferencesKey("ai_download_id")
     }
@@ -207,8 +211,18 @@ class LightOsStore(private val context: Context) {
             allOrderRaw = p[Keys.ALL_ORDER] ?: "",
             aiModel = p[Keys.AI_MODEL] ?: "",
             aiDownloadId = p[Keys.AI_DOWNLOAD_ID] ?: 0L,
-            notesItemsRaw = p[Keys.NOTES_ITEMS] ?: ""
+            notesItemsRaw = p[Keys.NOTES_ITEMS] ?: "",
+            settingsSimple = p[Keys.SETTINGS_SIMPLE] ?: true,
+            timerEndAt = p[Keys.TIMER_END_AT] ?: 0L
         )
+    }
+
+    suspend fun saveSettingsSimple(simple: Boolean) {
+        context.lightOsDataStore.edit { it[Keys.SETTINGS_SIMPLE] = simple }
+    }
+
+    suspend fun saveTimerEndAt(at: Long) {
+        context.lightOsDataStore.edit { it[Keys.TIMER_END_AT] = at }
     }
 
     suspend fun saveNotesItems(raw: String) {

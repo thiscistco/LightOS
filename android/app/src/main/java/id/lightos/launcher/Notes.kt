@@ -11,7 +11,8 @@ import java.util.Locale
 data class NoteItem(
     val id: Long,
     val text: String,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val pinned: Boolean = false
 )
 
 object Notes {
@@ -26,6 +27,7 @@ object Notes {
             obj.put("id", note.id)
             obj.put("text", note.text)
             obj.put("updatedAt", note.updatedAt)
+            obj.put("pinned", note.pinned)
             array.put(obj)
         }
         return array.toString()
@@ -44,11 +46,12 @@ object Notes {
                     NoteItem(
                         id = obj.optLong("id", System.currentTimeMillis() + i),
                         text = text,
-                        updatedAt = obj.optLong("updatedAt", System.currentTimeMillis())
+                        updatedAt = obj.optLong("updatedAt", System.currentTimeMillis()),
+                        pinned = obj.optBoolean("pinned", false)
                     )
                 )
             }
-            items.sortedByDescending { it.updatedAt }
+            sorted(items)
         }.getOrDefault(emptyList())
     }
 
@@ -78,5 +81,8 @@ object Notes {
         return dayFormat.format(Date(at))
     }
 
-    fun sorted(items: List<NoteItem>): List<NoteItem> = items.sortedByDescending { it.updatedAt }
+    /** Catatan yang di-pin selalu di atas, sisanya menurut waktu diubah. */
+    fun sorted(items: List<NoteItem>): List<NoteItem> = items.sortedWith(
+        compareByDescending<NoteItem> { it.pinned }.thenByDescending { it.updatedAt }
+    )
 }

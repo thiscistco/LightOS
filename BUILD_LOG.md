@@ -1,5 +1,12 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Fitur (pengaturan disederhanakan + Catatan/Kalkulator/Timer lanjutan)
+- **Pengaturan jadi dua mode.** Pertama kali dibuka hanya ada **empat pintu**: `Tampilan`, `Folder & Aplikasi`, `AI & Suara`, `Izin & Sistem` — plus baris `Tampilkan semua pengaturan` di bawah dan kotak cari di atas. Baris terakhir di daftar lengkap berisi `Kembali ke mode sederhana`. Pilihan disimpan di pref `settings_simple` (bawaan: sederhana).
+- **Catatan bisa di-pin dan dibagikan.** Bintang `★`/`☆` di tiap baris menaruh catatan di atas daftar (pref `notes_items`, field `pinned`); di editor ada tombol `PIN` dan `BAGIKAN` (bagikan lewat `ACTION_SEND` → aplikasi apa pun, mis. WhatsApp atau Gmail).
+- **Timer tahan ditutup.** Sisa waktu disimpan sebagai `timer_end_at`; begitu LightOS dibuka lagi, timer melanjutkan sisa waktunya, dan kalau sudah lewat tampil `SELESAI`. Saat waktu habis getaran diulang **8× (450 ms tiap 2,6 detik)** ditambah satu nada, jadi tidak terlewat kalau HP di saku.
+- **Kalkulator sekarang menghormati urutan hitung dan kurung.** `evalSimple` ditulis ulang sebagai parser rekursif (`ExpressionParser`): `+ − × ÷`, tanda minus di depan, dan `( )`. Jadi `2+3×4 = 14`, `(2+3)×4 = 20`. Baris tombol: `( ) % ÷`, `7 8 9 ×`, `4 5 6 −`, `1 2 3 +`, `0 . ⌫ =`. Tekan lama angka hasil untuk **menyalin** ke papan klip.
+- **Pratinjau ikut:** mode pengaturan sederhana + tombol keluar, bintang pin di daftar catatan, dan tombol kalkulator dengan kurung.
+
 ## Fitur (aplikasi bawaan dirapikan: Catatan, Kalkulator, Timer)
 - **Catatan sekarang banyak catatan** (`Notes.kt` + pref `notes_items`): daftar catatan dengan judul (baris pertama), cuplikan isi, dan waktu ("hari ini 14:05", "kemarin 09:12", "3 Des"); ketuk untuk membuka, `×` untuk menghapus, tombol kanan bawah `BARU` untuk catatan baru, `SELESAI` untuk kembali ke daftar. Catatan tunggal versi lama **dimigrasikan otomatis** menjadi satu catatan di daftar (tidak ada isi yang hilang).
 - **Catatan ikut tersimpan otomatis** tiap ketukan (tanpa tombol simpan), tersimpan juga di cadangan JSON (`notesItems`), dan pencarian pengaturan mencari **isi semua catatan** (hasilnya langsung membuka catatan yang cocok).

@@ -324,6 +324,7 @@ fun LightOSApp() {
     var previousView by remember { mutableStateOf("home") }
     var currentFolder by remember { mutableStateOf<FolderEntry?>(null) }
     var settingsGroup by remember { mutableStateOf("display") }
+    var settingsSimple by remember { mutableStateOf(true) }
     var selectedIndex by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
 
@@ -375,10 +376,55 @@ fun LightOSApp() {
     var adminOn by remember { mutableStateOf(false) }
 
     // Restore persisted settings & note on launch
+    // Status timer dipakai juga saat memulihkan sisa waktu setelah aplikasi dibuka
+    var timerSeconds by remember { mutableIntStateOf(300) }
+    var timerFinished by remember { mutableStateOf(false) }
+    var timerRunning by remember { mutableStateOf(false) }
+    var timerEndAt by remember { mutableLongStateOf(0L) }
+
+    // Timer: hitung sisa dari waktu akhir supaya tetap benar setelah aplikasi dibuka ulang
+    fun syncTimerSession() {
+        val target = timerEndAt
+        scope.launch { store.saveTimerEndAt(target) }
+    }
+
+    fun timerStart() {
+        timerFinished = false
+        if (timerSeconds <= 0) timerSeconds = 300
+        timerEndAt = System.currentTimeMillis() + timerSeconds * 1000L
+        timerRunning = true
+        syncTimerSession()
+    }
+
+    fun timerStop() {
+        timerRunning = false
+        timerEndAt = 0L
+        syncTimerSession()
+    }
+
+    fun timerPreset(seconds: Int) {
+        timerSeconds = seconds
+        timerFinished = false
+        if (timerRunning) timerEndAt = System.currentTimeMillis() + seconds * 1000L else timerEndAt = 0L
+        syncTimerSession()
+    }
+
     LaunchedEffect(Unit) {
         val saved = store.prefsFlow.first()
         noteText = saved.noteText
         val savedNotes = Notes.decode(saved.notesItemsRaw)
+        if (saved.timerEndAt > 0L) {
+            val left = ((saved.timerEndAt - System.currentTimeMillis()) / 1000L).toInt()
+            if (left > 0) {
+                timerSeconds = left
+                timerEndAt = saved.timerEndAt
+                timerRunning = true
+            } else {
+                timerSeconds = 0
+                timerFinished = true
+                scope.launch { store.saveTimerEndAt(0L) }
+            }
+        }
         notes = if (savedNotes.isNotEmpty()) {
             savedNotes
         } else if (saved.noteText.isNotBlank()) {
@@ -445,6 +491,7 @@ fun LightOSApp() {
         allOrder = saved.allOrderRaw.split(',').map { it.trim() }.filter { it.isNotBlank() }
         aiModel = saved.aiModel
         aiDownloadId = saved.aiDownloadId
+        settingsSimple = saved.settingsSimple
         setupDone = saved.setupDone
         if (!saved.setupDone) view = "setup"
         notifAccessOn = NotificationManagerCompat
@@ -514,9 +561,28 @@ fun LightOSApp() {
     val chatMessages = remember { mutableStateListOf<ChatMsg>() }
     var calcVal by remember { mutableStateOf("0") }
     var calcHistory by remember { mutableStateOf<List<String>>(emptyList()) }
-    var timerSeconds by remember { mutableIntStateOf(300) }
-    var timerFinished by remember { mutableStateOf(false) }
-    var timerRunning by remember { mutableStateOf(false) }
+    LaunchedEffect(timerFinished) {
+        if (!timerFinished) return@LaunchedEffect
+        var count = 0
+        while (count < 8) {
+            runCatching {
+                val vibrator = if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as android.os.VibratorManager).defaultVibrator
+                } else {
+                    @Suppress("DEPRECATION")
+                    context.getSystemService(Context.VIBRATOR_SERVICE) as android.os.Vibrator
+                }
+                if (android.os.Build.VERSION.SDK_INT >= 26) {
+                    vibrator.vibrate(android.os.VibrationEffect.createOneShot(450, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+                } else {
+                    @Suppress("DEPRECATION")
+                    vibrator.vibrate(450)
+                }
+            }
+            count += 1
+            delay(2600)
+        }
+    }
     LaunchedEffect(timerRunning) {
         if (timerRunning && timerSeconds > 0) timerFinished = false
         while (timerRunning && timerSeconds > 0) {
@@ -526,6 +592,8 @@ fun LightOSApp() {
         if (timerSeconds == 0) {
             timerRunning = false
             timerFinished = true
+            timerEndAt = 0L
+            scope.launch { store.saveTimerEndAt(0L) }
             runCatching {
                 val vibrator = if (android.os.Build.VERSION.SDK_INT >= 31) {
                     (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as android.os.VibratorManager).defaultVibrator
@@ -1298,6 +1366,27 @@ fun LightOSApp() {
         val next = notes.map { if (it.id == id) it.copy(text = text, updatedAt = System.currentTimeMillis()) else it }
         notes = Notes.sorted(next)
         scope.launch { store.saveNotesItems(Notes.encode(notes)) }
+    }
+
+    fun togglePin(id: Long) {
+        persistNotes(notes.map { if (it.id == id) it.copy(pinned = !it.pinned) else it })
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
+    fun shareText(text: String) {
+        if (text.isBlank()) return
+        runCatching {
+            context.startActivity(
+                Intent.createChooser(
+                    Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, text)
+                    },
+                    "Bagikan catatan"
+                )
+            )
+        }
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
 
     fun deleteNote(id: Long) {
@@ -2533,6 +2622,14 @@ fun LightOSApp() {
                                                     }
                                                 }
                                                 Text(
+                                                    text = if (note.pinned) "★" else "☆",
+                                                    color = if (note.pinned) LpColors.White else LpColors.Dim,
+                                                    fontSize = 15.sp,
+                                                    modifier = Modifier
+                                                        .clickable { togglePin(note.id) }
+                                                        .padding(horizontal = 10.dp, vertical = 10.dp)
+                                                )
+                                                Text(
                                                     text = "×",
                                                     color = LpColors.Dim,
                                                     fontSize = 16.sp,
@@ -2551,13 +2648,36 @@ fun LightOSApp() {
                                     LaunchedEffect(Unit) { view = "notes" }
                                 } else {
                                     Column(modifier = Modifier.fillMaxSize()) {
-                                        Text(
-                                            text = Notes.whenText(draft.updatedAt).uppercase(Locale("id", "ID")),
-                                            color = LpColors.Dim,
-                                            fontSize = 9.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = Notes.whenText(draft.updatedAt).uppercase(Locale("id", "ID")),
+                                                color = LpColors.Dim,
+                                                fontSize = 9.sp,
+                                                fontFamily = FontFamily.Monospace
+                                            )
+                                            Text(
+                                                text = if (draft.pinned) "★ DIPIN" else "☆ PIN",
+                                                color = if (draft.pinned) LpColors.White else LpColors.Gray,
+                                                fontSize = 10.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                modifier = Modifier
+                                                    .clickable { togglePin(draft.id) }
+                                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                            )
+                                            Text(
+                                                text = "BAGIKAN",
+                                                color = LpColors.Gray,
+                                                fontSize = 10.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                modifier = Modifier
+                                                    .clickable { shareText(draft.text) }
+                                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                            )
+                                        }
                                         BasicTextField(
                                             value = draft.text,
                                             onValueChange = { text -> updateNote(draft.id, text) },
@@ -2597,14 +2717,32 @@ fun LightOSApp() {
                                         fontSize = 30.sp,
                                         fontFamily = FontFamily.Monospace,
                                         textAlign = TextAlign.End,
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 8.dp)
+                                            .pointerInput(calcVal) {
+                                                detectTapGestures(
+                                                    onLongPress = {
+                                                        runCatching {
+                                                            val clipboard = context.getSystemService(
+                                                                Context.CLIPBOARD_SERVICE
+                                                            ) as android.content.ClipboardManager
+                                                            clipboard.setPrimaryClip(
+                                                                android.content.ClipData.newPlainText("Hasil", calcVal)
+                                                            )
+                                                        }
+                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        chatMessages.add(ChatMsg(false, "Hasil disalin: $calcVal"))
+                                                    }
+                                                )
+                                            }
                                     )
                                     val rows = listOf(
-                                        listOf("⌫", "%", "±", "÷"),
+                                        listOf("(", ")", "%", "÷"),
                                         listOf("7", "8", "9", "×"),
                                         listOf("4", "5", "6", "−"),
                                         listOf("1", "2", "3", "+"),
-                                        listOf("0", ".", "00", "=")
+                                        listOf("0", ".", "⌫", "=")
                                     )
                                     rows.forEach { row ->
                                         Row(
@@ -2628,22 +2766,14 @@ fun LightOSApp() {
                                                                     result
                                                                 }
                                                                 key == "⌫" -> calcVal.dropLast(1).ifBlank { "0" }
+                                                                key == "(" || key == ")" -> {
+                                                                    if (calcVal == "0" || calcVal == "Error") key else calcVal + key
+                                                                }
                                                                 key == "%" -> {
                                                                     val result = evalSimple(calcVal)
                                                                     evalSimple("$result/100")
                                                                 }
-                                                                key == "±" -> {
-                                                                    val parts = Regex("[+\\-*/]").findAll(calcVal).toList()
-                                                                    if (parts.isEmpty()) {
-                                                                        if (calcVal.startsWith("-")) calcVal.drop(1) else "-$calcVal"
-                                                                    } else {
-                                                                        val last = parts.last()
-                                                                        val head = calcVal.substring(0, last.range.last + 1)
-                                                                        val tail = calcVal.substring(last.range.last + 1)
-                                                                        if (tail.startsWith("-")) head + tail.drop(1) else head + "-" + tail
-                                                                    }
-                                                                }
-                                                                calcVal == "0" || calcVal == "Error" -> if (key == "00") "0" else key
+                                                                calcVal == "0" || calcVal == "Error" -> key
                                                                 else -> calcVal + key
                                                             }
                                                         }
@@ -2682,31 +2812,29 @@ fun LightOSApp() {
                                             },
                                             filled = true
                                         ) {
-                                            if (timerFinished) {
-                                                timerSeconds = 300
-                                                timerFinished = false
-                                                timerRunning = true
-                                            } else {
-                                                timerRunning = !timerRunning
+                                            when {
+                                                timerFinished -> {
+                                                    timerSeconds = 300
+                                                    timerStart()
+                                                }
+                                                timerRunning -> timerStop()
+                                                else -> timerStart()
                                             }
                                         }
                                         MonoButton("+1 mnt", filled = false) {
-                                            timerFinished = false
-                                            timerSeconds += 60
+                                            timerPreset(timerSeconds + 60)
                                         }
                                         MonoButton("Reset", filled = false) {
-                                            timerRunning = false
-                                            timerFinished = false
-                                            timerSeconds = 300
+                                            timerStop()
+                                            timerPreset(300)
                                         }
                                     }
                                     Spacer(Modifier.height(16.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         listOf(5, 10, 25, 45).forEach { minutes ->
                                             MonoButton("$minutes mnt", filled = false) {
-                                                timerRunning = false
-                                                timerFinished = false
-                                                timerSeconds = minutes * 60
+                                                timerStop()
+                                                timerPreset(minutes * 60)
                                             }
                                         }
                                     }
@@ -3336,6 +3464,50 @@ fun LightOSApp() {
                                                 scope.launch { store.saveLastSearch(q) }
                                             }
                                         )
+                                    } else if (settingsSimple) {
+                                        // Mode sederhana: hanya empat pintu masuk + pencarian di atas.
+                                        Spacer(Modifier.height(8.dp))
+                                        val simpleGroups = listOf(
+                                            Triple("display", "Tampilan", "Grill, knob, jam, jarak baris"),
+                                            Triple("folders", "Folder & Aplikasi", "Isi folder, urutan, sembunyikan"),
+                                            Triple("ai", "AI & Suara", if (aiModel.isNotBlank()) "Model siap" else "Model & perintah"),
+                                            Triple("perms", "Izin & Sistem", "Izin, keyboard, launcher default")
+                                        )
+                                        LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                            item {
+                                                Text(
+                                                    text = "Pilih satu untuk mengatur · atau cari di kotak atas",
+                                                    color = LpColors.Dim,
+                                                    fontSize = 9.sp,
+                                                    fontFamily = FontFamily.Monospace,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                                )
+                                            }
+                                            itemsIndexed(simpleGroups) { _, g ->
+                                                ListRow(
+                                                    label = g.second,
+                                                    sub = g.third,
+                                                    fontSize = 16,
+                                                    onClick = {
+                                                        settingsGroup = g.first
+                                                        expandedSetting = null
+                                                        view = "settings-sub"
+                                                    }
+                                                )
+                                            }
+                                            item {
+                                                Spacer(Modifier.height(8.dp))
+                                                ListRow(
+                                                    label = "Tampilkan semua pengaturan",
+                                                    sub = "7 grup · untuk yang ingin detail",
+                                                    fontSize = 13,
+                                                    onClick = {
+                                                        settingsSimple = false
+                                                        scope.launch { store.saveSettingsSimple(false) }
+                                                    }
+                                                )
+                                            }
+                                        }
                                     } else {
                                         Spacer(Modifier.height(2.dp))
                                         // Mode satu tangan: daftar grup menempel ke bawah agar terjangkau jempol
@@ -3363,6 +3535,10 @@ fun LightOSApp() {
                                                         settingsGroup = id
                                                         expandedSetting = null
                                                         view = "settings-sub"
+                                                    },
+                                                    onSimpleMode = {
+                                                        settingsSimple = true
+                                                        scope.launch { store.saveSettingsSimple(true) }
                                                     },
                                                     onOpenSetting = { group, title ->
                                                         settingsGroup = group
@@ -4800,8 +4976,8 @@ fun LightOSApp() {
                                     "folder-add" -> view = "folder"
                                     "calc" -> calcVal = "0"
                                     "timer" -> {
-                                        timerRunning = false
-                                        timerSeconds = 300
+                                        timerStop()
+                                        timerPreset(300)
                                     }
                                 }
                             }
@@ -5800,25 +5976,71 @@ private fun setDeviceBrightness(context: Context, pct: Int, auto: Boolean) {
 }
 
 private fun evalSimple(raw: String): String = runCatching {
-    val clean = raw.replace("÷", "/").replace("×", "*").replace("−", "-")
-    val tokens = Regex("[0-9.]+|[+\\-*/]").findAll(clean).map { it.value }.toList()
-    if (tokens.isEmpty()) return "0"
-    var acc = tokens[0].toDouble()
-    var i = 1
-    while (i + 1 < tokens.size) {
-        val op = tokens[i]
-        val v = tokens[i + 1].toDouble()
-        acc = when (op) {
-            "+" -> acc + v
-            "-" -> acc - v
-            "*" -> acc * v
-            "/" -> acc / v
-            else -> acc
-        }
-        i += 2
-    }
-    if (acc % 1.0 == 0.0) acc.toLong().toString() else String.format(Locale.US, "%.4f", acc).trimEnd('0').trimEnd('.')
+    val clean = raw.replace("÷", "/").replace("×", "*").replace("−", "-").replace(" ", "")
+    val value = ExpressionParser(clean).parse()
+    if (value.isNaN() || value.isInfinite()) "Error"
+    else if (value == Math.floor(value) && Math.abs(value) < 1e15) value.toLong().toString()
+    else String.format(Locale.US, "%.4f", value).trimEnd('0').trimEnd('.')
 }.getOrDefault("Error")
+
+/** Parser ekspresi sederhana: + − × ÷, kurung, dan tanda minus di depan. */
+private class ExpressionParser(private val input: String) {
+    private var pos = 0
+
+    fun parse(): Double {
+        val value = parseSum()
+        if (pos < input.length) throw IllegalArgumentException("sisa: ${input.substring(pos)}")
+        return value
+    }
+
+    private fun parseSum(): Double {
+        var value = parseProduct()
+        while (pos < input.length) {
+            when (input[pos]) {
+                '+' -> { pos++; value += parseProduct() }
+                '-' -> { pos++; value -= parseProduct() }
+                else -> return value
+            }
+        }
+        return value
+    }
+
+    private fun parseProduct(): Double {
+        var value = parseFactor()
+        while (pos < input.length) {
+            when (input[pos]) {
+                '*' -> { pos++; value *= parseFactor() }
+                '/' -> {
+                    pos++
+                    val divisor = parseFactor()
+                    if (divisor == 0.0) throw ArithmeticException("bagi nol")
+                    value /= divisor
+                }
+                else -> return value
+            }
+        }
+        return value
+    }
+
+    private fun parseFactor(): Double {
+        if (pos < input.length && (input[pos] == '-' || input[pos] == '+')) {
+            val sign = input[pos]
+            pos++
+            val value = parseFactor()
+            return if (sign == '-') -value else value
+        }
+        if (pos < input.length && input[pos] == '(') {
+            pos++
+            val value = parseSum()
+            if (pos < input.length && input[pos] == ')') pos++
+            return value
+        }
+        val startPos = pos
+        while (pos < input.length && (input[pos].isDigit() || input[pos] == '.')) pos++
+        if (startPos == pos) throw IllegalArgumentException("angka diharapkan")
+        return input.substring(startPos, pos).toDouble()
+    }
+}
 
 /* ---------------------------------------------------------------------------
  * PRATINJAU LANGSUNG — miniatur beranda yang berubah saat pengaturan diubah.
@@ -6454,6 +6676,7 @@ private fun SettingsGroupList(
     lookGroups: List<Triple<String, String, String>>,
     functionGroups: List<Triple<String, String, String>>,
     quickPicks: List<Triple<String, String, String>>,
+    onSimpleMode: () -> Unit,
     onOpenGroup: (String) -> Unit,
     onOpenSetting: (group: String, title: String) -> Unit,
     modifier: Modifier = Modifier
@@ -6510,6 +6733,15 @@ private fun SettingsGroupList(
                     onClick = { onOpenGroup(g.first) }
                 )
             }
+        }
+        item {
+            Spacer(Modifier.height(6.dp))
+            ListRow(
+                label = "Kembali ke mode sederhana",
+                sub = "Sembunyikan pengaturan lanjutan",
+                fontSize = 13,
+                onClick = onSimpleMode
+            )
         }
     }
 }

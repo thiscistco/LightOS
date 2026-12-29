@@ -1505,7 +1505,8 @@
       ],
       aiDownloaded: [],
       aiStreaming: false,
-      notes: [{ id: 1, text: 'Belanja besok:\n- Kopi hitam\n- Buku catatan kecil' }],
+      notes: [{ id: 1, text: 'Belanja besok:\n- Kopi hitam\n- Buku catatan kecil', pinned: false }],
+      settingsSimple: true,
       noteEditingId: 0,
       calcHistory: [],
       aiHistory: [],
@@ -2326,8 +2327,14 @@
             row.className = 'list-item';
             row.style.cssText = 'font-size:16px;padding:9px 8px;';
             const first = (note.text.split('\n').find(l => l.trim()) || 'Catatan kosong').slice(0, 48);
-            row.innerHTML = `<span>${first}</span><span class="sub" data-del="${note.id}" style="color:#8a8a88;">×</span>`;
+            row.innerHTML = `<span>${note.pinned ? '★ ' : ''}${first}</span><span class="sub"><span data-pin="${note.id}" style="padding:0 6px;">${note.pinned ? '★' : '☆'}</span><span data-del="${note.id}">×</span></span>`;
             row.onclick = (e) => {
+              if (e.target.dataset.pin) {
+                note.pinned = !note.pinned;
+                state.notes = [...state.notes].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+                render();
+                return;
+              }
               if (e.target.dataset.del) {
                 state.notes = state.notes.filter(n => n.id !== note.id);
                 render();
@@ -2373,7 +2380,7 @@
         disp.textContent = state.calcVal;
         viewArea.appendChild(disp);
 
-        const keys = ['⌫','%','±','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','00','='];
+        const keys = ['(',')','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','⌫','='];
         const grid = document.createElement('div');
         grid.className = 'calc-grid';
         keys.forEach(k => {
@@ -2392,11 +2399,7 @@
               render();
               return;
             }
-            if (k === '±') {
-              state.calcVal = state.calcVal.startsWith('-') ? state.calcVal.slice(1) : '-' + state.calcVal;
-              render();
-              return;
-            }
+
             if (k === '=') {
               try {
                 const expr = state.calcVal.replace(/÷/g, '/').replace(/×/g, '*').replace(/−/g, '-');
@@ -2977,6 +2980,35 @@
           });
           viewArea.appendChild(list);
         } else {
+        if (state.settingsSimple) {
+          const note = document.createElement('div');
+          note.style.cssText = 'font-family:monospace;font-size:9px;color:var(--lp-dim);padding:2px 2px 6px;';
+          note.textContent = 'Pilih satu untuk mengatur · atau cari di kotak atas';
+          viewArea.appendChild(note);
+
+          const simpleList = document.createElement('div');
+          simpleList.className = 'text-list';
+          [
+            ['display', 'Tampilan', 'Grill, knob, jam, jarak baris'],
+            ['folders', 'Folder & Aplikasi', 'Isi folder, urutan, sembunyikan'],
+            ['ai', 'AI & Suara', state.aiModel ? 'Model siap' : 'Model & perintah'],
+            ['perms', 'Izin & Sistem', 'Izin, keyboard, launcher default']
+          ].forEach(([gid, label, meta]) => {
+            const b = document.createElement('button');
+            b.className = 'list-item';
+            b.style.cssText = 'font-size:16px;padding:10px 8px;';
+            b.innerHTML = `<span>${label}</span><span class="sub">${meta}</span>`;
+            b.onclick = () => { state.settingsGroup = gid; state.expandedRow = null; state.view = 'settings-sub'; render(); };
+            simpleList.appendChild(b);
+          });
+          const all = document.createElement('button');
+          all.className = 'list-item';
+          all.style.cssText = 'font-size:13px;padding:9px 8px;margin-top:6px;';
+          all.innerHTML = '<span>Tampilkan semua pengaturan</span><span class="sub">7 grup</span>';
+          all.onclick = () => { state.settingsSimple = false; render(); };
+          simpleList.appendChild(all);
+          viewArea.appendChild(simpleList);
+        } else {
         // Blok "Paling sering": satu ketukan langsung ke pilihan yang biasa diubah
         const quickLabel = document.createElement('div');
         quickLabel.textContent = 'PALING SERING · satu ketukan langsung ke pilihannya';
@@ -3061,6 +3093,14 @@
           });
           viewArea.appendChild(list);
         });
+
+        const backSimple = document.createElement('button');
+        backSimple.className = 'list-item';
+        backSimple.style.cssText = 'font-size:13px;padding:9px 8px;margin-top:8px;';
+        backSimple.innerHTML = '<span>Kembali ke mode sederhana</span><span class="sub">sembunyikan pengaturan lanjutan</span>';
+        backSimple.onclick = () => { state.settingsSimple = true; render(); };
+        viewArea.appendChild(backSimple);
+        }
         }
       }
 
