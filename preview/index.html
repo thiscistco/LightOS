@@ -1737,6 +1737,7 @@
               ['Pemakaian Hari Ini', state.usage.reduce((a, r) => a + r[1], 0) + 'm'],
               ['Laporan Mingguan', '7 hari'],
               ['Audit Izin & Ukuran', '12.4 MB'],
+              ['Izin Siap', '9/13'],
               ['Minggu Ini', `${Math.floor(state.usage.reduce((a, r) => a + r[1], 0) * 7 / 60)}j ${(state.usage.reduce((a, r) => a + r[1], 0) * 7) % 60}m · rata ${state.usage.reduce((a, r) => a + r[1], 0)}m/hari`],
               ['Cadangan Otomatis', `Mingguan · ${Math.max(0, Math.round((Date.now() - state.lastBackup) / 86400e3))} hari lalu`],
               ['Akses Notifikasi', 'AKTIF'],

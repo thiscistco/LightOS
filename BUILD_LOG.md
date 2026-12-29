@@ -1,5 +1,11 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Fase 4 — gelombang 3 (penutup fase: ringkasan izin, ukuran APK, README)
+- **Ringkasan izin di layar awal:** wizard `SIAPKAN LIGHTOS` kini punya baris `7/8 izin siap` di atas daftar langkah (putih bila lengkap) plus tautan `AUDIT LENGKAP` yang langsung membuka layar Audit Izin.
+- **Ukuran APK di Diagnostik:** baris `Ukuran APK` (`12,4 MB`) dihitung dari `PackageManager` + `apkSizeText()`, sebaris dengan `Minggu Ini`, `Satu Tangan`, dan `Cadangan`.
+- **README ditulis ulang** menjadi ringkasan produk: beranda, pengaturan, fungsional harian, ketenangan & kendali, struktur kode, dan rencana fase. Versi dikunci di `0.2.0` (APK `LightOS-v0.2.0-release.apk`).
+- **Fase 4 selesai** (gelombang 1–3): laporan 7 hari, audit izin + ukuran, jam tenang per app, batas pemakaian, DND otomatis, tunda 5/10/15. Berikutnya Fase 5: stabilisasi di perangkat sebelum menambah fitur.
+
 ## Fase 4 — gelombang 2 (Jam tenang per aplikasi)
 - **Layar `Jam Tenang per App`** (`Fokus & Jeda Sadar → Jam Tenang per App`): ketuk app → chip rentang `09:00–17:00`, `17:00–21:00`, `21:00–06:00`, atau `Mati`. Tersimpan di `quiet_hours` (`pkg=mulai-selesai` per baris).
 - **Penegakan di pintu masuk:** `openEntry()` dan pintasan bawah bertipe `app` memeriksa `inQuietHours()` lebih dulu. Di dalam rentang → layar blokir dengan alasan `Aplikasi ini masuk jam tenang.` (bukan pesan Jeda Sadar). Rentang yang melewati tengah malam (`21-06`) didukung.

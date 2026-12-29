@@ -3337,6 +3337,7 @@ fun LightOSApp() {
                                         "battery"
                                     )
                                 )
+                                val siap = steps.count { it.second != "Belum" }
                                 Column(modifier = Modifier.fillMaxSize()) {
                                     Text(
                                         "SIAPKAN LIGHTOS",
@@ -3345,6 +3346,29 @@ fun LightOSApp() {
                                         fontFamily = FontFamily.Monospace,
                                         modifier = Modifier.padding(vertical = 8.dp)
                                     )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(bottom = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "$siap/${steps.size} izin siap",
+                                            color = if (siap == steps.size) LpColors.White else LpColors.Gray,
+                                            fontSize = 11.sp,
+                                            fontFamily = FontFamily.Monospace
+                                        )
+                                        Text(
+                                            "AUDIT LENGKAP",
+                                            color = LpColors.Dim,
+                                            fontSize = 10.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            modifier = Modifier
+                                                .clickable { view = "audit" }
+                                                .padding(4.dp)
+                                        )
+                                    }
                                     LazyColumn(modifier = Modifier.weight(1f)) {
                                         itemsIndexed(steps) { _, step ->
                                             ListRow(
@@ -3423,6 +3447,7 @@ fun LightOSApp() {
                                     } else "Mati",
                                     "Cadangan" to lastBackupText(),
                                     "Satu Tangan" to if (oneHand) "Aktif" else "Mati",
+                                    "Ukuran APK" to apkSizeText(context),
                                     "Minggu Ini" to run {
                                         val (total, rata) = weeklyUsage(context)
                                         if (total <= 0L) "—" else "${total / 60}j ${total % 60}m · rata ${rata}m/hari"
