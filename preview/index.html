@@ -1486,6 +1486,7 @@
       limitEditing: null,
       dndSchedule: false,
       dndAuto: false,
+      week: [['SEN 23', 96], ['SEL 24', 74], ['RAB 25', 132], ['KAM 26', 88], ['JUM 27', 61], ['SAB 28', 45], ['MIN 29', 112]],
       notifs: [
         { pkg: 'WhatsApp', title: 'Dina', text: 'Sudah sampai kantor?' },
         { pkg: 'Gmail', title: 'Tagihan listrik', text: 'Jatuh tempo 30 Des' },
@@ -1730,6 +1731,8 @@
               ['Volume / DND', 'AKTIF'],
               ['Notifikasi Masuk', `${state.notifs.length} aktif`],
               ['Pemakaian Hari Ini', state.usage.reduce((a, r) => a + r[1], 0) + 'm'],
+              ['Laporan Mingguan', '7 hari'],
+              ['Audit Izin & Ukuran', '12.4 MB'],
               ['Minggu Ini', `${Math.floor(state.usage.reduce((a, r) => a + r[1], 0) * 7 / 60)}j ${(state.usage.reduce((a, r) => a + r[1], 0) * 7) % 60}m · rata ${state.usage.reduce((a, r) => a + r[1], 0)}m/hari`],
               ['Cadangan Otomatis', `Mingguan · ${Math.max(0, Math.round((Date.now() - state.lastBackup) / 86400e3))} hari lalu`],
               ['Akses Notifikasi', 'AKTIF'],
@@ -2209,6 +2212,59 @@
         };
       }
 
+      else if (state.view === 'report') {
+        leftActionBtn.textContent = '← Beranda';
+        rightActionBtn.textContent = '';
+        const total = state.week.reduce((a, r) => a + r[1], 0);
+        const header = document.createElement('div');
+        header.className = 'section-header';
+        header.innerHTML = `<span class="section-title">Laporan 7 Hari</span><span class="section-title">${Math.floor(total / 60)}j ${total % 60}m</span>`;
+        viewArea.appendChild(header);
+        const rata = document.createElement('div');
+        rata.textContent = `rata-rata ${Math.floor(total / 7 / 60)}j ${Math.round(total / 7 % 60)}m per hari`;
+        rata.style.cssText = 'font-family:monospace;font-size:9px;color:#4f4f4d;padding:0 10px 6px;';
+        viewArea.appendChild(rata);
+        const max = Math.max(...state.week.map(r => r[1]), 1);
+        const list = document.createElement('div');
+        list.className = 'text-list';
+        state.week.forEach(([hari, menit]) => {
+          const row = document.createElement('div');
+          row.className = 'list-item';
+          row.style.cssText = 'display:flex;flex-direction:column;gap:5px;padding:9px 8px;';
+          row.innerHTML = `<div style="display:flex;justify-content:space-between;"><span style="font-family:monospace;font-size:10px;letter-spacing:.06em;color:#8a8a88;">${hari}</span><span style="font-family:monospace;font-size:10px;color:#fff;">${menit ? Math.floor(menit / 60) + 'j ' + (menit % 60) + 'm' : '—'}</span></div><div style="height:2px;background:#2a2a2d;width:${Math.round((menit / max) * 100)}%;"></div>`;
+          list.appendChild(row);
+        });
+        viewArea.appendChild(list);
+      }
+      else if (state.view === 'audit') {
+        leftActionBtn.textContent = '← Beranda';
+        rightActionBtn.textContent = '';
+        const items = [
+          ['Ukuran APK', '12.4 MB'],
+          ['Launcher Default', 'OK'],
+          ['Aksesibilitas Kunci', 'OK'],
+          ['Akses Notifikasi', 'OK'],
+          ['Izin Notifikasi', 'OK'],
+          ['Usage Access', 'OK'],
+          ['Kalender', 'OK'],
+          ['Mikrofon', 'Belum'],
+          ['SMS', 'Belum'],
+          ['Lokasi (Wi-Fi)', 'Belum']
+        ];
+        const header = document.createElement('div');
+        header.className = 'section-header';
+        header.innerHTML = `<span class="section-title">Audit Izin</span><span class="section-title">${items.filter(r => r[1] !== 'OK').length} belum</span>`;
+        viewArea.appendChild(header);
+        const list = document.createElement('div');
+        list.className = 'text-list';
+        items.forEach(([nama, status]) => {
+          const row = document.createElement('div');
+          row.className = 'list-item';
+          row.innerHTML = `<span style="font-size:13px;color:#8a8a88;">${nama}</span><span style="font-family:monospace;font-size:10px;color:${status === 'OK' ? '#fff' : '#8a8a88'}">${status}</span>`;
+          list.appendChild(row);
+        });
+        viewArea.appendChild(list);
+      }
       else if (state.view === 'limits') {
         leftActionBtn.textContent = '← Beranda';
         rightActionBtn.textContent = '';
@@ -2780,6 +2836,14 @@
           if (k === 'Jangan Ganggu Otomatis') {
             d.style.cursor = 'pointer';
             d.onclick = () => { state.dndSchedule = !state.dndSchedule; flashChanged(k); };
+          }
+          if (k === 'Laporan Mingguan') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => { state.view = 'report'; render(); };
+          }
+          if (k === 'Audit Izin & Ukuran') {
+            d.style.cursor = 'pointer';
+            d.onclick = () => { state.view = 'audit'; render(); };
           }
           if (k === 'Pemakaian Hari Ini') {
             d.style.cursor = 'pointer';

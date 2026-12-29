@@ -1962,6 +1962,37 @@ fun LightOSApp() {
                                     }
                                 }
                             }
+                            "report" -> WeeklyReportScreen(
+                                rows = dailyUsage(context, 7),
+                                onHome = { goHome() }
+                            )
+                            "audit" -> AuditScreen(
+                                apk = apkSizeText(context),
+                                rows = listOf(
+                                    "Launcher Default" to if (isDefaultLauncher(context)) "OK" else "Belum",
+                                    "Aksesibilitas Kunci" to if (LockHelper.isAccessibilityEnabled(context)) "OK" else "Belum",
+                                    "Admin Perangkat" to if (adminOn) "OK" else "Belum",
+                                    "Akses Notifikasi" to if (notifAccessOn) "OK" else "Belum",
+                                    "Izin Notifikasi" to if (ContextCompat.checkSelfPermission(
+                                        context, Manifest.permission.POST_NOTIFICATIONS
+                                    ) == PackageManager.PERMISSION_GRANTED) "OK" else "Belum",
+                                    "Usage Access" to if (hasUsageAccess(context)) "OK" else "Belum",
+                                    "Kalender" to if (calendarAccess) "OK" else "Belum",
+                                    "Mikrofon" to if (ContextCompat.checkSelfPermission(
+                                        context, Manifest.permission.RECORD_AUDIO
+                                    ) == PackageManager.PERMISSION_GRANTED) "OK" else "Belum",
+                                    "SMS" to if (ContextCompat.checkSelfPermission(
+                                        context, Manifest.permission.READ_SMS
+                                    ) == PackageManager.PERMISSION_GRANTED) "OK" else "Belum",
+                                    "Lokasi (Wi-Fi)" to if (LightOsWifi.hasPermission(context)) "OK" else "Belum",
+                                    "Ubah Cahaya" to if (Settings.System.canWrite(context)) "OK" else "Belum",
+                                    "Kebijakan Notifikasi" to if ((context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                                        .isNotificationPolicyAccessGranted) "OK" else "Belum",
+                                    "Baterai XOS" to if (isIgnoringBatteryOptimizations(context)) "OK" else "Belum"
+                                ),
+                                onFix = { view = "setup" },
+                                onHome = { goHome() }
+                            )
                             "limits" -> LimitsScreen(
                                 apps = installedApps.map { app ->
                                     (customLabels[app.packageName] ?: app.name) to app.packageName
@@ -2655,6 +2686,8 @@ fun LightOSApp() {
                                         "Volume / DND" to if (dndOk) "AKTIF" else "Belum",
                                         "Notifikasi Masuk" to "${NotifBus.rows.size} aktif",
                                         "Pemakaian Hari Ini" to screenTimeText.ifEmpty { "—" },
+                                        "Laporan Mingguan" to "7 hari",
+                                        "Audit Izin & Ukuran" to apkSizeText(context),
                                         "Cadangan Otomatis" to "Mingguan · ${lastBackupText()}",
                                         "Akses Notifikasi" to if (notifAccessOn) "AKTIF" else "Belum",
                                         "Usage Access" to if (screenTimeText.isNotEmpty()) "AKTIF" else "Belum",
@@ -2974,6 +3007,8 @@ fun LightOSApp() {
                                                 )
                                                 "Notifikasi Masuk" -> view = "notif"
                                                 "Pemakaian Hari Ini" -> view = "usage"
+                                                "Laporan Mingguan" -> view = "report"
+                                                "Audit Izin & Ukuran" -> view = "audit"
                                                 "Batas Pemakaian" -> {
                                                     limitEditing = null
                                                     view = "limits"
@@ -4933,6 +4968,8 @@ private val SettingsIndex: List<Pair<String, String>> = listOf(
     "Volume / DND" to "perms",
     "Notifikasi Masuk" to "perms",
     "Pemakaian Hari Ini" to "perms",
+    "Laporan Mingguan" to "perms",
+    "Audit Izin & Ukuran" to "perms",
     "Batas Pemakaian" to "focus",
     "Jangan Ganggu Otomatis" to "focus",
     "Cadangan Otomatis" to "perms",
@@ -5299,6 +5336,189 @@ private fun SettingsGroupList(
                     fontSize = 15,
                     onClick = { onOpenGroup(g.first) }
                 )
+            }
+        }
+    }
+}
+
+/** Laporan 7 hari: satu baris per hari dengan porsi pemakaian + total & rata-rata. */
+@Composable
+private fun WeeklyReportScreen(rows: List<Pair<String, Long>>, onHome: () -> Unit) {
+    val total = rows.sumOf { it.second }
+    val rata = if (rows.isEmpty()) 0L else total / rows.size
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "LAPORAN 7 HARI",
+                color = LpColors.Dim,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 1.sp
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${total / 60}j ${total % 60}m",
+                    color = LpColors.White,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    "BERANDA",
+                    color = LpColors.Dim,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier
+                        .clickable { onHome() }
+                        .padding(6.dp)
+                )
+            }
+        }
+        Text(
+            "rata-rata ${rata / 60}j ${rata % 60}m per hari",
+            color = Color(0xFF4F4F4D),
+            fontSize = 9.sp,
+            fontFamily = FontFamily.Monospace,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp)
+        )
+        if (rows.isEmpty() || total <= 0L) {
+            Text(
+                "Belum ada data. Beri izin Usage Access lewat Panduan Izin.",
+                color = LpColors.Dim,
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier.padding(16.dp)
+            )
+        } else {
+            val max = rows.maxOf { it.second }.coerceAtLeast(1L)
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                itemsIndexed(rows) { _, row ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 9.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                row.first.uppercase(Locale("id", "ID")),
+                                color = LpColors.Gray,
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace,
+                                letterSpacing = 0.6.sp
+                            )
+                            Text(
+                                if (row.second <= 0L) "—" else {
+                                    val j = row.second / 60
+                                    val m = row.second % 60
+                                    if (j > 0) "${j}j ${m}m" else "${m}m"
+                                },
+                                color = if (row.second <= 0L) LpColors.Dim else LpColors.White,
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(row.second.toFloat() / max.toFloat())
+                                .height(2.dp)
+                                .background(Color(0xFF2A2A2D))
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Audit izin: satu layar untuk melihat semua izin + ukuran APK. */
+@Composable
+private fun AuditScreen(
+    apk: String,
+    rows: List<Pair<String, String>>,
+    onFix: () -> Unit,
+    onHome: () -> Unit
+) {
+    val belum = rows.count { it.second != "OK" }
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "AUDIT IZIN",
+                color = LpColors.Dim,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 1.sp
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (belum == 0) "lengkap" else "$belum belum",
+                    color = if (belum == 0) LpColors.White else LpColors.Gray,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    "BERANDA",
+                    color = LpColors.Dim,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier
+                        .clickable { onHome() }
+                        .padding(6.dp)
+                )
+            }
+        }
+        LazyColumn(modifier = Modifier.fillMaxSize()) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Ukuran APK", color = LpColors.White, fontSize = 13.sp)
+                    Text(apk, color = LpColors.Dim, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                }
+            }
+            itemsIndexed(rows) { _, row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(row.first, color = LpColors.Gray, fontSize = 13.sp)
+                    Text(
+                        row.second,
+                        color = if (row.second == "OK") LpColors.White else Color(0xFF8A8A88),
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+            }
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
+                    MonoButton("Buka Panduan Izin", filled = true) { onFix() }
+                }
             }
         }
     }

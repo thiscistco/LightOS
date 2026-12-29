@@ -110,6 +110,41 @@ fun weeklyUsage(context: Context): Pair<Long, Long> = runCatching {
     total to total / 7L
 }.getOrDefault(0L to 0L)
 
+/** Pemakaian per hari untuk 7 hari terakhir: label ("Sen 23") → menit. */
+fun dailyUsage(context: Context, days: Int = 7): List<Pair<String, Long>> = runCatching {
+    val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
+    val nama = arrayOf("Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab")
+    val out = mutableListOf<Pair<String, Long>>()
+    for (mundur in (days - 1) downTo 0) {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            add(Calendar.DAY_OF_YEAR, -mundur)
+        }
+        val start = cal.timeInMillis
+        val end = start + TimeUnit.DAYS.toMillis(1) - 1
+        val stats = usm.queryUsageStats(
+            android.app.usage.UsageStatsManager.INTERVAL_DAILY,
+            start,
+            minOf(end, System.currentTimeMillis())
+        ) ?: continue
+        val menit = stats.sumOf { it.totalTimeInForeground } / TimeUnit.MINUTES.toMillis(1)
+        val label = "${nama[cal.get(Calendar.DAY_OF_WEEK) - 1]} ${cal.get(Calendar.DAY_OF_MONTH)}"
+        out.add(label to menit)
+    }
+    out
+}.getOrDefault(emptyList())
+
+/** Ukuran APK terpasang (basis saja), mis. "12,4 MB". */
+fun apkSizeText(context: Context): String = runCatching {
+    val info = context.packageManager.getApplicationInfo(context.packageName, 0)
+    val bytes = java.io.File(info.sourceDir).length()
+    val mb = bytes / (1024.0 * 1024.0)
+    String.format(java.util.Locale.US, "%.1f MB", mb)
+}.getOrDefault("—")
+
 /** Apakah LightOS sudah menjadi launcher (Home) default. */
 fun isDefaultLauncher(context: Context): Boolean {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

@@ -1,5 +1,10 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Fase 4 — gelombang 1 (Laporan 7 hari, Audit izin & ukuran APK)
+- **Layar `Laporan 7 Hari`** (`Perizinan Sistem → Laporan Mingguan`): satu baris per hari dengan label hari + tanggal, durasi `2j 10m`, dan garis porsi terhadap hari terberat. Kepala layar menampilkan total 7 hari (mis. `13j 8m`) dan rata-rata harian. Data dari `DeviceStats.dailyUsage()` (7 kueri `UsageStatsManager`, satu per hari).
+- **Layar `Audit Izin & Ukuran`** (`Perizinan Sistem → Audit Izin & Ukuran`): 13 baris status (`OK`/`Belum`) untuk Launcher Default, Aksesibilitas, Admin, Akses Notifikasi, Izin Notifikasi, Usage Access, Kalender, Mikrofon, SMS, Lokasi (Wi-Fi), Ubah Cahaya, Kebijakan Notifikasi, Baterai XOS; ditambah **Ukuran APK** dari `PackageManager` + `apkSizeText()` dan tombol `Buka Panduan Izin`. Angka `belum` di kepala layar jadi daftar tugas singkat.
+- **Pratinjau ikut:** kedua layar dengan data contoh.
+
 ## Progres Terbaru (Tunda 5/10/15, batas pemakaian per app, ringkasan mingguan, DND otomatis)
 - **Tunda bisa diatur:** tindihan alarm punya tiga tombol `Tunda 5 / 10 / 15 mnt` (yang aktif ditandai putih), dan `Tampilan → Tunda Alarm` menyimpan pilihan bawaannya di pref `snooze_minutes`.
 - **Batas pemakaian harian per aplikasi:** layar `Batas Pemakaian` (grup Fokus & Jeda Sadar). Ketuk app → chip `15m / 30m / 60m / 120m / Mati`. Tersimpan di `usage_limits`. Pemeriksa berjalan tiap detik-tick kalender (murah, memakai data UsageStats yang sudah ada): begitu batas lewat → HUD `BATAS 42m`, getar pendek, dan notifikasi; diingatkan **sekali per app per hari**.
