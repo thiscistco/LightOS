@@ -1,1 +1,4 @@
 android/build-error.log
+
+# Sumber llama.cpp diunduh oleh CI, jangan di-commit
+android/app/src/main/cpp/third_party/

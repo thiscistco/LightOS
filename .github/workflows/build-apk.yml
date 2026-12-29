@@ -59,6 +59,19 @@ jobs:
             echo "Keystore tetap ditemukan — signature stabil."
           fi
 
+      - name: Ambil sumber llama.cpp (mesin AI)
+        run: |
+          set -e
+          cd android/app/src/main/cpp
+          mkdir -p third_party
+          if curl -sSL --retry 3 -o /tmp/llama.tar.gz \
+              https://codeload.github.com/ggml-org/llama.cpp/tar.gz/refs/tags/b3991; then
+            tar xzf /tmp/llama.tar.gz -C third_party --strip-components=1
+            echo "llama.cpp siap: $(ls third_party | wc -l) entri"
+          else
+            echo "::warning::Gagal mengunduh llama.cpp — build berjalan dengan stub mesin AI"
+          fi
+
       - name: Build Release APK
         working-directory: android
         run: |
