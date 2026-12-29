@@ -1493,6 +1493,14 @@
       allOrder: [],
       allReorder: false,
       folderAdd: false,
+      aiModel: '',
+      aiDownload: null,   // { name, percent }
+      aiModels: [
+        { id: 'smol135', label: 'SmolLM2 135M', note: 'Paling ringan, jawaban pendek', size: '±100 MB', name: 'SmolLM2-135M-Instruct-Q4_K_M.gguf' },
+        { id: 'smol360', label: 'SmolLM2 360M', note: 'Seimbang, disarankan', size: '±260 MB', name: 'SmolLM2-360M-Instruct-Q4_K_M.gguf' },
+        { id: 'qwen05', label: 'Qwen2.5 0.5B', note: 'Paling pintar, sedikit lebih berat', size: '±380 MB', name: 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf' }
+      ],
+      aiDownloaded: [],
       quietEditing: null,
       blockedReason: '',
       week: [['SEN 23', 96], ['SEL 24', 74], ['RAB 25', 132], ['KAM 26', 88], ['JUM 27', 61], ['SAB 28', 45], ['MIN 29', 112]],
@@ -1723,7 +1731,7 @@
             rows: [
               ['AI Dock Ringkas', state.compactDock ? 'Aktif' : 'Mati'],
               ['Bahasa Antarmuka', 'Indonesia'],
-              ['Model AI Offline', 'Unduh (180 MB)'],
+              ['Model AI', state.aiModel ? 'Terpasang' : (state.aiDownload ? `Mengunduh ${state.aiDownload.percent}%` : 'Belum diunduh')],
               ['Paket Suara ID', 'Terpasang'],
               ['Penyedia Cloud', 'Opsional']
             ]
@@ -2971,6 +2979,82 @@
         }
       }
 
+      else if (state.view === 'ai-model') {
+        leftActionBtn.textContent = '← AI';
+        rightActionBtn.textContent = '';
+
+        const head = document.createElement('div');
+        head.className = 'section-header';
+        head.innerHTML = `<span class="section-title">Model AI</span><span class="section-title">GGUF</span>`;
+        viewArea.appendChild(head);
+
+        const info = document.createElement('div');
+        info.style.cssText = 'font-family:monospace;font-size:10px;line-height:15px;color:var(--lp-dim);padding:2px 8px 8px;';
+        info.textContent = state.aiModel
+          ? `Aktif: ${state.aiModel}`
+          : 'Belum ada model. Unduh salah satu di bawah (sekali saja).';
+        viewArea.appendChild(info);
+
+        const list = document.createElement('div');
+        list.className = 'text-list';
+        state.aiModels.forEach((m) => {
+          const row = document.createElement('button');
+          row.className = 'list-item';
+          row.style.cssText = 'font-size:15px;padding:9px 8px;';
+          const downloaded = state.aiDownloaded.includes(m.name);
+          const active = state.aiModel === m.name;
+          const dl = state.aiDownload && state.aiDownload.name === m.name;
+          const meta = dl ? `Mengunduh ${state.aiDownload.percent}%` : active ? 'Aktif' : downloaded ? 'Terpasang · ketuk untuk memakai' : `${m.size} · ${m.note}`;
+          row.innerHTML = `<span>${m.label}</span><span class="sub">${meta}</span>`;
+          row.onclick = () => {
+            if (dl) return;
+            if (downloaded) {
+              state.aiModel = m.name;
+              render();
+              return;
+            }
+            state.aiDownload = { name: m.name, percent: 0 };
+            const timer = setInterval(() => {
+              if (!state.aiDownload || state.aiDownload.name !== m.name) { clearInterval(timer); return; }
+              state.aiDownload.percent = Math.min(100, state.aiDownload.percent + 17);
+              if (state.aiDownload.percent >= 100) {
+                clearInterval(timer);
+                if (!state.aiDownloaded.includes(m.name)) state.aiDownloaded.push(m.name);
+                state.aiModel = m.name;
+                state.aiDownload = null;
+              }
+              render();
+            }, 420);
+            render();
+          };
+          list.appendChild(row);
+        });
+        const imp = document.createElement('button');
+        imp.className = 'list-item';
+        imp.style.cssText = 'font-size:15px;padding:9px 8px;';
+        imp.innerHTML = '<span>Impor dari File</span><span class="sub">Pilih .gguf yang sudah di HP</span>';
+        imp.onclick = () => { showHud('IMPOR GGUF', 40); };
+        list.appendChild(imp);
+        if (state.aiModel) {
+          const del = document.createElement('button');
+          del.className = 'list-item';
+          del.style.cssText = 'font-size:15px;padding:9px 8px;';
+          del.innerHTML = '<span>Hapus Model Aktif</span><span class="sub">bebaskan ruang</span>';
+          del.onclick = () => {
+            state.aiDownloaded = state.aiDownloaded.filter(x => x !== state.aiModel);
+            state.aiModel = '';
+            render();
+          };
+          list.appendChild(del);
+        }
+        viewArea.appendChild(list);
+
+        const foot = document.createElement('div');
+        foot.style.cssText = 'font-family:monospace;font-size:9px;line-height:14px;color:var(--lp-dim);padding:8px;';
+        foot.textContent = 'Model disimpan di folder aplikasi. Mesin untuk menjalankannya menyusul; selama belum ada, semua perintah tetap dijalankan aturan luring.';
+        viewArea.appendChild(foot);
+      }
+
       else if (state.view === 'settings-sub') {
         leftActionBtn.textContent = '← Pengaturan';
         rightActionBtn.textContent = '';
@@ -2986,6 +3070,15 @@
         header.className = 'section-header';
         header.innerHTML = `<span class="section-title">${data.title}</span>`;
         viewArea.appendChild(header);
+
+        if (state.settingsGroup === 'ai') {
+          const modelBtn = document.createElement('button');
+          modelBtn.className = 'list-item';
+          modelBtn.style.cssText = 'font-size:15px;padding:9px 8px;';
+          modelBtn.innerHTML = `<span>Model AI</span><span class="sub">${state.aiModel ? 'Terpasang' : state.aiDownload ? `Mengunduh ${state.aiDownload.percent}%` : 'Belum diunduh'}</span>`;
+          modelBtn.onclick = () => { state.view = 'ai-model'; render(); };
+          viewArea.appendChild(modelBtn);
+        }
 
         // Pratinjau langsung hanya untuk grup Tampilan & Ergonomi
         if (state.settingsGroup === 'display') {
@@ -3288,6 +3381,9 @@
           return;
         }
         openItem({ type: 'tool-notes' });
+      } else if (state.view === 'ai-model') {
+        state.view = 'settings-sub';
+        render();
       } else if (state.view === 'settings-sub') {
         state.view = 'settings';
         render();

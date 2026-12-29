@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.BatteryManager
 import android.os.Bundle
 import android.provider.AlarmClock
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.speech.SpeechRecognizer
 import androidx.activity.ComponentActivity
@@ -35,6 +36,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -261,6 +263,12 @@ fun LightOSApp() {
     var reorderMode by remember { mutableStateOf(false) }
     var allOrder by remember { mutableStateOf<List<String>>(emptyList()) }
     var allReorder by remember { mutableStateOf(false) }
+    // Model AI luring (GGUF) — diunduh ke folder aplikasi
+    var aiModel by remember { mutableStateOf("") }
+    var aiDownloadId by remember { mutableLongStateOf(0L) }
+    var aiDownloadName by remember { mutableStateOf("") }
+    var aiProgress by remember { mutableIntStateOf(0) }
+    var aiImportNote by remember { mutableStateOf("") }
     var settingsTab by remember { mutableStateOf("all") } // all | display | function
     var shortcutSlot by remember { mutableIntStateOf(0) }
     var undoFolder by remember { mutableStateOf<FolderDef?>(null) }
@@ -415,6 +423,8 @@ fun LightOSApp() {
         folderSort = saved.folderSort
         folderOrder = LightOsStore.decodeMap(saved.folderOrderRaw)
         allOrder = saved.allOrderRaw.split(',').map { it.trim() }.filter { it.isNotBlank() }
+        aiModel = saved.aiModel
+        aiDownloadId = saved.aiDownloadId
         setupDone = saved.setupDone
         if (!saved.setupDone) view = "setup"
         notifAccessOn = NotificationManagerCompat
@@ -681,7 +691,7 @@ fun LightOSApp() {
             "folder-edit" -> view = "layout"
             "folder-pick" -> view = "folder-edit"
             "shortcut-pick" -> view = "home"
-            "restore", "diagnostics" -> view = "settings-sub"
+            "restore", "diagnostics", "ai-model" -> view = "settings-sub"
             "blocked" -> goHome()
             "setup" -> {
                 setupDone = true
@@ -1413,6 +1423,59 @@ fun LightOSApp() {
             )
         )
     }
+    val aiModelPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val name = runCatching {
+                    context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                        val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (idx >= 0 && c.moveToFirst()) c.getString(idx) else null
+                    }
+                }.getOrNull()?.takeIf { it.isNotBlank() }
+                    ?: "model-${System.currentTimeMillis()}.gguf"
+                val target = AiModels.fileForName(context, if (name.endsWith(".gguf")) name else "$name.gguf")
+                val ok = runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        target.outputStream().use { output -> input.copyTo(output) }
+                    } != null
+                }.getOrElse { false }
+                if (ok) {
+                    aiModel = target.name
+                    store.saveAiModel(target.name)
+                    aiImportNote = "Model ${target.name} dipasang."
+                } else {
+                    aiImportNote = "Gagal menyalin file model."
+                }
+            }
+        }
+    }
+
+    // Pantau unduhan model: persen, selesai, atau gagal
+    LaunchedEffect(aiDownloadId) {
+        if (aiDownloadId <= 0L) return@LaunchedEffect
+        while (true) {
+            val p = AiModels.progress(context, aiDownloadId)
+            aiProgress = p.percent
+            aiDownloadName = p.fileName.ifBlank { aiDownloadName }
+            if (!p.running) {
+                if (p.failed) {
+                    aiImportNote = "Unduhan gagal. Coba lagi atau impor file .gguf."
+                } else if (p.fileName.isNotBlank()) {
+                    aiModel = p.fileName
+                    store.saveAiModel(p.fileName)
+                    aiImportNote = "Model ${p.fileName} siap."
+                    chatMessages.add(ChatMsg(false, "Model AI ${p.fileName} selesai diunduh."))
+                }
+                aiDownloadId = 0L
+                store.saveAiDownloadId(0L)
+                break
+            }
+            delay(800)
+        }
+    }
+
     val restoreFileLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -3039,6 +3102,122 @@ fun LightOSApp() {
                                     }
                                 }
                             }
+                            "ai-model" -> {
+                                val activeName = aiModel
+                                val freeMb = runCatching {
+                                    val stat = android.os.StatFs(AiModels.modelDir(context).absolutePath)
+                                    (stat.availableBlocksLong * stat.blockSizeLong) / (1024L * 1024L)
+                                }.getOrDefault(0L)
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    Text(
+                                        text = "MODEL AI · DIUNDUH SEKALI KE HP",
+                                        color = LpColors.Dim,
+                                        fontSize = 9.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        letterSpacing = 0.8.sp,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                    Text(
+                                        text = if (activeName.isNotBlank()) {
+                                            "Aktif: ${AiModels.optionForFile(activeName)?.label ?: activeName} · " +
+                                                AiModels.sizeOnDiskText(context, activeName)
+                                        } else {
+                                            "Belum ada model. Unduh salah satu di bawah."
+                                        },
+                                        color = if (activeName.isNotBlank()) LpColors.White else LpColors.Gray,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
+                                    )
+                                    Text(
+                                        text = "Ruang kosong ±$freeMb MB · tanpa akun, tanpa kunci API",
+                                        color = LpColors.Dim,
+                                        fontSize = 9.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
+                                    )
+                                    LazyColumn(modifier = Modifier.weight(1f)) {
+                                        itemsIndexed(AiModels.options) { _, option ->
+                                            val downloaded = AiModels.isDownloaded(context, option)
+                                            val downloading = aiDownloadId > 0L && aiDownloadName == option.fileName
+                                            val isActive = activeName == option.fileName
+                                            ListRow(
+                                                label = option.label,
+                                                sub = when {
+                                                    downloading -> "Mengunduh $aiProgress% · ${option.sizeLabel}"
+                                                    isActive -> "Aktif · ${AiModels.sizeOnDiskText(context, option.fileName)}"
+                                                    downloaded -> "Terpasang · ketuk untuk memakai"
+                                                    else -> "${option.sizeLabel} · ${option.note}"
+                                                },
+                                                selected = isActive,
+                                                fontSize = 15,
+                                                onClick = {
+                                                    if (downloading) {
+                                                        aiImportNote = "Masih mengunduh ${option.label}…"
+                                                    } else if (downloaded) {
+                                                        aiModel = option.fileName
+                                                        scope.launch { store.saveAiModel(option.fileName) }
+                                                        aiImportNote = "${option.label} dipakai."
+                                                    } else {
+                                                        val id = runCatching {
+                                                            AiModels.startDownload(context, option)
+                                                        }.getOrNull()
+                                                        if (id != null && id > 0L) {
+                                                            aiDownloadId = id
+                                                            aiDownloadName = option.fileName
+                                                            aiProgress = 0
+                                                            scope.launch { store.saveAiDownloadId(id) }
+                                                            aiImportNote = "Mengunduh ${option.label}…"
+                                                        } else {
+                                                            aiImportNote = "Tidak bisa mulai unduh. Periksa koneksi."
+                                                        }
+                                                    }
+                                                }
+                                            )
+                                        }
+                                        item {
+                                            Spacer(Modifier.height(8.dp))
+                                            ListRow(
+                                                label = "Impor dari File",
+                                                sub = "Pilih .gguf yang sudah di HP",
+                                                fontSize = 15,
+                                                onClick = { aiModelPicker.launch(arrayOf("*/*")) }
+                                            )
+                                            if (activeName.isNotBlank()) {
+                                                ListRow(
+                                                    label = "Hapus Model Aktif",
+                                                    sub = AiModels.sizeOnDiskText(context, activeName),
+                                                    fontSize = 15,
+                                                    onClick = {
+                                                        AiModels.deleteModel(context, activeName)
+                                                        aiModel = ""
+                                                        scope.launch { store.saveAiModel("") }
+                                                        aiImportNote = "Model dihapus."
+                                                    }
+                                                )
+                                            }
+                                            if (aiImportNote.isNotBlank()) {
+                                                Text(
+                                                    text = aiImportNote,
+                                                    color = LpColors.Gray,
+                                                    fontSize = 10.sp,
+                                                    fontFamily = FontFamily.Monospace,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                                )
+                                            }
+                                            Text(
+                                                text = "Model disimpan di folder aplikasi. Mesin untuk menjalankannya " +
+                                                    "menyusul di pembaruan berikutnya; selama belum ada, semua perintah " +
+                                                    "tetap dijalankan oleh aturan luring yang sudah ada.",
+                                                color = LpColors.Dim,
+                                                fontSize = 9.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                lineHeight = 14.sp,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                             "settings-sub" -> {
                                 val isDefaultNow = isDefaultLauncher(context)
                                 val imeOn = isKeyboardEnabled(context)
@@ -3114,7 +3293,11 @@ fun LightOSApp() {
                                         "AI Dock Ringkas" to if (compactDock) "Aktif" else "Mati",
                                         "Perintah Suara" to if (voiceAi) "Aktif · id-ID" else "Mati",
                                         "Bahasa" to "Indonesia",
-                                        "Model AI Offline" to "Fase 2"
+                                        "Model AI" to when {
+                                            aiDownloadId > 0L -> "Mengunduh $aiProgress%"
+                                            aiModel.isNotBlank() -> AiModels.sizeOnDiskText(context, aiModel)
+                                            else -> "Belum diunduh"
+                                        }
                                     )
                                     "defaults" -> listOf(
                                         "Jadikan Launcher Default" to if (isDefaultNow) "SUDAH" else "Belum",
@@ -3384,6 +3567,7 @@ fun LightOSApp() {
                                                     compactDock = !compactDock
                                                     scope.launch { store.saveCompactDock(compactDock) }
                                                 }
+                                                "Model AI" -> view = "ai-model"
                                                 "Bar Baterai & Hari" -> {
                                                     showBars = !showBars
                                                     scope.launch { store.saveShowBars(showBars) }
@@ -4178,6 +4362,7 @@ fun LightOSApp() {
                                 "home" -> bottomLabel("left")
                                 "layout" -> "+ FOLDER"
                                 "folder-edit" -> "← TATA LETAK"
+                                "ai-model" -> "← AI"
                                 "folder-pick" -> "← FOLDER"
                                 "settings-sub" -> "← PENGATURAN"
                                 "folder-add", "app-menu" -> "← KEMBALI"
@@ -5586,7 +5771,7 @@ private val SettingsIndex: List<Pair<String, String>> = listOf(
     "AI Dock Ringkas" to "ai",
     "Perintah Suara" to "ai",
     "Bahasa" to "ai",
-    "Model AI Offline" to "ai",
+    "Model AI" to "ai",
     "Jadikan Launcher Default" to "defaults",
     "LightOS Keyboard" to "defaults",
     "Telepon" to "defaults",

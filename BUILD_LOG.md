@@ -1,5 +1,17 @@
 # LightOS — Log & Langkah Pembuatan
 
+## Fitur (model AI bisa diunduh dari Pengaturan → AI)
+- **Layar baru `Model AI`** (`Pengaturan → AI, Suara & Bahasa → Model AI`): daftar tiga model GGUF kecil, status per model (`±260 MB · seimbang`, `Mengunduh 43%`, `Terpasang · ketuk untuk memakai`, `Aktif`), plus ruang kosong yang tersisa.
+  - `SmolLM2 135M` · ±100 MB · paling ringan
+  - `SmolLM2 360M` · ±260 MB · disarankan (270.590.880 byte, nama file & URL dari Hugging Face `bartowski/SmolLM2-360M-Instruct-GGUF`)
+  - `Qwen2.5 0.5B` · ±380 MB · paling pintar (`bartowski/Qwen2.5-0.5B-Instruct-GGUF`)
+- **Unduhan memakai `DownloadManager` sistem:** jalan terus walau aplikasi ditutup, ada notifikasi progres, tidak butuh izin penyimpanan. File masuk ke folder aplikasi sendiri (`<external files>/Download/models/`), jadi tidak mengotori folder Unduhan dan bisa dihapus lewat baris `Hapus Model Aktif`.
+- **Impor dari File:** model `.gguf` yang sudah ada di HP bisa dipilih lewat pemilih file sistem lalu disalin ke folder model.
+- **Status tersimpan:** `ai_model` (file aktif) dan `ai_download_id` (unduhan berjalan) di DataStore, jadi progres tetap terlacak setelah HP restart atau aplikasi dibunuh.
+- **Izin baru:** `INTERNET` (wajib untuk mengunduh; izin normal, otomatis aktif, tidak bisa dicabut pengguna).
+- **Jujur soal mesin:** layar model menuliskan bahwa berkas model disimpan dulu, sedangkan mesin inferensi (llama.cpp) menyusul di pembaruan berikutnya — selama belum ada, semua perintah tetap dijalankan aturan luring yang sudah ada.
+- **Pratinjau ikut:** layar `Model AI` dengan unduhan tiruan (progres berjalan), impor file, dan hapus model.
+
 ## Fitur (AI luring: kosakata perintah diperluas)
 - **Perintah baru di dock AI** (teks maupun suara, `runAiCommand`):
   - `bantuan` / `perintah` — daftar contoh perintah langsung di percakapan.
