@@ -27,6 +27,7 @@ object Shortcuts {
         "all" to "Semua Aplikasi",
         "night" to "Mode Malam",
         "jeda" to "Jeda Sadar",
+        "focus" to "Fokus 30 Menit",
         "torch" to "Senter",
         "settings" to "Pengaturan LightOS"
     )
@@ -48,6 +49,7 @@ object Shortcuts {
             "all" -> "▦"
             "night" -> "☾"
             "jeda" -> "◐"
+            "focus" -> "◍"
             "torch" -> "✦"
             else -> "⚙"
         }

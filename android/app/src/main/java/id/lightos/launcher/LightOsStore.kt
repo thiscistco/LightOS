@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -44,7 +45,9 @@ data class LightOsPrefs(
     val sortFoldersAZ: Boolean = false,
     val voiceAi: Boolean = true,
     val blockedPackages: Set<String> = emptySet(),
-    val setupDone: Boolean = false
+    val setupDone: Boolean = false,
+    val focusUntil: Long = 0L,
+    val focusSchedule: Boolean = false
 )
 
 class LightOsStore(private val context: Context) {
@@ -76,6 +79,8 @@ class LightOsStore(private val context: Context) {
         val VOICE_AI = booleanPreferencesKey("voice_ai")
         val BLOCKED_PACKAGES = stringSetPreferencesKey("blocked_packages")
         val SETUP_DONE = booleanPreferencesKey("setup_done")
+        val FOCUS_UNTIL = longPreferencesKey("focus_until")
+        val FOCUS_SCHEDULE = booleanPreferencesKey("focus_schedule")
     }
 
     val prefsFlow: Flow<LightOsPrefs> = context.lightOsDataStore.data.map { p ->
@@ -110,7 +115,9 @@ class LightOsStore(private val context: Context) {
             sortFoldersAZ = p[Keys.SORT_FOLDERS_AZ] ?: false,
             voiceAi = p[Keys.VOICE_AI] ?: true,
             blockedPackages = p[Keys.BLOCKED_PACKAGES] ?: emptySet(),
-            setupDone = p[Keys.SETUP_DONE] ?: false
+            setupDone = p[Keys.SETUP_DONE] ?: false,
+            focusUntil = p[Keys.FOCUS_UNTIL] ?: 0L,
+            focusSchedule = p[Keys.FOCUS_SCHEDULE] ?: false
         )
     }
 
@@ -194,6 +201,14 @@ class LightOsStore(private val context: Context) {
 
     suspend fun saveBlockedPackages(pkgs: Set<String>) {
         context.lightOsDataStore.edit { it[Keys.BLOCKED_PACKAGES] = pkgs }
+    }
+
+    suspend fun saveFocusUntil(until: Long) {
+        context.lightOsDataStore.edit { it[Keys.FOCUS_UNTIL] = until }
+    }
+
+    suspend fun saveFocusSchedule(enabled: Boolean) {
+        context.lightOsDataStore.edit { it[Keys.FOCUS_SCHEDULE] = enabled }
     }
 
     suspend fun saveSetupDone(done: Boolean) {

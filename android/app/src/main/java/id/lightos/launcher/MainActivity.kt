@@ -94,6 +94,9 @@ private object LpColors {
     val TrackBg = Color(0xFF141416)
 }
 
+private const val FOCUS_PAUSE_SECONDS = 15
+private const val FOCUS_DURATION_MS = 30L * 60L * 1000L
+
 enum class KnobMode { NAV, VOLUME, BRIGHTNESS }
 enum class RingerState(val label: String) { AKTIF("AKTIF"), GETAR("GETAR"), HENING("HENING") }
 
@@ -190,6 +193,9 @@ fun LightOSApp() {
     var restoreDraft by remember { mutableStateOf("") }
     var restoreNote by remember { mutableStateOf("") }
     var blockedApp by remember { mutableStateOf<AppEntry?>(null) }
+    // Fokus
+    var focusUntil by remember { mutableLongStateOf(0L) }
+    var focusSchedule by remember { mutableStateOf(false) }
     var shortcutSlot by remember { mutableIntStateOf(0) }
     var undoFolder by remember { mutableStateOf<FolderDef?>(null) }
     var undoFolderIndex by remember { mutableIntStateOf(0) }
@@ -312,6 +318,8 @@ fun LightOSApp() {
         sortFoldersAZ = saved.sortFoldersAZ
         voiceAi = saved.voiceAi
         blockedPackages = saved.blockedPackages
+        focusUntil = if (saved.focusUntil > System.currentTimeMillis()) saved.focusUntil else 0L
+        focusSchedule = saved.focusSchedule
         setupDone = saved.setupDone
         if (!saved.setupDone) view = "setup"
         notifAccessOn = NotificationManagerCompat
@@ -326,6 +334,24 @@ fun LightOSApp() {
         if (undoFolder != null) {
             delay(5000L)
             undoFolder = null
+        }
+    }
+
+    val hourNow = now.get(Calendar.HOUR_OF_DAY)
+    val scheduledFocus = focusSchedule && (hourNow >= 22 || hourNow < 6)
+    val focusActive = scheduledFocus || focusUntil > now.timeInMillis
+    val focusRemainingMin = if (focusUntil > now.timeInMillis) {
+        (((focusUntil - now.timeInMillis) / 60_000L) + 1).toInt()
+    } else 0
+
+    LaunchedEffect(now, scheduledFocus) {
+        if (focusUntil in 1..now.timeInMillis) {
+            focusUntil = 0L
+            store.saveFocusUntil(0L)
+        }
+        if (scheduledFocus && !nightMode) {
+            nightMode = true
+            store.saveNightMode(true)
         }
     }
 
@@ -376,7 +402,11 @@ fun LightOSApp() {
     var pauseRemaining by remember { mutableIntStateOf(5) }
     LaunchedEffect(view, pauseApp) {
         if (view == "pause") {
-            pauseRemaining = if (nightMode) pauseNight else pauseNormal
+            pauseRemaining = when {
+                focusActive -> FOCUS_PAUSE_SECONDS
+                nightMode -> pauseNight
+                else -> pauseNormal
+            }
             while (pauseRemaining > 0) {
                 delay(1000L)
                 pauseRemaining--
@@ -585,6 +615,22 @@ fun LightOSApp() {
         }
     }
 
+    fun startFocus(minutes: Int = 30) {
+        focusUntil = System.currentTimeMillis() + minutes * 60_000L
+        scope.launch { store.saveFocusUntil(focusUntil) }
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        hudLabel = "FOKUS ${minutes}m"
+        hudPercent = 1f
+        hudStyle = ""
+        hudTrigger++
+    }
+
+    fun stopFocus() {
+        focusUntil = 0L
+        scope.launch { store.saveFocusUntil(0L) }
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
     fun runShortcut(s: ShortcutDef) {
         when (s.kind) {
             "action" -> when (s.value) {
@@ -601,6 +647,7 @@ fun LightOSApp() {
                     pauseApp = null
                     view = "pause"
                 }
+                "focus" -> startFocus()
                 "torch" -> {
                     torchOn = !torchOn
                     toggleTorch(context, torchOn)
@@ -790,6 +837,20 @@ fun LightOSApp() {
         root.toString(2)
     }.getOrElse { "{}" }
 
+    fun shareDiagnostics(text: String) {
+        runCatching {
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "LightOS-diagnostik")
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
+            context.startActivity(
+                Intent.createChooser(send, "Bagikan Diagnostik")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
+    }
+
     fun shareBackup() {
         runCatching {
             val json = backupJson()
@@ -947,7 +1008,7 @@ fun LightOSApp() {
         TopSpeakerGrill(
             height = grillHeight,
             showBars = showBars,
-            notifActive = NotifBus.counts.isNotEmpty(),
+            notifActive = !focusActive && NotifBus.counts.isNotEmpty(),
             batteryPct = batteryPct,
             dayProgress = dayProgress,
             onDoubleTap = { goHome() },
@@ -1028,9 +1089,9 @@ fun LightOSApp() {
                         Text(
                             text = clockText,
                             color = LpColors.White,
-                            fontSize = 36.sp,
+                            fontSize = 38.sp,
                             fontWeight = FontWeight.Light,
-                            letterSpacing = (-1.44).sp
+                            letterSpacing = (-1.6).sp
                         )
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
@@ -1057,10 +1118,42 @@ fun LightOSApp() {
                         color = LpColors.Dim,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
+                        letterSpacing = 0.3.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(bottom = 10.dp)
+                        modifier = Modifier.padding(bottom = if (focusActive) 6.dp else 10.dp)
                     )
+
+                    if (focusActive) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = when {
+                                    focusRemainingMin > 0 -> "● FOKUS $focusRemainingMin mnt"
+                                    else -> "● FOKUS MALAM"
+                                },
+                                color = LpColors.White,
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace,
+                                letterSpacing = 0.5.sp
+                            )
+                            Text(
+                                text = "AKHIRI",
+                                color = LpColors.Dim,
+                                fontSize = 9.sp,
+                                fontFamily = FontFamily.Monospace,
+                                letterSpacing = 0.5.sp,
+                                modifier = Modifier
+                                    .clickable { stopFocus() }
+                                    .padding(start = 10.dp)
+                            )
+                        }
+                    }
                         }
                     }
 
@@ -1068,7 +1161,7 @@ fun LightOSApp() {
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(1.dp)
-                            .background(Color(0xFF181818))
+                            .background(Color(0xFF141414))
                     )
                     Spacer(Modifier.height(10.dp))
 
@@ -1088,7 +1181,7 @@ fun LightOSApp() {
                                             ListRow(
                                                 label = folder.name,
                                                 sub = "${folder.apps.size}",
-                                                hasDot = showNotifDots && folder.apps.any { app ->
+                                                hasDot = showNotifDots && !focusActive && folder.apps.any { app ->
                                                     app.packageName.isNotEmpty() &&
                                                         (NotifBus.counts[app.packageName] ?: 0) > 0
                                                 },
@@ -1475,7 +1568,7 @@ fun LightOSApp() {
                                         ListRow(
                                             label = app.name,
                                             sub = app.note,
-                                            hasDot = showNotifDots && app.packageName.isNotEmpty() &&
+                                            hasDot = showNotifDots && !focusActive && app.packageName.isNotEmpty() &&
                                                 (NotifBus.counts[app.packageName] ?: 0) > 0,
                                             selected = idx == selectedIndex,
                                             onClick = { openEntry(app) },
@@ -2103,7 +2196,16 @@ fun LightOSApp() {
                                     "Baterai XOS" to if (isIgnoringBatteryOptimizations(context)) "Dikecualikan" else "Belum"
                                 )
                                 LazyColumn(modifier = Modifier.fillMaxSize()) {
-                                    item { MonoSectionLabel("DIAGNOSTIK SISTEM") }
+                                    item {
+                                        MonoSectionLabel("DIAGNOSTIK SISTEM")
+                                        Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                                            MonoButton("Bagikan Diagnostik", filled = true) {
+                                                shareDiagnostics(
+                                                    rows.joinToString("\n") { "${'$'}{it.first}: ${'$'}{it.second}" }
+                                                )
+                                            }
+                                        }
+                                    }
                                     itemsIndexed(rows) { _, r ->
                                         ListRow(label = r.first, sub = r.second, fontSize = 13, onClick = {})
                                     }
@@ -2227,6 +2329,10 @@ fun LightOSApp() {
                                         "Ubah PIN (4 angka)" to "••••"
                                     )
                                     "focus" -> listOf(
+                                        "Fokus Sekarang" to if (focusActive) {
+                                            if (focusRemainingMin > 0) "$focusRemainingMin mnt" else "Jadwal"
+                                        } else "Mulai 30 mnt",
+                                        "Jadwal Fokus Malam" to if (focusSchedule) "22:00–06:00" else "Mati",
                                         "Jeda Normal" to "$pauseNormal detik",
                                         "Jeda Mode Malam" to "$pauseNight detik",
                                         "App Terjeda" to "${distractPackages.size} app"
@@ -2348,6 +2454,11 @@ fun LightOSApp() {
                                                     }
                                                     scope.launch { store.savePauseDurations(pauseNormal, pauseNight) }
                                                 }
+                                                "Fokus Sekarang" -> if (focusActive) stopFocus() else startFocus(30)
+                                                "Jadwal Fokus Malam" -> {
+                                                    focusSchedule = !focusSchedule
+                                                    scope.launch { store.saveFocusSchedule(focusSchedule) }
+                                                }
                                                 "App Terjeda" -> view = "distract-list"
                                                 "Perintah Suara" -> {
                                                     voiceAi = !voiceAi
@@ -2404,7 +2515,7 @@ fun LightOSApp() {
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(1.dp)
-                            .background(Color(0xFF181818))
+                            .background(Color(0xFF141414))
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -2423,6 +2534,7 @@ fun LightOSApp() {
                             color = LpColors.Gray,
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,
+                            letterSpacing = 0.5.sp,
                             modifier = Modifier.clickable {
                                 when (view) {
                                     "home" -> view = "notes"
@@ -2448,6 +2560,7 @@ fun LightOSApp() {
                             color = LpColors.Gray,
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,
+                            letterSpacing = 0.5.sp,
                             modifier = Modifier.clickable {
                                 when (view) {
                                     "home" -> openAllApps()
@@ -2927,12 +3040,12 @@ private fun ListRow(
             .clip(RoundedCornerShape(6.dp))
             .background(if (selected) Color(0xFF171717) else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 10.dp, vertical = 11.dp),
+            .padding(horizontal = 10.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = LpColors.White, fontSize = fontSize.sp, letterSpacing = (-0.4).sp)
+            Text(label, color = LpColors.White, fontSize = fontSize.sp, letterSpacing = (-0.5).sp)
             if (hasDot) {
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.size(5.dp).background(LpColors.White.copy(alpha = 0.85f), CircleShape))
@@ -2986,6 +3099,7 @@ private fun MonoSectionLabel(text: String) {
         color = LpColors.Dim,
         fontSize = 9.sp,
         fontFamily = FontFamily.Monospace,
+        letterSpacing = 0.6.sp,
         modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
     )
 }
