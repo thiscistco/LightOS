@@ -429,35 +429,6 @@ fun LightOSApp() {
         view = "home"
     }
 
-    fun runShortcut(s: ShortcutDef) {
-        when (s.kind) {
-            "action" -> when (s.value) {
-                "lock" -> lockDevice()
-                "all" -> openAllApps()
-                "night" -> {
-                    nightMode = !nightMode
-                    scope.launch { store.saveNightMode(nightMode) }
-                    hudLabel = if (nightMode) "MALAM" else "SIANG"
-                    hudPercent = if (nightMode) 0.35f else 0.85f
-                    hudTrigger++
-                }
-                "settings" -> view = "settings"
-            }
-            "folder" -> {
-                val target = folders.firstOrNull { it.id == s.value }
-                if (target != null) {
-                    currentFolder = target
-                    view = "folder"
-                    selectedIndex = 0
-                }
-            }
-            "builtin" -> HomeLayout.builtInTokens
-                .firstOrNull { it.first == s.value }
-                ?.let { openEntry(it.second) }
-            "app" -> launchApp(context, s.value)
-        }
-    }
-
     // Geser melewati ujung daftar (overscroll) -> semua aplikasi
     val overscrollAccum = remember { mutableFloatStateOf(0f) }
     val onOverscrollOpen by rememberUpdatedState { openAllApps() }
@@ -526,6 +497,36 @@ fun LightOSApp() {
             }
         }
     }
+
+    fun runShortcut(s: ShortcutDef) {
+        when (s.kind) {
+            "action" -> when (s.value) {
+                "lock" -> lockDevice()
+                "all" -> openAllApps()
+                "night" -> {
+                    nightMode = !nightMode
+                    scope.launch { store.saveNightMode(nightMode) }
+                    hudLabel = if (nightMode) "MALAM" else "SIANG"
+                    hudPercent = if (nightMode) 0.35f else 0.85f
+                    hudTrigger++
+                }
+                "settings" -> view = "settings"
+            }
+            "folder" -> {
+                val target = folders.firstOrNull { it.id == s.value }
+                if (target != null) {
+                    currentFolder = target
+                    view = "folder"
+                    selectedIndex = 0
+                }
+            }
+            "builtin" -> HomeLayout.builtInTokens
+                .firstOrNull { it.first == s.value }
+                ?.let { openEntry(it.second) }
+            "app" -> launchApp(context, s.value)
+        }
+    }
+
 
     fun runAiCommand(raw: String) {
         val cmd = raw.trim()
